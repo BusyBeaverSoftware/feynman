@@ -7,6 +7,7 @@ estimate: S
 labels: [courses-every-depth, feature, ui]
 spec_ordinal: 9
 status: todo
+github: "#19"
 ---
 
 ## Context

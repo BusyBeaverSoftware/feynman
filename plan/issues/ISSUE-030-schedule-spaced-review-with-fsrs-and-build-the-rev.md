@@ -7,6 +7,7 @@ estimate: L
 labels: [learning-over-time, feature, review]
 spec_ordinal: 43
 status: todo
+github: "#30"
 ---
 
 ## Context

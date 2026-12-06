@@ -7,6 +7,7 @@ estimate: M
 labels: [quality-floor, test, generation]
 spec_ordinal: 21
 status: todo
+github: "#10"
 ---
 
 ## Context

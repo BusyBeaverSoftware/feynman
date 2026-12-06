@@ -7,6 +7,7 @@ estimate: L
 labels: [ask-and-learn-slice, feature, activities]
 spec_ordinal: 29
 status: todo
+github: "#3"
 ---
 
 ## Context

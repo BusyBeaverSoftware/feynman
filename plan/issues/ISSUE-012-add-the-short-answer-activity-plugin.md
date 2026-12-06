@@ -7,6 +7,7 @@ estimate: S
 labels: [practice-activities, feature, activities]
 spec_ordinal: 31
 status: todo
+github: "#12"
 ---
 
 ## Context

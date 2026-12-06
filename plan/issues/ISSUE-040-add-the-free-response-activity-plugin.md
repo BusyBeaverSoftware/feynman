@@ -7,6 +7,7 @@ estimate: M
 labels: [ai-graded-writing, feature, activities]
 spec_ordinal: 33
 status: todo
+github: "#40"
 ---
 
 ## Context

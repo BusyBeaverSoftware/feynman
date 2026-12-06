@@ -7,6 +7,7 @@ estimate: S
 labels: [hands-on-labs, feature, labs]
 spec_ordinal: 17
 status: todo
+github: "#34"
 ---
 
 ## Context

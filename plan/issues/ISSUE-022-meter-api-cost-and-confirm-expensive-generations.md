@@ -7,6 +7,7 @@ estimate: M
 labels: [courses-every-depth, feature, cost]
 spec_ordinal: 18
 status: todo
+github: "#22"
 ---
 
 ## Context

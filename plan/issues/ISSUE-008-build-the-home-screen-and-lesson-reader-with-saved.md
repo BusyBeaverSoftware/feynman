@@ -7,6 +7,7 @@ estimate: M
 labels: [ask-and-learn-slice, feature, ui]
 spec_ordinal: 9
 status: todo
+github: "#8"
 ---
 
 ## Context

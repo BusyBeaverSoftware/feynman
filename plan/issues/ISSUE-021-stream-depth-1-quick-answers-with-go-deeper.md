@@ -7,6 +7,7 @@ estimate: M
 labels: [courses-every-depth, feature, generation]
 spec_ordinal: 14
 status: todo
+github: "#21"
 ---
 
 ## Context
