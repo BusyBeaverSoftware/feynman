@@ -99,6 +99,14 @@ The first six bullets are rules that #37's generation guide must state.
 - **Transpiling happens inside the host's queued call, not before it**, so a TypeScript call cannot be overtaken by a later one while sucrase loads.
 - **No .deb rebuild or version bump.** Nothing in the app creates a lab sandbox yet.
 
+## #6 generation orchestrator (2026-12-08)
+
+- **PLACEHOLDER: the webview has 30 s to answer `gen://validate`.** The issue sets it as a stand-in; the check itself should take milliseconds.
+- **The query is trimmed before it is checked and stored**, so a blank one counts as empty. The 500 limit counts characters, not bytes.
+- **A `failed` progress event has `pct` 100.** The issue gives no figure; the run is over.
+- **The lesson row keeps the query as its title.** Only the course takes the generated title, as the issue lists the writes.
+- **A lesson that cannot be saved is a failed generation.** The save is one transaction, so no content or activities are left behind.
+- **No .deb rebuild or version bump.** No screen starts a generation yet (#8), so nothing a user sees changed.
 ## #39 AI grading and learner override (2026-12-08)
 
 - **`GradeResult.canDispute` is added to the spec'd contract.** The shell must offer Disagree for the unchecked short answer, whose grader is `deterministic`.
