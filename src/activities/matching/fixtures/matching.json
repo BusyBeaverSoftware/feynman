@@ -1,0 +1,28 @@
+{
+  "type": "matching",
+  "key": "units-and-quantities",
+  "prompt": "Match each SI unit to the quantity it measures.",
+  "objectiveKeys": ["si-units"],
+  "difficulty": 2,
+  "bloom": "remember",
+  "points": 3,
+  "hints": ["A newton is what pushes or pulls."],
+  "explanation": "Force is measured in newtons, energy in joules and power in watts.",
+  "estimatedSeconds": 60,
+  "left": [
+    { "key": "newton", "text": "Newton" },
+    { "key": "joule", "text": "Joule" },
+    { "key": "watt", "text": "Watt" }
+  ],
+  "right": [
+    { "key": "power", "text": "Power" },
+    { "key": "force", "text": "Force" },
+    { "key": "pressure", "text": "Pressure" },
+    { "key": "energy", "text": "Energy" }
+  ],
+  "pairs": [
+    ["newton", "force"],
+    ["joule", "energy"],
+    ["watt", "power"]
+  ]
+}
