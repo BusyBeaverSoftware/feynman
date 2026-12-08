@@ -7,3 +7,11 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A repeated key in `selected` counts once.** Otherwise `["red","red","red"]` would score as three correct picks.
 - **Feedback lines follow the content's option order, not the shuffled display order.** The grader stays independent of the view.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #12 short-answer plugin (2026-12-08)
+
+- **An empty or blank accepted number is invalid.** `Number("")` is 0, so the "is finite" rule alone would let it through.
+- **`maxLength` is checked against the trimmed accepted answer.** Grading trims, so surrounding space is never needed.
+- **An empty `unit` counts as no unit.**
+- **The tolerance comparison is the plain `|x − v| ≤ tolerance` from the issue, with no floating-point allowance.**
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.

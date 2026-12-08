@@ -1,0 +1,17 @@
+{
+  "type": "short_answer",
+  "key": "standard-gravity",
+  "prompt": "What is standard gravity?",
+  "objectiveKeys": ["free-fall"],
+  "difficulty": 1,
+  "bloom": "remember",
+  "points": 1,
+  "hints": [],
+  "explanation": "Standard gravity is defined as 9.80665 m/s².",
+  "estimatedSeconds": 30,
+  "answerKind": "number",
+  "accepted": ["9.81"],
+  "match": { "tolerance": 0.01, "relative": false, "unit": "m/s²" },
+  "maxLength": 20,
+  "allowAiEquivalence": true
+}
