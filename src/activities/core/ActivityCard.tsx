@@ -1,0 +1,170 @@
+// The shell every activity renders in (spec: Scope & Budget » Activity framework: shared base contract).
+// It draws everything common; a plugin's View draws only the answer area.
+import { useId, useState, type KeyboardEvent } from "react";
+import { getPlugin, type AnyActivityPlugin } from "../registry";
+import type { ActivityContentBase, AttemptEnvelope, GradeContext, GradeResult, Outcome } from "./types";
+import { PlainText, UnknownActivity } from "./UnknownActivity";
+
+interface ActivityCardProps {
+  activityId: string;
+  content: ActivityContentBase<string>; // as stored; validated by the plugin's contentSchema
+  priorAttemptCount: number; // 0 for a fresh activity
+  gradeContext: GradeContext;
+  askConfidence: boolean;
+  onAttempt(envelope: AttemptEnvelope<unknown>, result: GradeResult): void | Promise<void>;
+  resolvePlugin?: (type: string) => AnyActivityPlugin | undefined;
+}
+
+type Confidence = NonNullable<AttemptEnvelope<unknown>["confidence"]>;
+const CONFIDENCE_LEVELS: readonly Confidence[] = [1, 2, 3, 4, 5];
+
+// The word carries the meaning; the icon only repeats it.
+const OUTCOME_BADGES: Record<Outcome, { icon: string; word: string }> = {
+  correct: { icon: "✓", word: "Correct" },
+  partial: { icon: "◐", word: "Partly correct" },
+  incorrect: { icon: "✗", word: "Not quite" },
+  ungraded: { icon: "•", word: "Self-checked" },
+  pending: { icon: "…", word: "Grading" },
+};
+
+export function ActivityCard({ resolvePlugin = getPlugin, ...props }: ActivityCardProps) {
+  const plugin = resolvePlugin(props.content.type);
+  const parsed = plugin?.contentSchema.safeParse(props.content);
+  if (!plugin || !parsed?.success) {
+    return <UnknownActivity prompt={props.content.prompt} explanation={props.content.explanation} />;
+  }
+  // Keyed so that a different activity in the same position starts with fresh state.
+  return <PluginCard key={props.activityId} {...props} plugin={plugin} content={parsed.data} />;
+}
+
+type PluginCardProps = Omit<ActivityCardProps, "resolvePlugin"> & { plugin: AnyActivityPlugin };
+
+function PluginCard(props: PluginCardProps) {
+  const { plugin, content, askConfidence } = props;
+  const [response, setResponse] = useState<unknown>(() => plugin.initialResponse(content));
+  const [hintsRevealed, setHintsRevealed] = useState(0);
+  const [confidence, setConfidence] = useState<Confidence>();
+  const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
+  const [attemptNumber, setAttemptNumber] = useState(props.priorAttemptCount + 1);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<GradeResult>();
+  const [failure, setFailure] = useState<string>();
+  const confidenceName = useId();
+
+  const hintsLeft = content.hints.length - hintsRevealed;
+  const canCheck = !busy && !result && plugin.canSubmit(content, response);
+
+  async function check() {
+    setBusy(true);
+    setFailure(undefined);
+    let graded: GradeResult;
+    try {
+      graded = await plugin.grade(content, response, hintsRevealed, props.gradeContext);
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : String(error));
+      return;
+    } finally {
+      setBusy(false);
+    }
+    setResult(graded);
+    await props.onAttempt(
+      {
+        activityId: props.activityId,
+        attemptNumber,
+        response,
+        hintsUsed: hintsRevealed,
+        ...(askConfidence && confidence !== undefined ? { confidence } : {}),
+        startedAt,
+        submittedAt: new Date().toISOString(),
+      },
+      graded,
+    );
+  }
+
+  function tryAgain() {
+    setResponse(plugin.initialResponse(content));
+    setConfidence(undefined);
+    setResult(undefined);
+    setAttemptNumber((previous) => previous + 1);
+    setStartedAt(new Date().toISOString());
+  }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.ctrlKey && !event.shiftKey && event.key === "Enter" && canCheck) {
+      event.preventDefault(); // or a focused button would also be clicked
+      void check();
+    }
+  }
+
+  return (
+    // The section only catches the shortcut bubbling up from the controls inside it.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <section onKeyDown={handleKeyDown}>
+      <PlainText text={content.prompt} />
+      {hintsRevealed > 0 && (
+        <ol aria-label="Hints">
+          {content.hints.slice(0, hintsRevealed).map((hint, index) => (
+            <li key={index}>
+              <PlainText text={hint} />
+            </li>
+          ))}
+        </ol>
+      )}
+      {hintsLeft > 0 && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setHintsRevealed(hintsRevealed + 1);
+          }}
+        >
+          Hint ({hintsLeft} left)
+        </button>
+      )}
+      <plugin.View
+        content={content}
+        response={response}
+        mode={result ? "graded" : "answering"}
+        busy={busy}
+        result={result}
+        onChange={setResponse}
+      />
+      {askConfidence && (
+        <fieldset disabled={busy || result !== undefined}>
+          <legend>How sure are you?</legend>
+          {CONFIDENCE_LEVELS.map((level) => (
+            <label key={level}>
+              <input
+                type="radio"
+                name={confidenceName}
+                value={level}
+                checked={confidence === level}
+                onChange={() => {
+                  setConfidence(level);
+                }}
+              />
+              {level}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <button type="button" disabled={!canCheck} onClick={() => void check()}>
+        Check
+      </button>
+      {failure !== undefined && <p role="alert">Grading failed: {failure}</p>}
+      {result && (
+        <>
+          <p>
+            <span aria-hidden="true">{OUTCOME_BADGES[result.outcome].icon}</span>{" "}
+            <strong>{OUTCOME_BADGES[result.outcome].word}</strong>
+          </p>
+          <PlainText text={result.feedback} />
+          <PlainText text={content.explanation} />
+          <button type="button" onClick={tryAgain}>
+            Try again
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
