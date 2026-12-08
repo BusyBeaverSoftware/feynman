@@ -21,3 +21,10 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A duplicate blank key is reported once, at the repeat.** It is not also reported as a blank without a token.
 - **A token with no blank is shown as its literal `{{key}}`.** `ActivityCard` checks the schema but not `validate`, so the view and review card must not fail on such content.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #17 matching plugin (2026-12-08)
+
+- **The picked left item shows a "▶" and has `aria-pressed`.** The issue sets no look for it, and it should not rest on focus or colour.
+- **Escape only cancels the pick; focus stays where it is.**
+- **The generation guide asks for a mixed-up right list.** Both columns are shown in content order, so a list that mirrors the left one would give the answers away.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
