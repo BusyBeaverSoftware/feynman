@@ -116,3 +116,23 @@ The first six bullets are rules that #37's generation guide must state.
 - **A failed grader call shows the "offline" wording too**, as the issue says, even with a connection (a missing API key, say). The error itself is not shown.
 - **A self-grade is penalised for the hints used at Check**, not ones revealed afterwards.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #38 simulation-lab runtime (2026-12-08)
+
+Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are for the View and registration, in #88.
+
+1. **Frames are drawn in the Worker** on an `OffscreenCanvas` and sent out with `sim-frame` as an `ImageBitmap`; the sandbox iframe stays hidden. Without `OffscreenCanvas`, frames carry no bitmap and the simulation still runs.
+2. **The `sim-*` protocol gains fields:** `sim-frame` has `tick`, `time` and `frame?`; check results have `atTick?`, `error?` and `errorTick?` (the tick of the first throw, which validation reports); `sim-error` is new.
+3. **Messages:** `load` carries the module as `model.js` and `{dt}` as `setup`; the first `sim-set` calls `init`; `sim-step` runs that many ticks, evaluates every check after each, then draws once.
+4. **Validation also fails when `draw` throws**, which is stricter than the acceptance criteria. It only draws where `OffscreenCanvas` exists.
+5. **300 headless ticks get 5000 ms.** Taking longer fails validation.
+6. **Reset re-runs `init` with the current slider values.** Completed tasks stay ticked (#88).
+7. **The observation is graded against a fixed two-criterion rubric** in `grade.ts` (met 1, partial 0.5, not met 0). Offline or on a failed call it scores 0 with Disagree offered; an empty one scores 0 with no call. The grader gets the activity's prompt with the observation prompt, and its explanation as the reference answer.
+8. **`canSubmit` needs a completed task or a non-empty observation** (#88).
+9. **The plugin is enabled at depths 3 and 4** (#88).
+10. **Accepted risk: a module can fake task completion**, because lab code runs in the Worker that posts the results. This is a single-learner local app. Hiding `self`, `postMessage` and `globalThis` from the module only makes it harder.
+
+- **PLACEHOLDER: `moduleSource` is at most 20,000 characters.**
+- **PLACEHOLDER: a live step has 2000 ms to answer** before its sandbox is destroyed.
+- **The in-process test sandbox runs the Worker source in `node:vm`**, so that a module that never returns can be interrupted in a test.
+- **No .deb rebuild or version bump.** The plugin is not registered and nothing in the app runs a simulation yet.
