@@ -1,0 +1,69 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type EventCallback } from "@tauri-apps/api/event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import tooMany from "../lesson/fixtures/lesson.d2.too-many-activities.json";
+import lesson from "../lesson/fixtures/lesson.d2.json";
+import { validateLesson } from "../lesson/validate";
+import { installLessonValidator, onProgress, startGeneration } from "./gen";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
+
+/** Delivers an event to the handler of the last `listen` call. */
+function emit(payload: unknown) {
+  const handler = vi.mocked(listen).mock.lastCall?.[1] as EventCallback<unknown>;
+  handler({ event: "", id: 0, payload });
+}
+
+describe("generation IPC", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(invoke).mockResolvedValue(undefined);
+  });
+
+  it("starts a generation with the query and depth", async () => {
+    vi.mocked(invoke).mockResolvedValue("course-id");
+
+    await expect(startGeneration("how does TCP work", 3)).resolves.toBe("course-id");
+
+    expect(invoke).toHaveBeenCalledWith("start_generation", { query: "how does TCP work", depth: 3 });
+  });
+
+  it("passes the payload of each progress event to the callback", async () => {
+    const callback = vi.fn();
+    const progress = { courseId: "c", lessonId: "l", phase: "writing", pct: 10, message: "Writing the lesson" };
+
+    await onProgress(callback);
+    emit(progress);
+
+    expect(listen).toHaveBeenCalledWith("gen://progress", expect.any(Function));
+    expect(callback).toHaveBeenCalledWith(progress);
+  });
+
+  it.each([
+    ["an acceptable", lesson],
+    ["an unacceptable", tooMany],
+  ])("answers a validate request for %s lesson with validateLesson()", async (_, candidate) => {
+    await installLessonValidator();
+    emit({ requestId: "r1", depth: 2, lesson: candidate });
+
+    expect(listen).toHaveBeenCalledWith("gen://validate", expect.any(Function));
+    expect(invoke).toHaveBeenCalledWith("validate_lesson_result", {
+      requestId: "r1",
+      result: validateLesson(candidate, 2),
+    });
+  });
+
+  it("logs an answer the backend no longer waits for", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(invoke).mockRejectedValue("no validation is waiting for request r1");
+
+    await installLessonValidator();
+    emit({ requestId: "r1", depth: 2, lesson });
+
+    await vi.waitFor(() => {
+      expect(log).toHaveBeenCalled();
+    });
+    log.mockRestore();
+  });
+});
