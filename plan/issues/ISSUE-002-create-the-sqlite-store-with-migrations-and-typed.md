@@ -6,7 +6,7 @@ depends_on: [ISSUE-001]
 estimate: M
 labels: [ask-and-learn-slice, feature, data]
 spec_ordinal: 15
-status: todo
+status: done
 github: "#2"
 ---
 

@@ -42,6 +42,12 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **ArrowLeft and ArrowRight work as Up and Down**, as in the mcq view. Focus wraps around; a lifted item stops at either end.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
 
+## #2 SQLite store (2026-12-08)
+
+- **`delete_course` also rejects an id whose canonical ULID differs from it** (ignoring case). The `ulid` decoder drops overflow bits, so `8…` would otherwise delete the course whose id starts `0…`.
+- **The migration list is a separate `const`.** The array cannot be written inline in the `MIGRATIONS` static (E0493).
+- **A poisoned database lock is reported as `DbError::Invalid`**, keeping the error variants as the issue lists them.
+- **No .deb rebuild or version bump.** The app now creates its database at launch, but no screen calls the store yet, so nothing a user sees changed.
 ## #59 depth levels, lesson schema and validateLesson (2026-12-08)
 
 - **PLACEHOLDER: depths 4 and 5 allow 0 to 3 worked examples per lesson.** The spec says "as depth 3 per lesson" without giving a count.

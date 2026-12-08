@@ -1,0 +1,281 @@
+//! The `courses` table.
+
+use std::io::ErrorKind;
+use std::path::Path;
+
+use rusqlite::{params, Connection, Row};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use ulid::Ulid;
+
+use super::{expect_row, new_id, now_iso, parse_json, query_all, query_by_id, DbError};
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Course {
+    pub id: String,
+    pub query: String,
+    pub depth: i64,
+    pub title: Option<String>,
+    pub status: String,
+    pub plan_json: Option<Value>,
+    pub review_enabled: bool,
+    pub created_at: String,
+    pub last_opened_at: Option<String>,
+}
+
+fn from_row(row: &Row<'_>) -> Result<Course, DbError> {
+    Ok(Course {
+        id: row.get("id")?,
+        query: row.get("query")?,
+        depth: row.get("depth")?,
+        title: row.get("title")?,
+        status: row.get("status")?,
+        plan_json: row.get::<_, Option<String>>("plan_json")?.map(parse_json).transpose()?,
+        review_enabled: row.get("review_enabled")?,
+        created_at: row.get("created_at")?,
+        last_opened_at: row.get("last_opened_at")?,
+    })
+}
+
+/// A new course in status `planning`.
+pub fn create_course(conn: &Connection, query: &str, depth: i64) -> Result<Course, DbError> {
+    let id = new_id();
+    conn.execute(
+        "INSERT INTO courses (id, query, depth, status, created_at) VALUES (?1, ?2, ?3, 'planning', ?4)",
+        params![id, query, depth, now_iso(conn)?],
+    )?;
+    get_course(conn, &id)
+}
+
+pub fn get_course(conn: &Connection, id: &str) -> Result<Course, DbError> {
+    query_by_id(conn, "SELECT * FROM courses WHERE id = ?1", id, from_row)
+}
+
+/// Most recently used first: last opened, or created if never opened.
+pub fn list_recent_courses(conn: &Connection, limit: u32) -> Result<Vec<Course>, DbError> {
+    query_all(
+        conn,
+        "SELECT * FROM courses ORDER BY COALESCE(last_opened_at, created_at) DESC LIMIT ?1",
+        [limit],
+        from_row,
+    )
+}
+
+pub fn set_course_status(conn: &Connection, id: &str, status: &str) -> Result<(), DbError> {
+    let changed = conn.execute("UPDATE courses SET status = ?2 WHERE id = ?1", [id, status])?;
+    expect_row(changed, id)
+}
+
+pub fn set_course_title_and_plan(
+    conn: &Connection,
+    id: &str,
+    title: &str,
+    plan_json: Option<Value>,
+) -> Result<(), DbError> {
+    let plan = plan_json.as_ref().map(serde_json::to_string).transpose()?;
+    let changed = conn.execute(
+        "UPDATE courses SET title = ?2, plan_json = ?3 WHERE id = ?1",
+        params![id, title, plan],
+    )?;
+    expect_row(changed, id)
+}
+
+pub fn touch_course_opened(conn: &Connection, id: &str) -> Result<(), DbError> {
+    let changed = conn.execute(
+        "UPDATE courses SET last_opened_at = ?2 WHERE id = ?1",
+        params![id, now_iso(conn)?],
+    )?;
+    expect_row(changed, id)
+}
+
+/// Deletes a course's rows (by cascade) and its `media/<id>/` directory. Deleting a course
+/// that is already gone succeeds, so a failed directory removal can be retried.
+pub fn delete_course(conn: &Connection, data_dir: &Path, id: &str) -> Result<(), DbError> {
+    // The id becomes part of a path that is removed recursively, so check it before anything.
+    // The comparison matters: the decoder drops overflow bits, so an out-of-range id would
+    // otherwise turn into a different, valid one.
+    let id = Ulid::from_string(id)
+        .ok()
+        .map(|ulid| ulid.to_string())
+        .filter(|canonical| canonical.eq_ignore_ascii_case(id))
+        .ok_or_else(|| DbError::Invalid("the course id is not a ULID".to_owned()))?;
+
+    let transaction = conn.unchecked_transaction()?;
+    transaction.execute("DELETE FROM courses WHERE id = ?1", [&id])?;
+    transaction.commit()?;
+
+    match std::fs::remove_dir_all(data_dir.join("media").join(&id)) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::db::repo_activities::insert_activity;
+    use crate::db::repo_attempts::{save_attempt, tests::new_attempt};
+    use crate::db::repo_lessons::insert_lesson;
+    use crate::db::test_support::{memory_db, TempDir};
+
+    #[test]
+    fn a_created_course_is_planning_and_can_be_read_back() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+
+        let course = create_course(&conn, "Why is the sky blue?", 3).expect("created");
+
+        assert!(Ulid::from_string(&course.id).is_ok());
+        assert_eq!(course.query, "Why is the sky blue?");
+        assert_eq!(course.depth, 3);
+        assert_eq!(course.status, "planning");
+        assert_eq!(course.title, None);
+        assert_eq!(course.plan_json, None);
+        assert!(!course.review_enabled);
+        assert_eq!(course.last_opened_at, None);
+        assert_eq!(get_course(&conn, &course.id).expect("read"), course);
+    }
+
+    #[test]
+    fn setters_update_the_course() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let id = create_course(&conn, "q", 4).expect("created").id;
+        let plan = json!({ "modules": [{ "lessons": [] }] });
+
+        set_course_status(&conn, &id, "ready").expect("status");
+        set_course_title_and_plan(&conn, &id, "Optics", Some(plan.clone())).expect("title");
+        touch_course_opened(&conn, &id).expect("touched");
+
+        let course = get_course(&conn, &id).expect("read");
+        assert_eq!(course.status, "ready");
+        assert_eq!(course.title.as_deref(), Some("Optics"));
+        assert_eq!(course.plan_json, Some(plan));
+        assert!(course.last_opened_at.is_some());
+    }
+
+    #[test]
+    fn a_missing_course_is_not_found() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let id = new_id();
+
+        for result in [
+            get_course(&conn, &id).map(drop),
+            set_course_status(&conn, &id, "ready"),
+            set_course_title_and_plan(&conn, &id, "t", None),
+            touch_course_opened(&conn, &id),
+        ] {
+            assert!(matches!(result, Err(DbError::NotFound(missing)) if missing == id));
+        }
+    }
+
+    #[test]
+    fn the_schema_rejects_a_depth_outside_one_to_five() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+
+        assert!(matches!(create_course(&conn, "q", 6), Err(DbError::Sqlite(_))));
+    }
+
+    #[test]
+    fn recent_courses_are_ordered_by_last_opened_or_created() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        for (id, created, opened) in [
+            ("old", "2026-01-01T00:00:00.000Z", None),
+            ("reopened", "2025-01-01T00:00:00.000Z", Some("2026-03-01T00:00:00.000Z")),
+            ("new", "2026-02-01T00:00:00.000Z", None),
+        ] {
+            conn.execute(
+                "INSERT INTO courses (id, query, depth, status, created_at, last_opened_at)
+                 VALUES (?1, 'q', 1, 'ready', ?2, ?3)",
+                params![id, created, opened],
+            )
+            .expect("inserted");
+        }
+        let ids = |limit| -> Vec<String> {
+            let courses = list_recent_courses(&conn, limit).expect("listed");
+            courses.into_iter().map(|course| course.id).collect()
+        };
+
+        assert_eq!(ids(10), ["reopened", "new", "old"]);
+        assert_eq!(ids(2), ["reopened", "new"]);
+    }
+
+    /// A course with a lesson, activity, attempt, media row and media file.
+    fn seed(conn: &Connection, data_dir: &Path) -> String {
+        let course = create_course(conn, "q", 2).expect("course").id;
+        let lesson = insert_lesson(conn, &course, 0, 0, "Lesson", "planned").expect("lesson");
+        let activity = insert_activity(conn, &lesson.id, "a1", "mcq", 1, &json!({}), None, 0).expect("activity");
+        save_attempt(conn, new_attempt(&activity.id)).expect("attempt");
+        conn.execute(
+            "INSERT INTO media (id, course_id, kind, status, request_json) VALUES (?1, ?2, 'image', 'ready', '{}')",
+            [&new_id(), &course],
+        )
+        .expect("media row");
+        let media = data_dir.join("media").join(&course);
+        std::fs::create_dir_all(&media).expect("media dir");
+        std::fs::write(media.join("x.png"), b"png").expect("media file");
+        course
+    }
+
+    /// Row counts of every table `seed` writes to.
+    fn counts(conn: &Connection) -> [i64; 5] {
+        ["courses", "lessons", "activities", "attempts", "media"].map(|table| {
+            conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
+                .expect("count")
+        })
+    }
+
+    #[test]
+    fn deleting_a_course_removes_its_rows_and_media_directory_only() {
+        let dir = TempDir::new();
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let doomed = seed(&conn, &dir.0);
+        let kept = seed(&conn, &dir.0);
+
+        delete_course(&conn, &dir.0, &doomed).expect("deleted");
+
+        assert_eq!(counts(&conn), [1; 5]);
+        assert!(get_course(&conn, &kept).is_ok());
+        assert!(!dir.0.join("media").join(&doomed).exists());
+        assert!(dir.0.join("media").join(&kept).join("x.png").is_file());
+    }
+
+    #[test]
+    fn deleting_with_an_id_that_is_not_a_ulid_changes_nothing() {
+        let dir = TempDir::new();
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let course = seed(&conn, &dir.0);
+        // Same low 128 bits as `course`, so a lenient decoder would read it as `course`.
+        let first = course.as_bytes()[0] - b'0';
+        let overflowing = format!("{}{}", first + 8, &course[1..]);
+        assert_eq!(
+            Ulid::from_string(&overflowing).map(|ulid| ulid.to_string()),
+            Ok(course.clone())
+        );
+
+        for id in ["../etc", "", "not-a-ulid", "..", &overflowing] {
+            let result = delete_course(&conn, &dir.0, id);
+
+            assert!(matches!(result, Err(DbError::Invalid(_))), "{id:?}");
+        }
+        assert_eq!(counts(&conn), [1; 5]);
+        assert!(dir.0.join("media").join(&course).join("x.png").is_file());
+    }
+
+    #[test]
+    fn deleting_an_unknown_course_succeeds() {
+        let dir = TempDir::new();
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+
+        delete_course(&conn, &dir.0, &new_id()).expect("nothing to delete");
+    }
+}
