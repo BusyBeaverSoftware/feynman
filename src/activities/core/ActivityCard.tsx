@@ -3,6 +3,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { Markdown } from "../../lesson/Markdown";
 import { getPlugin, type AnyActivityPlugin } from "../registry";
+import { applyHintPenalty, outcomeFor } from "./scoring";
 import type { ActivityContentBase, AttemptEnvelope, GradeContext, GradeResult, Outcome } from "./types";
 import { UnknownActivity } from "./UnknownActivity";
 
@@ -13,6 +14,8 @@ interface ActivityCardProps {
   gradeContext: GradeContext;
   askConfidence: boolean;
   onAttempt(envelope: AttemptEnvelope<unknown>, result: GradeResult): void | Promise<void>;
+  /** The learner replaced the grade of an attempt with their own. */
+  onOverride?(attemptNumber: number, result: GradeResult): void | Promise<void>;
   resolvePlugin?: (type: string) => AnyActivityPlugin | undefined;
 }
 
@@ -27,6 +30,13 @@ const OUTCOME_BADGES: Record<Outcome, { icon: string; word: string }> = {
   ungraded: { icon: "•", word: "Self-checked" },
   pending: { icon: "…", word: "Grading" },
 };
+
+// What the learner can give themselves after Disagree, in the badge's words.
+const SELF_GRADES = [
+  { rawScore: 1, word: OUTCOME_BADGES.correct.word },
+  { rawScore: 0.5, word: OUTCOME_BADGES.partial.word },
+  { rawScore: 0, word: OUTCOME_BADGES.incorrect.word },
+];
 
 export function ActivityCard({ resolvePlugin = getPlugin, ...props }: ActivityCardProps) {
   const plugin = resolvePlugin(props.content.type);
@@ -49,11 +59,17 @@ function PluginCard(props: PluginCardProps) {
   const [attemptNumber, setAttemptNumber] = useState(props.priorAttemptCount + 1);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<GradeResult>();
+  // Hints can still be revealed after grading; a self-grade is penalised only for those used before it.
+  const [gradedHints, setGradedHints] = useState(0);
+  const [disputing, setDisputing] = useState(false);
+  const [selfGrade, setSelfGrade] = useState<number>();
   const [failure, setFailure] = useState<string>();
   const confidenceName = useId();
+  const selfGradeName = useId();
 
   const hintsLeft = content.hints.length - hintsRevealed;
   const canCheck = !busy && !result && plugin.canSubmit(content, response);
+  const canDispute = (result?.grader === "ai" || result?.canDispute === true) && !result.overriddenByLearner;
 
   async function check() {
     setBusy(true);
@@ -68,6 +84,7 @@ function PluginCard(props: PluginCardProps) {
       setBusy(false);
     }
     setResult(graded);
+    setGradedHints(hintsRevealed);
     await props.onAttempt(
       {
         activityId: props.activityId,
@@ -82,10 +99,29 @@ function PluginCard(props: PluginCardProps) {
     );
   }
 
+  async function applySelfGrade(graded: GradeResult, rawScore: number) {
+    const score = applyHintPenalty(rawScore, gradedHints);
+    // Built field by field so that graderModel and canDispute do not carry over.
+    const overridden: GradeResult = {
+      rawScore,
+      score,
+      outcome: outcomeFor(rawScore, score),
+      items: graded.items,
+      feedback: graded.feedback,
+      grader: "self",
+      overriddenByLearner: true,
+      reviewSeeds: graded.reviewSeeds,
+    };
+    setResult(overridden);
+    await props.onOverride?.(attemptNumber, overridden);
+  }
+
   function tryAgain() {
     setResponse(plugin.initialResponse(content));
     setConfidence(undefined);
     setResult(undefined);
+    setDisputing(false);
+    setSelfGrade(undefined);
     setAttemptNumber((previous) => previous + 1);
     setStartedAt(new Date().toISOString());
   }
@@ -160,6 +196,49 @@ function PluginCard(props: PluginCardProps) {
             <strong>{OUTCOME_BADGES[result.outcome].word}</strong>
           </p>
           <Markdown text={result.feedback} />
+          {canDispute && (
+            <>
+              {/* It stays in place when opened, so keyboard focus is not lost. */}
+              <button
+                type="button"
+                aria-expanded={disputing}
+                onClick={() => {
+                  setDisputing(true);
+                }}
+              >
+                Disagree
+              </button>
+              {disputing && (
+                <>
+                  <fieldset>
+                    <legend>Your grade</legend>
+                    {SELF_GRADES.map(({ rawScore, word }) => (
+                      <label key={rawScore}>
+                        <input
+                          type="radio"
+                          name={selfGradeName}
+                          checked={selfGrade === rawScore}
+                          onChange={() => {
+                            setSelfGrade(rawScore);
+                          }}
+                        />
+                        {word}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <button
+                    type="button"
+                    disabled={selfGrade === undefined}
+                    onClick={() => {
+                      if (selfGrade !== undefined) void applySelfGrade(result, selfGrade);
+                    }}
+                  >
+                    Use my grade
+                  </button>
+                </>
+              )}
+            </>
+          )}
           <Markdown text={content.explanation} />
           <button type="button" onClick={tryAgain}>
             Try again

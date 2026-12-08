@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+const GRADER: &str = include_str!("grader.md");
 const LESSON: &str = include_str!("lesson.md");
 const MANIFEST: &str = include_str!("../../../../schemas/generation-manifest.json");
 
@@ -46,6 +47,11 @@ fn range([min, max]: [u32; 2]) -> String {
         _ if min == max => format!("exactly {min}"),
         _ => format!("{min} to {max}"),
     }
+}
+
+/// The system prompt of every grading call.
+pub fn grader_system() -> String {
+    GRADER.to_owned()
 }
 
 /// The system prompt for a lesson of this depth.

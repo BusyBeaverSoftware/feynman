@@ -2,16 +2,15 @@
 //! and activities are created by the backend only, so there are no commands for that.
 
 use rusqlite::Connection;
-use serde_json::Value;
 
 use super::repo_activities::{self, Activity};
 use super::repo_attempts::{self, Attempt, NewAttempt};
 use super::repo_courses::{self, Course};
 use super::repo_lessons::{self, Lesson};
-use super::{repo_settings, Db, DbError};
+use super::{Db, DbError};
 
 /// Runs a repository function on the locked connection, with the error as text for the webview.
-fn with_conn<T>(db: &Db, run: impl FnOnce(&Connection) -> Result<T, DbError>) -> Result<T, String> {
+pub(crate) fn with_conn<T>(db: &Db, run: impl FnOnce(&Connection) -> Result<T, DbError>) -> Result<T, String> {
     db.conn().and_then(|conn| run(&conn)).map_err(|error| error.to_string())
 }
 
@@ -60,14 +59,4 @@ pub fn save_attempt(db: tauri::State<'_, Db>, attempt: NewAttempt) -> Result<Att
 #[tauri::command(async)]
 pub fn list_attempts(db: tauri::State<'_, Db>, activity_id: String) -> Result<Vec<Attempt>, String> {
     with_conn(&db, |conn| repo_attempts::list_attempts(conn, &activity_id))
-}
-
-#[tauri::command(async)]
-pub fn get_setting(db: tauri::State<'_, Db>, key: String) -> Result<Option<Value>, String> {
-    with_conn(&db, |conn| repo_settings::get_setting(conn, &key))
-}
-
-#[tauri::command(async)]
-pub fn set_setting(db: tauri::State<'_, Db>, key: String, value: Value) -> Result<(), String> {
-    with_conn(&db, |conn| repo_settings::set_setting(conn, &key, &value))
 }
