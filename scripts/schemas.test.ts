@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fixturePlugin } from "../src/activities/core/testFixturePlugin";
-import { definePlugin } from "../src/activities/registry";
+import { ACTIVITY_PLUGINS, definePlugin } from "../src/activities/registry";
+import { DEPTH_LEVELS } from "../src/depth/levels";
 import {
   generateSchemas,
-  listActivitySchemas,
+  listGeneratedSchemas,
   SCHEMAS_DIR,
   toStructuredOutputSchema,
   writeSchemas,
@@ -22,15 +23,49 @@ function schemaDrift(files: ReadonlyMap<string, string>, dir: string): string[] 
     if (!existsSync(file)) problems.push(`${fileName} is missing`);
     else if (readFileSync(file, "utf8") !== text) problems.push(`${fileName} is out of date`);
   }
-  for (const fileName of listActivitySchemas(dir)) {
+  for (const fileName of listGeneratedSchemas(dir)) {
     if (!files.has(fileName)) problems.push(`${fileName} is no longer generated`);
   }
   return problems;
 }
 
+const readSchema = (fileName: string): unknown => JSON.parse(readFileSync(path.join(SCHEMAS_DIR, fileName), "utf8"));
+
+/** Every `type` const in a schema's activity unions. */
+function activityTypes(schema: unknown): string[] {
+  const types = JSON.stringify(schema).matchAll(/"type":\{"type":"string","const":"([a-z_]+)"\}/g);
+  return [...new Set(Array.from(types, (match) => match[1] ?? ""))].sort();
+}
+
 describe("checked-in schemas", () => {
   it("match a fresh `npm run gen:schemas`", async () => {
-    expect(schemaDrift(await generateSchemas(), SCHEMAS_DIR)).toEqual([]);
+    const files = await generateSchemas();
+    expect([...files.keys()]).toEqual(
+      expect.arrayContaining(["lesson.d2.json", "lesson.d3.json", "generation-manifest.json"]),
+    );
+    expect(schemaDrift(files, SCHEMAS_DIR)).toEqual([]);
+  });
+
+  it.each([
+    ["lesson.d2.json", ["fill_blank", "flashcards", "mcq", "short_answer"]],
+    ["lesson.d3.json", ACTIVITY_PLUGINS.map((plugin) => plugin.type).sort()],
+  ])("%s is allow-listed and lists its depth's activity types", (fileName, types) => {
+    const schema = readSchema(fileName);
+    expect(findDisallowedKeywords(schema)).toEqual([]);
+    expect(activityTypes(schema)).toEqual(types);
+  });
+
+  it("describe the depth levels and every plugin in the manifest", () => {
+    expect(readSchema("generation-manifest.json")).toEqual({
+      depthLevels: DEPTH_LEVELS,
+      activities: ACTIVITY_PLUGINS.map((plugin) => ({
+        type: plugin.type,
+        displayName: plugin.displayName,
+        schemaVersion: plugin.schemaVersion,
+        minDepth: plugin.minDepth,
+        generationGuide: plugin.generationGuide,
+      })),
+    });
   });
 });
 
@@ -45,9 +80,11 @@ describe("schema generator", () => {
 
   const generate = () => generateSchemas([definePlugin(fixturePlugin)]);
 
+  const fileNames = ["activity.fixture.json", "lesson.d2.json", "lesson.d3.json", "generation-manifest.json"];
+
   it("writes one allow-listed schema per plugin", async () => {
     const files = await generate();
-    expect([...files.keys()]).toEqual(["activity.fixture.json"]);
+    expect([...files.keys()]).toEqual(fileNames);
 
     const schema: unknown = JSON.parse(files.get("activity.fixture.json") ?? "");
     expect(findDisallowedKeywords(schema)).toEqual([]);
@@ -64,19 +101,20 @@ describe("schema generator", () => {
 
   it("detects missing, out-of-date and stale files, and rewrites them", async () => {
     const files = await generate();
-    expect(schemaDrift(files, dir)).toEqual(["activity.fixture.json is missing"]);
+    expect(schemaDrift(files, dir)).toEqual(fileNames.map((fileName) => `${fileName} is missing`));
 
+    writeSchemas(files, dir);
     writeFileSync(path.join(dir, "activity.fixture.json"), "{}\n");
-    writeFileSync(path.join(dir, "activity.gone.json"), "{}\n");
-    writeFileSync(path.join(dir, "lesson.d2.json"), "{}\n");
+    writeFileSync(path.join(dir, "lesson.gone.json"), "{}\n");
+    writeFileSync(path.join(dir, "notes.md"), "kept\n");
     expect(schemaDrift(files, dir)).toEqual([
       "activity.fixture.json is out of date",
-      "activity.gone.json is no longer generated",
+      "lesson.gone.json is no longer generated",
     ]);
 
     writeSchemas(files, dir);
     expect(schemaDrift(files, dir)).toEqual([]);
-    expect(existsSync(path.join(dir, "lesson.d2.json"))).toBe(true);
+    expect(existsSync(path.join(dir, "notes.md"))).toBe(true);
   });
 });
 

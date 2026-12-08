@@ -1,0 +1,87 @@
+{
+  "title": "Why screens mix red, green and blue",
+  "summary": "Screens make colour by adding light. Red, green and blue emitters are driven at different strengths, and the eye combines them into one perceived colour.",
+  "objectives": [
+    { "key": "additive-colour", "text": "Explain how adding light from three emitters produces other colours." },
+    { "key": "predict-mix", "text": "Predict the colour seen when emitters are combined." }
+  ],
+  "blocks": [
+    {
+      "kind": "text",
+      "markdown": "Look closely at a white area of a screen with a magnifying glass and the white disappears. In its place you find a tidy grid of tiny red, green and blue shapes. None of them is white, yet from a normal viewing distance your eye reports white. Understanding why that happens explains how a display with only three kinds of emitter can show a sunset, a face or a field of grass.\n\nA screen does not reflect light from the room to make its picture. It produces light itself. Each pixel is split into three parts, called subpixels, and each part can be driven anywhere from completely off to full strength. Because the subpixels are so small and so close together, the light from them lands on almost the same patch of your retina. Your visual system cannot separate them, so it adds them together.",
+      "narrate": true
+    },
+    {
+      "kind": "callout",
+      "tone": "key-idea",
+      "markdown": "Mixing light is **additive**: every emitter you switch on adds more light, so the result gets brighter. All three at full strength look white, and all three off look black."
+    },
+    {
+      "kind": "diagram",
+      "mermaid": "flowchart LR\n  R[Red light] --> Y[Yellow]\n  G[Green light] --> Y\n  G --> C[Cyan]\n  B[Blue light] --> C",
+      "caption": "Pairs of primaries add to make the secondary colours of light."
+    },
+    {
+      "kind": "text",
+      "markdown": "Why three, and why these three? Most people have three kinds of cone cell in the retina. One kind responds best to long wavelengths, one to medium wavelengths and one to short wavelengths. Their ranges overlap, and the brain judges colour by comparing how strongly each kind is stimulated. It never measures the wavelength of the incoming light directly.\n\nThat has a surprising consequence. Two lights with very different physical make-up can stimulate the three cone types in the same proportions, and then they look identical. Pure yellow light from a sodium lamp and a mixture of red and green light from a screen are physically different, but your cones answer both in nearly the same way. The screen does not need to recreate the original light. It only needs to recreate the response of your eye.\n\nRed, green and blue work well as primaries because each one stimulates the cone types quite differently from the other two. That spread lets their mixtures cover a large share of the colours people can see, although no choice of three real emitters covers all of them.",
+      "narrate": true
+    },
+    {
+      "kind": "activity",
+      "activity": {
+        "type": "mcq",
+        "key": "primary-colours-of-light",
+        "prompt": "Which of these are primary colours of light?",
+        "objectiveKeys": ["additive-colour"],
+        "difficulty": 2,
+        "bloom": "remember",
+        "points": 2,
+        "hints": ["Think of the subpixels in a screen."],
+        "explanation": "Light mixes additively, from red, green and blue.",
+        "estimatedSeconds": 45,
+        "options": [
+          { "key": "red", "text": "Red", "correct": true, "rationale": "Screens emit red light directly." },
+          { "key": "green", "text": "Green", "correct": true, "rationale": "Green is one of the additive primaries." },
+          { "key": "blue", "text": "Blue", "correct": true, "rationale": "Blue completes the additive set." },
+          { "key": "yellow", "text": "Yellow", "correct": false, "rationale": "Yellow is a mix of red and green." }
+        ],
+        "multipleCorrect": true,
+        "shuffle": true
+      }
+    },
+    {
+      "kind": "worked-example",
+      "problem": "A pixel has its red and blue subpixels at full strength and its green subpixel off. What colour do you see?",
+      "steps": [
+        { "markdown": "List what is emitting: red light and blue light. Green contributes nothing." },
+        {
+          "markdown": "Ask which cones respond: the long and short wavelength cones are stimulated strongly, the medium ones much less."
+        },
+        { "markdown": "No single wavelength produces that pattern, so the brain supplies its own colour for it." }
+      ],
+      "answer": "Magenta."
+    },
+    {
+      "kind": "activity",
+      "activity": {
+        "type": "fill_blank",
+        "key": "red-plus-green",
+        "prompt": "Complete the sentence.",
+        "objectiveKeys": ["predict-mix"],
+        "difficulty": 2,
+        "bloom": "apply",
+        "points": 1,
+        "hints": [],
+        "explanation": "Red and green light together stimulate the eye much as yellow light does.",
+        "estimatedSeconds": 30,
+        "template": "Red light plus green light looks {{mix}}.",
+        "blanks": [{ "key": "mix", "accepted": ["yellow"], "caseSensitive": false }]
+      }
+    },
+    {
+      "kind": "text",
+      "markdown": "Paint behaves the other way round, which is a common source of confusion. A pigment does not make light. It absorbs part of the light that falls on it and reflects the rest. Adding a second pigment removes even more, so mixtures get darker. That is **subtractive** mixing, and its primaries are cyan, magenta and yellow. Printers use those three inks, usually with black added, while screens use red, green and blue emitters.",
+      "narrate": true
+    }
+  ]
+}

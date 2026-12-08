@@ -41,3 +41,10 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A lifted item shows a "↕" mark.** `aria-pressed` alone has no visible style on a native button.
 - **ArrowLeft and ArrowRight work as Up and Down**, as in the mcq view. Focus wraps around; a lifted item stops at either end.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #59 depth levels, lesson schema and validateLesson (2026-12-08)
+
+- **PLACEHOLDER: depths 4 and 5 allow 0 to 3 worked examples per lesson.** The spec says "as depth 3 per lesson" without giving a count.
+- **`generateSchemas(plugins)` still emits the lesson schemas and manifest when given a test plugin list.** The lesson schemas follow the registry; a flag only for tests was not worth it.
+- **A schema failure stops validation.** Plugin and depth checks run only on a lesson that parses, so their errors are not reported alongside shape errors.
+- **No .deb rebuild or version bump.** Nothing a user sees changed.

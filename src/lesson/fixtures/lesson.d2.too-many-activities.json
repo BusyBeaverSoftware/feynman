@@ -1,0 +1,97 @@
+{
+  "title": "Primary colours of light",
+  "summary": "A depth-2 lesson with five inline activities, two more than the depth allows.",
+  "objectives": [{ "key": "predict-mix", "text": "Predict the colour seen when emitters are combined." }],
+  "blocks": [
+    {
+      "kind": "text",
+      "markdown": "Screens make colour by adding light from red, green and blue subpixels.",
+      "narrate": true
+    },
+    {
+      "kind": "activity",
+      "activity": {
+        "type": "fill_blank",
+        "key": "red-green",
+        "prompt": "Complete the sentence.",
+        "objectiveKeys": ["predict-mix"],
+        "difficulty": 1,
+        "bloom": "apply",
+        "points": 1,
+        "hints": [],
+        "explanation": "Red and green light add to yellow.",
+        "estimatedSeconds": 30,
+        "template": "Red light plus green light looks {{mix}}.",
+        "blanks": [{ "key": "mix", "accepted": ["yellow"], "caseSensitive": false }]
+      }
+    },
+    {
+      "kind": "activity",
+      "activity": {
+        "type": "fill_blank",
+        "key": "green-blue",
+        "prompt": "Complete the sentence.",
+        "objectiveKeys": ["predict-mix"],
+        "difficulty": 1,
+        "bloom": "apply",
+        "points": 1,
+        "hints": [],
+        "explanation": "Green and blue light add to cyan.",
+        "estimatedSeconds": 30,
+        "template": "Green light plus blue light looks {{mix}}.",
+        "blanks": [{ "key": "mix", "accepted": ["cyan"], "caseSensitive": false }]
+      }
+    },
+    {
+      "kind": "activity",
+      "activity": {
+        "type": "fill_blank",
+        "key": "red-blue",
+        "prompt": "Complete the sentence.",
+        "objectiveKeys": ["predict-mix"],
+        "difficulty": 1,
+        "bloom": "apply",
+        "points": 1,
+        "hints": [],
+        "explanation": "Red and blue light add to magenta.",
+        "estimatedSeconds": 30,
+        "template": "Red light plus blue light looks {{mix}}.",
+        "blanks": [{ "key": "mix", "accepted": ["magenta"], "caseSensitive": false }]
+      }
+    },
+    {
+      "kind": "activity",
+      "activity": {
+        "type": "fill_blank",
+        "key": "all-on",
+        "prompt": "Complete the sentence.",
+        "objectiveKeys": ["predict-mix"],
+        "difficulty": 1,
+        "bloom": "apply",
+        "points": 1,
+        "hints": [],
+        "explanation": "All three primaries together look white.",
+        "estimatedSeconds": 30,
+        "template": "All three primaries at full strength look {{mix}}.",
+        "blanks": [{ "key": "mix", "accepted": ["white"], "caseSensitive": false }]
+      }
+    },
+    {
+      "kind": "activity",
+      "activity": {
+        "type": "fill_blank",
+        "key": "all-off",
+        "prompt": "Complete the sentence.",
+        "objectiveKeys": ["predict-mix"],
+        "difficulty": 1,
+        "bloom": "apply",
+        "points": 1,
+        "hints": [],
+        "explanation": "With no light emitted the pixel is dark.",
+        "estimatedSeconds": 30,
+        "template": "All three primaries switched off look {{mix}}.",
+        "blanks": [{ "key": "mix", "accepted": ["black"], "caseSensitive": false }]
+      }
+    }
+  ]
+}
