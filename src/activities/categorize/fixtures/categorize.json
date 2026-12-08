@@ -1,0 +1,25 @@
+{
+  "type": "categorize",
+  "key": "vertebrate-classes",
+  "prompt": "Sort each animal into its class.",
+  "objectiveKeys": ["classify-vertebrates"],
+  "difficulty": 2,
+  "bloom": "understand",
+  "points": 6,
+  "hints": ["Think about how each animal feeds its young and breathes."],
+  "explanation": "Mammals suckle their young, birds have feathers, and fish breathe with gills.",
+  "estimatedSeconds": 90,
+  "categories": [
+    { "key": "mammal", "label": "Mammal" },
+    { "key": "bird", "label": "Bird" },
+    { "key": "fish", "label": "Fish" }
+  ],
+  "items": [
+    { "key": "bat", "text": "Bat", "categoryKey": "mammal" },
+    { "key": "penguin", "text": "Penguin", "categoryKey": "bird" },
+    { "key": "shark", "text": "Shark", "categoryKey": "fish" },
+    { "key": "dolphin", "text": "Dolphin", "categoryKey": "mammal" },
+    { "key": "seahorse", "text": "Seahorse", "categoryKey": "fish" },
+    { "key": "ostrich", "text": "Ostrich", "categoryKey": "bird" }
+  ]
+}
