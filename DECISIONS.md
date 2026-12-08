@@ -76,3 +76,8 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **Markdown images and links are turned off.** The webview has `"csp": null`, so an image would fetch any URL the model wrote and a clicked link would navigate the app's own webview away. A security choice in line with DEC-08; images arrive through image blocks (EPIC-05).
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #78 navigation guard (2026-12-08)
+
+- **External links must open in the system browser.** The guard sees main-frame navigations too, so later features that show external links (image attribution, #24) cannot navigate the webview to them.
+- **No .deb rebuild or version bump.** The app has no external links, so nothing a user sees changed.
