@@ -62,3 +62,9 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A refusal of the repair call is `GenError::Refused` too**, and the log entries so far are lost with it.
 - **A repair response cut off at `max_tokens` fails the lesson**, even if its text parses.
 - **No .deb rebuild or version bump.** Nothing calls this code yet.
+
+## #72 Markdown renderer for RichText (2026-12-08)
+
+- **Markdown images and links are turned off.** The webview has `"csp": null`, so an image would fetch any URL the model wrote and a clicked link would navigate the app's own webview away. A security choice in line with DEC-08; images arrive through image blocks (EPIC-05).
+- **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
