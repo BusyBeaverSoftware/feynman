@@ -5,5 +5,7 @@ src-tauri/gen/
 coverage/
 package-lock.json
 schemas/
+# Formatting would add whitespace inside <script>, so the CSP hash would no longer match it.
+src/labs/sandbox/lab.html
 plan/
 *.md
