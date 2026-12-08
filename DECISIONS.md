@@ -76,3 +76,18 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **Markdown images and links are turned off.** The webview has `"csp": null`, so an image would fetch any URL the model wrote and a clicked link would navigate the app's own webview away. A security choice in line with DEC-08; images arrive through image blocks (EPIC-05).
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #35 JavaScript and TypeScript lab runtime (2026-12-08)
+
+The first six bullets are rules that #37's generation guide must state.
+
+- **Lab files are scripts in one scope.** Run joins the other files in path order, then the entry. `import` and `export` are not supported and fail as a SyntaxError.
+- **Tests join all files in plain path order.** The `test` message names no entry and the protocol is unchanged, so a lab whose files use each other at top level must sort them in dependency order.
+- **`stdin` is a global string** (empty when there is none), and `console` has only `log`, `info`, `debug` (stdout), `warn` and `error` (stderr). Arguments are joined with a space; non-strings are written as JSON where possible.
+- **Work still scheduled when the code finishes is lost** (timers, promises nobody awaits): boot.js terminates the Worker on `run-done`. Top-level `await` is waited for.
+- **Each test runs in a fresh scope in one Worker.** A `stdout` failure says only `stdout did not match`, so hidden tests do not leak the expected text. Output from tests is not shown.
+- **`setup` is ignored** for JavaScript and TypeScript; it is the SQL seed (#34).
+- **TypeScript is transpiled on the host**, because the sandbox cannot load app assets. A file or test that does not parse fails the whole call without reaching the sandbox. Types are not checked.
+- **Transpiling happens inside the host's queued call, not before it**, so a TypeScript call cannot be overtaken by a later one while sucrase loads.
+- **No .deb rebuild or version bump.** Nothing in the app creates a lab sandbox yet.
+
