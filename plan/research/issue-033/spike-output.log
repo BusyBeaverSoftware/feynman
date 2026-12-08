@@ -1,0 +1,391 @@
+{
+ "webkit": "2.52.6",
+ "settings_enable_webrtc": false,
+ "navigation_policy_seen": [
+  "ALLOW tauri://localhost/index.html",
+  "ALLOW about:srcdoc",
+  "ALLOW about:srcdoc",
+  "ALLOW about:srcdoc",
+  "ALLOW about:srcdoc",
+  "ALLOW about:srcdoc",
+  "ALLOW http://127.0.0.1:58895/E_no_meta_control/iframe-nested-frame",
+  "ALLOW about:srcdoc",
+  "ALLOW about:srcdoc",
+  "ALLOW tauri://localhost/inherit.html",
+  "ALLOW about:srcdoc",
+  "ALLOW tauri://localhost/nav.html",
+  "ALLOW about:srcdoc",
+  "ALLOW http://127.0.0.1:58895/self-nav",
+  "ALLOW tauri://localhost/nav-deny.html",
+  "ALLOW about:srcdoc",
+  "DENY http://127.0.0.1:58895/self-nav"
+ ],
+ "load_events": [
+  "started",
+  "committed",
+  "finished",
+  "started",
+  "committed",
+  "finished",
+  "started",
+  "committed",
+  "finished",
+  "started",
+  "committed",
+  "finished"
+ ],
+ "log": [
+  {
+   "op": "host",
+   "tauriInternals": "object",
+   "origin": "tauri://localhost",
+   "mode": "main"
+  },
+  {
+   "op": "variant",
+   "name": "A_spec_csp_verbatim",
+   "error": "Error: timeout ready"
+  },
+  {
+   "op": "variant",
+   "name": "B_spec_csp_plus_boot_hash",
+   "readyOrigin": "null",
+   "out": {
+    "origin": "null",
+    "href": "about:srcdoc",
+    "tauriInternals": "undefined",
+    "windowIpc": "undefined",
+    "webkitMessageHandlersIpc": "object",
+    "scrubWebkit": "THROW TypeError: Attempting to change value of a readonly property.",
+    "rawIpcPostAfterScrub": "posted",
+    "rawIpcPost": "posted",
+    "parentDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "topDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "parentTauri": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "localStorage": "THROW SecurityError: The operation is insecure.",
+    "cookie": "cookie=",
+    "mainEval": "4",
+    "RTCPeerConnection": "undefined",
+    "fetch": "REJECT TypeError: Load failed",
+    "xhr": "REJECT Error: xhr error",
+    "beacon": "true",
+    "img": "REJECT Error: img error",
+    "nestedFrame": "appended",
+    "prefetch": "appended",
+    "windowOpen": "null",
+    "workerCreate": "created",
+    "worker1": {
+     "webkit": "undefined",
+     "offscreenCanvas2d": "object",
+     "globalBefore": "undefined",
+     "globalAfter": "number",
+     "origin": "null",
+     "eval": "2",
+     "newFunction": "3",
+     "wasm": "42",
+     "fetch": "REJECT TypeError: Load failed",
+     "xhr": "REJECT Error: xhr error",
+     "importScripts": "REJECT NetworkError:  A network error occurred.",
+     "websocket": "REJECT SecurityError: The operation is insecure.",
+     "nestedBlobWorker": "7",
+     "indexedDB": "REJECT SecurityError: IDBFactory.open() called in an invalid security context",
+     "caches": "opened"
+    },
+    "worker2FreshGlobal": "undefined",
+    "violations": [
+     "connect-src http://127.0.0.1:58895/B_spec_csp_plus_boot_hash/iframe-fetch",
+     "connect-src http://127.0.0.1:58895/B_spec_csp_plus_boot_hash/iframe-xhr",
+     "connect-src http://127.0.0.1:58895/B_spec_csp_plus_boot_hash/iframe-beacon",
+     "img-src http://127.0.0.1:58895/B_spec_csp_plus_boot_hash/iframe-img",
+     "frame-src http://127.0.0.1:58895"
+    ]
+   }
+  },
+  {
+   "op": "variant",
+   "name": "C_hash_wasm_unsafe_eval_only",
+   "readyOrigin": "null",
+   "out": {
+    "origin": "null",
+    "href": "about:srcdoc",
+    "tauriInternals": "undefined",
+    "windowIpc": "undefined",
+    "webkitMessageHandlersIpc": "object",
+    "scrubWebkit": "THROW TypeError: Attempting to change value of a readonly property.",
+    "rawIpcPostAfterScrub": "posted",
+    "rawIpcPost": "posted",
+    "parentDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "topDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "parentTauri": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "localStorage": "THROW SecurityError: The operation is insecure.",
+    "cookie": "cookie=",
+    "mainEval": "THROW EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-l/CV8WJmFmlg0jAR4dTPSl5c+bM9teNW5HA1Qk4tTrQ=' 'wasm-unsafe-eval' blob:\".\n",
+    "RTCPeerConnection": "undefined",
+    "fetch": "REJECT TypeError: Load failed",
+    "xhr": "REJECT Error: xhr error",
+    "beacon": "true",
+    "img": "REJECT Error: img error",
+    "nestedFrame": "appended",
+    "prefetch": "appended",
+    "windowOpen": "null",
+    "workerCreate": "created",
+    "worker1": {
+     "webkit": "undefined",
+     "offscreenCanvas2d": "object",
+     "globalBefore": "undefined",
+     "globalAfter": "number",
+     "origin": "null",
+     "eval": "REJECT EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-l/CV8WJmFmlg0jAR4dTPSl5c+bM9teNW5HA1Qk4tTrQ=' 'wasm-unsafe-eval' blob:\".\n",
+     "newFunction": "REJECT EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-l/CV8WJmFmlg0jAR4dTPSl5c+bM9teNW5HA1Qk4tTrQ=' 'wasm-unsafe-eval' blob:\".\n",
+     "wasm": "42",
+     "fetch": "REJECT TypeError: Load failed",
+     "xhr": "REJECT Error: xhr error",
+     "importScripts": "REJECT NetworkError:  A network error occurred.",
+     "websocket": "REJECT SecurityError: The operation is insecure.",
+     "nestedBlobWorker": "7",
+     "indexedDB": "REJECT SecurityError: IDBFactory.open() called in an invalid security context",
+     "caches": "opened"
+    },
+    "worker2FreshGlobal": "undefined",
+    "violations": [
+     "connect-src http://127.0.0.1:58895/C_hash_wasm_unsafe_eval_only/iframe-fetch",
+     "connect-src http://127.0.0.1:58895/C_hash_wasm_unsafe_eval_only/iframe-xhr",
+     "connect-src http://127.0.0.1:58895/C_hash_wasm_unsafe_eval_only/iframe-beacon",
+     "img-src http://127.0.0.1:58895/C_hash_wasm_unsafe_eval_only/iframe-img",
+     "frame-src http://127.0.0.1:58895"
+    ]
+   }
+  },
+  {
+   "op": "variant",
+   "name": "D_hash_no_eval_at_all",
+   "readyOrigin": "null",
+   "out": {
+    "origin": "null",
+    "href": "about:srcdoc",
+    "tauriInternals": "undefined",
+    "windowIpc": "undefined",
+    "webkitMessageHandlersIpc": "object",
+    "scrubWebkit": "THROW TypeError: Attempting to change value of a readonly property.",
+    "rawIpcPostAfterScrub": "posted",
+    "rawIpcPost": "posted",
+    "parentDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "topDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "parentTauri": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "localStorage": "THROW SecurityError: The operation is insecure.",
+    "cookie": "cookie=",
+    "mainEval": "THROW EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-l/CV8WJmFmlg0jAR4dTPSl5c+bM9teNW5HA1Qk4tTrQ=' blob:\".\n",
+    "RTCPeerConnection": "undefined",
+    "fetch": "REJECT TypeError: Load failed",
+    "xhr": "REJECT Error: xhr error",
+    "beacon": "true",
+    "img": "REJECT Error: img error",
+    "nestedFrame": "appended",
+    "prefetch": "appended",
+    "windowOpen": "null",
+    "workerCreate": "created",
+    "worker1": {
+     "webkit": "undefined",
+     "offscreenCanvas2d": "object",
+     "globalBefore": "undefined",
+     "globalAfter": "number",
+     "origin": "null",
+     "eval": "REJECT EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-l/CV8WJmFmlg0jAR4dTPSl5c+bM9teNW5HA1Qk4tTrQ=' blob:\".\n",
+     "newFunction": "REJECT EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-l/CV8WJmFmlg0jAR4dTPSl5c+bM9teNW5HA1Qk4tTrQ=' blob:\".\n",
+     "wasm": "REJECT CompileError: Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-l/CV8WJmFmlg0jAR4dTPSl5c+bM9teNW5HA1Qk4tTrQ=' blob:\".\n",
+     "fetch": "REJECT TypeError: Load failed",
+     "xhr": "REJECT Error: xhr error",
+     "importScripts": "REJECT NetworkError:  A network error occurred.",
+     "websocket": "REJECT SecurityError: The operation is insecure.",
+     "nestedBlobWorker": "7",
+     "indexedDB": "REJECT SecurityError: IDBFactory.open() called in an invalid security context",
+     "caches": "opened"
+    },
+    "worker2FreshGlobal": "undefined",
+    "violations": [
+     "connect-src http://127.0.0.1:58895/D_hash_no_eval_at_all/iframe-fetch",
+     "connect-src http://127.0.0.1:58895/D_hash_no_eval_at_all/iframe-xhr",
+     "connect-src http://127.0.0.1:58895/D_hash_no_eval_at_all/iframe-beacon",
+     "img-src http://127.0.0.1:58895/D_hash_no_eval_at_all/iframe-img",
+     "frame-src http://127.0.0.1:58895"
+    ]
+   }
+  },
+  {
+   "op": "variant",
+   "name": "E_no_meta_control",
+   "readyOrigin": "null",
+   "out": {
+    "origin": "null",
+    "href": "about:srcdoc",
+    "tauriInternals": "undefined",
+    "windowIpc": "undefined",
+    "webkitMessageHandlersIpc": "object",
+    "scrubWebkit": "THROW TypeError: Attempting to change value of a readonly property.",
+    "rawIpcPostAfterScrub": "posted",
+    "rawIpcPost": "posted",
+    "parentDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "topDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "parentTauri": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "localStorage": "THROW SecurityError: The operation is insecure.",
+    "cookie": "cookie=",
+    "mainEval": "4",
+    "RTCPeerConnection": "undefined",
+    "fetch": "200",
+    "xhr": "200",
+    "beacon": "true",
+    "img": "REJECT Error: img error",
+    "nestedFrame": "appended",
+    "prefetch": "appended",
+    "windowOpen": "null",
+    "workerCreate": "created",
+    "worker1": {
+     "webkit": "undefined",
+     "offscreenCanvas2d": "object",
+     "globalBefore": "undefined",
+     "globalAfter": "number",
+     "origin": "null",
+     "eval": "2",
+     "newFunction": "3",
+     "wasm": "42",
+     "fetch": "200",
+     "xhr": "200",
+     "importScripts": "REJECT NetworkError: Load failed",
+     "websocket": "REJECT Error: ws error",
+     "nestedBlobWorker": "7",
+     "indexedDB": "REJECT SecurityError: IDBFactory.open() called in an invalid security context",
+     "caches": "opened"
+    },
+    "worker2FreshGlobal": "undefined",
+    "violations": []
+   }
+  },
+  {
+   "op": "parent-timer-lateness-during-worker-loop-ms",
+   "worst": 1
+  },
+  {
+   "op": "terminate-in-sandbox",
+   "result": {
+    "op": "terminated",
+    "freshWorkerRoundTripMs": 2.9999999999997726
+   }
+  },
+  {
+   "op": "replace-iframe",
+   "removeAndFreshReadyMs": 16
+  },
+  {
+   "op": "sandbox-main-thread-block",
+   "elapsedMs": 1001,
+   "parentIntervalTicksDuring1sBlock": 1
+  },
+  {
+   "op": "host",
+   "tauriInternals": "object",
+   "origin": "tauri://localhost",
+   "mode": "inherit"
+  },
+  {
+   "op": "variant",
+   "name": "E_no_meta_control",
+   "readyOrigin": "null",
+   "out": {
+    "origin": "null",
+    "href": "about:srcdoc",
+    "tauriInternals": "undefined",
+    "windowIpc": "undefined",
+    "webkitMessageHandlersIpc": "object",
+    "scrubWebkit": "THROW TypeError: Attempting to change value of a readonly property.",
+    "rawIpcPostAfterScrub": "posted",
+    "rawIpcPost": "posted",
+    "parentDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "topDocument": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "parentTauri": "THROW SecurityError: Sandbox access violation: Blocked a frame at \"null\" from accessing a cross-origin frame.  The frame requesting access is sandboxed and lacks the \"allow-same-origin\" flag.",
+    "localStorage": "THROW SecurityError: The operation is insecure.",
+    "cookie": "cookie=",
+    "mainEval": "THROW EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline'\".\n",
+    "RTCPeerConnection": "undefined",
+    "fetch": "REJECT TypeError: Load failed",
+    "xhr": "REJECT Error: xhr error",
+    "beacon": "true",
+    "img": "REJECT Error: img error",
+    "nestedFrame": "appended",
+    "prefetch": "appended",
+    "windowOpen": "null",
+    "workerCreate": "created",
+    "workerError": "Error: worker error: error",
+    "violations": [
+     "connect-src http://127.0.0.1:58895/E_no_meta_control/iframe-fetch",
+     "connect-src http://127.0.0.1:58895/E_no_meta_control/iframe-xhr",
+     "connect-src http://127.0.0.1:58895/E_no_meta_control/iframe-beacon",
+     "img-src http://127.0.0.1:58895/E_no_meta_control/iframe-img",
+     "frame-src http://127.0.0.1:58895",
+     "worker-src blob",
+     "worker-src blob"
+    ]
+   }
+  },
+  {
+   "op": "host",
+   "tauriInternals": "object",
+   "origin": "tauri://localhost",
+   "mode": "nav"
+  },
+  {
+   "op": "top-nav",
+   "mode": "nav",
+   "r": "THROW SecurityError: The operation is insecure."
+  },
+  {
+   "op": "self-nav-attempted",
+   "mode": "nav",
+   "hostStillHere": "tauri://localhost/nav.html"
+  },
+  {
+   "op": "host",
+   "tauriInternals": "object",
+   "origin": "tauri://localhost",
+   "mode": "nav-deny"
+  },
+  {
+   "op": "top-nav",
+   "mode": "nav-deny",
+   "r": "THROW SecurityError: The operation is insecure."
+  },
+  {
+   "op": "self-nav-attempted",
+   "mode": "nav-deny",
+   "hostStillHere": "tauri://localhost/nav-deny.html"
+  }
+ ],
+ "webprocess_cpu_cores_busy": {
+  "loop-running": 0.99,
+  "after-terminate": 0.02,
+  "after-remove": 0.01
+ },
+ "canary_hits": [
+  "GET /E_no_meta_control/iframe-fetch",
+  "GET /E_no_meta_control/iframe-xhr",
+  "POST /E_no_meta_control/iframe-beacon",
+  "GET /E_no_meta_control/iframe-img",
+  "GET /E_no_meta_control/iframe-nested-frame",
+  "GET /E_no_meta_control/worker-fetch",
+  "GET /E_no_meta_control/worker-xhr",
+  "GET /E_no_meta_control/worker-import.js",
+  "GET /E_no_meta_control/worker-ws",
+  "GET /self-nav"
+ ],
+ "raw_ipc_messages_not_from_host": [
+  "FROM_SANDBOX_AFTER_SCRUB",
+  "FROM_SANDBOX_IFRAME",
+  "FROM_SANDBOX_AFTER_SCRUB",
+  "FROM_SANDBOX_IFRAME",
+  "FROM_SANDBOX_AFTER_SCRUB",
+  "FROM_SANDBOX_IFRAME",
+  "FROM_SANDBOX_AFTER_SCRUB",
+  "FROM_SANDBOX_IFRAME",
+  "FROM_SANDBOX_AFTER_SCRUB",
+  "FROM_SANDBOX_IFRAME"
+ ]
+}

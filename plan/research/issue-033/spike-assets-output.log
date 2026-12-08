@@ -1,0 +1,1 @@
+{"op":"result","out":{"selfScriptTagRan":"number","fetchAppAsset":"REJECT TypeError: Load failed","worker":{"importBlob":"number","wasmFromTransferredBytes":42}}}
