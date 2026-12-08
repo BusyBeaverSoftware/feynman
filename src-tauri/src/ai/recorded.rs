@@ -3,8 +3,28 @@
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use serde_json::json;
+
 use super::stream::{Accumulator, SseParser};
 use super::{AiClient, AiError, AiRequest, BoxFuture, MessageResult};
+
+/// The SSE text of a whole response: one text block holding `text`, then `stop_reason`.
+pub fn sse_text_response(text: &str, stop_reason: &str) -> String {
+    [
+        json!({"type": "message_start", "message": {"model": "claude-opus-5-5", "usage": {"input_tokens": 1, "output_tokens": 1}}}),
+        json!({"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}),
+        json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}}),
+        json!({"type": "content_block_stop", "index": 0}),
+        json!({"type": "message_delta", "delta": {"stop_reason": stop_reason}, "usage": {"output_tokens": 1}}),
+        json!({"type": "message_stop"}),
+    ]
+    .iter()
+    .map(|data| {
+        let event = data["type"].as_str().expect("every event above has a type");
+        format!("event: {event}\ndata: {data}\n\n")
+    })
+    .collect()
+}
 
 /// Answers each request with the next queued SSE text and remembers what was asked.
 #[derive(Default)]
@@ -85,6 +105,17 @@ mod tests {
         assert_eq!(second.stop_reason, StopReason::Refusal);
         assert_eq!(*lock(&streamed), first.text);
         assert_eq!(recorded.requests(), [request("one"), request("two")]);
+    }
+
+    #[tokio::test]
+    async fn a_built_response_replays_its_text_and_stop_reason() {
+        let text = "{\"a\": \"line\\nbreak\"}\n\nevent: not an event";
+        let client = RecordedClient::new([sse_text_response(text, "max_tokens")]);
+
+        let result = client.send(request("one"), &|_| {}).await.expect("replayed");
+
+        assert_eq!(result.text, text);
+        assert_eq!(result.stop_reason, StopReason::MaxTokens);
     }
 
     #[tokio::test]
