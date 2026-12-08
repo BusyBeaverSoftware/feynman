@@ -1,0 +1,17 @@
+{
+  "type": "flashcards",
+  "key": "chemical-symbols",
+  "prompt": "Learn these chemical symbols.",
+  "objectiveKeys": ["elements"],
+  "difficulty": 1,
+  "bloom": "remember",
+  "points": 3,
+  "hints": [],
+  "explanation": "Each element has a one- or two-letter symbol.",
+  "estimatedSeconds": 60,
+  "cards": [
+    { "key": "iron", "front": "Iron", "back": "Fe" },
+    { "key": "gold", "front": "Gold", "back": "Au" },
+    { "key": "iron", "front": "Silver", "back": "Ag" }
+  ]
+}
