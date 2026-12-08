@@ -1,7 +1,7 @@
 // The answer area of a flashcard deck: one card at a time, flipped and then rated by the learner.
 import { useRef, useState, type KeyboardEvent } from "react";
+import { Markdown } from "../../lesson/Markdown";
 import type { ActivityViewProps } from "../core/types";
-import { PlainText } from "../core/UnknownActivity";
 import { ratingSchema, type FlashcardsContent, type FlashcardsResponse, type Rating } from "./schema";
 
 const RATING_LABELS: Record<Rating, string> = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
@@ -70,12 +70,12 @@ export function FlashcardsView(props: ActivityViewProps<FlashcardsContent, Flash
       <p>
         Card {index + 1} of {content.cards.length}
       </p>
-      <PlainText text={card.front} />
+      <Markdown text={card.front} />
       {flipped && (
         <>
           <hr />
-          <PlainText text={card.back} />
-          {card.mnemonic && <PlainText text={`Mnemonic: ${card.mnemonic}`} />}
+          <Markdown text={card.back} />
+          {card.mnemonic && <Markdown text={`Mnemonic: ${card.mnemonic}`} />}
         </>
       )}
       <button

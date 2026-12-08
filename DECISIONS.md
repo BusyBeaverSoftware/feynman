@@ -71,3 +71,8 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **`lab.html` is in `.prettierignore`.** Prettier puts `%BOOT%` on its own line, which changes the hashed script text.
 - **`allowImportingTsExtensions` is on.** Vite warns about an extensionless import of the plugin from `vite.config.ts`.
 - **No .deb rebuild or version bump.** Nothing in the app creates a lab sandbox yet.
+## #72 Markdown renderer for RichText (2026-12-08)
+
+- **Markdown images and links are turned off.** The webview has `"csp": null`, so an image would fetch any URL the model wrote and a clicked link would navigate the app's own webview away. A security choice in line with DEC-08; images arrive through image blocks (EPIC-05).
+- **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
