@@ -27,6 +27,7 @@ pub fn run() {
             app.manage(secrets::Secrets(Arc::clone(&store)));
             let http = Arc::new(ai::client::HttpClient::new(store));
             app.manage(ai::Ai(Arc::new(cost::MeteredClient::new(http, db))));
+            app.manage(Arc::new(gen::validate_ipc::PendingValidations::default()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -47,6 +48,8 @@ pub fn run() {
             db::commands::list_activities,
             db::commands::save_attempt,
             db::commands::list_attempts,
+            gen::orchestrator::start_generation,
+            gen::validate_ipc::validate_lesson_result,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Feynman");

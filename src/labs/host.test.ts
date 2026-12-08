@@ -324,6 +324,107 @@ describe("dispose()", () => {
   });
 });
 
+describe("TypeScript", () => {
+  const typed: LabRunRequest = {
+    runtime: "typescript",
+    files: { "main.ts": "const n: number = 2;" },
+    entry: "main.ts",
+  };
+  const broken: LabRunRequest = { ...typed, files: { "main.ts": "const = ;" } };
+  const parseError = expect.stringMatching(/^main\.ts: .*Unexpected token/) as string;
+
+  /** `typed` calls load sucrase, which takes real time. */
+  async function posted(frame: () => FakeSandbox, count: number): Promise<void> {
+    await vi.waitFor(() => {
+      expect(frame().posted).toHaveLength(count);
+    });
+  }
+
+  beforeEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sends transpiled files and tests, still as runtime typescript", async () => {
+    const { host, frame } = setup();
+    const result = host.test({
+      runtime: "typescript",
+      files: typed.files,
+      tests: [{ testId: "a", kind: "assert", code: "const m: number = n;" }],
+    });
+    await vi.waitFor(() => {
+      frame().bootReady();
+    });
+    await posted(frame, 2);
+
+    expect(frame().posted).toMatchObject([
+      { t: "load", runtime: "typescript", files: { "main.ts": "const n = 2;" } },
+      { t: "test", tests: [{ testId: "a", kind: "assert", code: "const m = n;" }] },
+    ]);
+    frame().emit({ t: "test-done", runId: "run-1", results: [] });
+    await result;
+  });
+
+  it("reports a syntax error from run() without contacting the sandbox", async () => {
+    const { host, frames } = setup();
+    const onOutput = vi.fn();
+    const result = await host.run({ ...broken, onOutput });
+
+    expect(result).toEqual({
+      stdout: "",
+      stderr: `${result.error ?? ""}\n`,
+      exitOk: false,
+      timedOut: false,
+      durationMs: 0,
+      error: parseError,
+    });
+    expect(onOutput.mock.calls).toEqual([["stderr", result.stderr]]);
+    expect(frames).toEqual([]);
+  });
+
+  it("fails every test with a syntax error, without contacting the sandbox", async () => {
+    const { host, frames } = setup();
+    const tests = testRequest.tests;
+
+    await expect(host.test({ runtime: "typescript", files: broken.files, tests })).resolves.toEqual({
+      results: [
+        { testId: "a", passed: false, message: parseError },
+        { testId: "b", passed: false, message: parseError },
+      ],
+      timedOut: false,
+    });
+    expect(frames).toEqual([]);
+  });
+
+  it("keeps its place ahead of a later call", async () => {
+    const { host, frame } = setup();
+    const first = host.run(typed);
+    const second = host.run(runRequest);
+    await vi.waitFor(() => {
+      frame().bootReady();
+    });
+    await posted(frame, 2);
+    expect(frame().posted[0]).toMatchObject({ runtime: "typescript" });
+
+    frame().emit(done("run-1"));
+    await first;
+    await posted(frame, 4);
+    expect(frame().posted[2]).toMatchObject({ runtime: "javascript" });
+    frame().emit(done("run-2"));
+    await second;
+  });
+
+  it("creates no sandbox when disposed while transpiling", async () => {
+    const { host, frames } = setup();
+    const result = expect(host.run(typed)).rejects.toThrow("lab host disposed");
+    await Promise.resolve(); // the queued job has started
+    host.dispose();
+    await result;
+    await vi.dynamicImportSettled();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(frames).toEqual([]);
+  });
+});
+
 describe("stubLabHost", () => {
   it("rejects every call", async () => {
     await expect(stubLabHost.run(runRequest)).rejects.toThrow("no lab host in this test");

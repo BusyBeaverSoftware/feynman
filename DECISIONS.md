@@ -85,6 +85,28 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
 
+## #35 JavaScript and TypeScript lab runtime (2026-12-08)
+
+The first six bullets are rules that #37's generation guide must state.
+
+- **Lab files are scripts in one scope.** Run joins the other files in path order, then the entry. `import` and `export` are not supported and fail as a SyntaxError.
+- **Tests join all files in plain path order.** The `test` message names no entry and the protocol is unchanged, so a lab whose files use each other at top level must sort them in dependency order.
+- **`stdin` is a global string** (empty when there is none), and `console` has only `log`, `info`, `debug` (stdout), `warn` and `error` (stderr). Arguments are joined with a space; non-strings are written as JSON where possible.
+- **Work still scheduled when the code finishes is lost** (timers, promises nobody awaits): boot.js terminates the Worker on `run-done`. Top-level `await` is waited for.
+- **Each test runs in a fresh scope in one Worker.** A `stdout` failure says only `stdout did not match`, so hidden tests do not leak the expected text. Output from tests is not shown.
+- **`setup` is ignored** for JavaScript and TypeScript; it is the SQL seed (#34).
+- **TypeScript is transpiled on the host**, because the sandbox cannot load app assets. A file or test that does not parse fails the whole call without reaching the sandbox. Types are not checked.
+- **Transpiling happens inside the host's queued call, not before it**, so a TypeScript call cannot be overtaken by a later one while sucrase loads.
+- **No .deb rebuild or version bump.** Nothing in the app creates a lab sandbox yet.
+
+## #6 generation orchestrator (2026-12-08)
+
+- **PLACEHOLDER: the webview has 30 s to answer `gen://validate`.** The issue sets it as a stand-in; the check itself should take milliseconds.
+- **The query is trimmed before it is checked and stored**, so a blank one counts as empty. The 500 limit counts characters, not bytes.
+- **A `failed` progress event has `pct` 100.** The issue gives no figure; the run is over.
+- **The lesson row keeps the query as its title.** Only the course takes the generated title, as the issue lists the writes.
+- **A lesson that cannot be saved is a failed generation.** The save is one transaction, so no content or activities are left behind.
+- **No .deb rebuild or version bump.** No screen starts a generation yet (#8), so nothing a user sees changed.
 ## #39 AI grading and learner override (2026-12-08)
 
 - **`GradeResult.canDispute` is added to the spec'd contract.** The shell must offer Disagree for the unchecked short answer, whose grader is `deterministic`.

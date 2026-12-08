@@ -6,6 +6,7 @@ pub mod repo_activities;
 pub mod repo_attempts;
 pub mod repo_cost;
 pub mod repo_courses;
+pub mod repo_generation_log;
 pub mod repo_lessons;
 pub mod repo_settings;
 
