@@ -1,8 +1,8 @@
 // The answer area of a multiple-choice activity; ActivityCard draws everything else.
 import { useId, type KeyboardEvent } from "react";
+import { InlineMarkdown } from "../../lesson/Markdown";
 import { seededShuffle } from "../core/shuffle";
 import type { ActivityViewProps } from "../core/types";
-import { PlainText } from "../core/UnknownActivity";
 import type { McqContent, McqResponse } from "./schema";
 
 const ARROW_STEPS: Partial<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -62,12 +62,12 @@ export function McqView(props: ActivityViewProps<McqContent, McqResponse>) {
                 }}
               />
               <span>{index + 1}.</span>
-              <PlainText text={option.text} />
+              <InlineMarkdown text={option.text} />
             </label>
             {mode === "graded" && selected && (
               <>
                 <p>{option.correct ? "✓ correct" : "✗ incorrect"}</p>
-                <PlainText text={option.rationale} />
+                <InlineMarkdown text={option.rationale} />
               </>
             )}
             {mode === "graded" && !selected && option.correct && <p>Correct answer</p>}

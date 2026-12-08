@@ -1,9 +1,10 @@
 // The shell every activity renders in (spec: Scope & Budget » Activity framework: shared base contract).
 // It draws everything common; a plugin's View draws only the answer area.
 import { useId, useState, type KeyboardEvent } from "react";
+import { Markdown } from "../../lesson/Markdown";
 import { getPlugin, type AnyActivityPlugin } from "../registry";
 import type { ActivityContentBase, AttemptEnvelope, GradeContext, GradeResult, Outcome } from "./types";
-import { PlainText, UnknownActivity } from "./UnknownActivity";
+import { UnknownActivity } from "./UnknownActivity";
 
 interface ActivityCardProps {
   activityId: string;
@@ -100,12 +101,12 @@ function PluginCard(props: PluginCardProps) {
     // The section only catches the shortcut bubbling up from the controls inside it.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <section onKeyDown={handleKeyDown}>
-      <PlainText text={content.prompt} />
+      <Markdown text={content.prompt} />
       {hintsRevealed > 0 && (
         <ol aria-label="Hints">
           {content.hints.slice(0, hintsRevealed).map((hint, index) => (
             <li key={index}>
-              <PlainText text={hint} />
+              <Markdown text={hint} />
             </li>
           ))}
         </ol>
@@ -158,8 +159,8 @@ function PluginCard(props: PluginCardProps) {
             <span aria-hidden="true">{OUTCOME_BADGES[result.outcome].icon}</span>{" "}
             <strong>{OUTCOME_BADGES[result.outcome].word}</strong>
           </p>
-          <PlainText text={result.feedback} />
-          <PlainText text={content.explanation} />
+          <Markdown text={result.feedback} />
+          <Markdown text={content.explanation} />
           <button type="button" onClick={tryAgain}>
             Try again
           </button>

@@ -12,11 +12,10 @@ describe("UnknownActivity", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("renders RichText as literal text, keeping line breaks", () => {
-    render(<UnknownActivity prompt={"<b>first</b>\nsecond"} explanation="" />);
+  it("renders RichText as Markdown, showing raw HTML as text", () => {
+    render(<UnknownActivity prompt="<b>first</b> **second**" explanation="" />);
 
-    const prompt = screen.getByText(/<b>first<\/b>/);
-    expect(prompt.textContent).toBe("<b>first</b>\nsecond");
-    expect(prompt).toHaveStyle({ whiteSpace: "pre-wrap" });
+    expect(screen.getByText("second").tagName).toBe("STRONG");
+    expect(screen.getByText(/<b>first<\/b>/)).toBeInTheDocument();
   });
 });

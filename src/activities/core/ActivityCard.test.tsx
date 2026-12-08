@@ -116,10 +116,10 @@ describe("ActivityCard", () => {
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
 
     fireEvent.click(button("Hint (2 left)"));
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["It is on the Seine."]);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent.trim())).toEqual(["It is on the Seine."]);
 
     fireEvent.click(button("Hint (1 left)"));
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(fixtureContent.hints);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent.trim())).toEqual(fixtureContent.hints);
     expect(screen.queryByRole("button", { name: /Hint/ })).not.toBeInTheDocument();
   });
 

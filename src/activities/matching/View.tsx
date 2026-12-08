@@ -1,7 +1,7 @@
 // The answer area of a matching activity: pick a left item, then the right item it goes with.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ActivityViewProps } from "../core/types";
-import { PlainText } from "../core/UnknownActivity";
+import { InlineMarkdown } from "../../lesson/Markdown";
 import type { MatchingContent, MatchingResponse } from "./schema";
 
 const ARROW_STEPS: Partial<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowUp: -1 };
@@ -134,7 +134,7 @@ export function MatchingView(props: ActivityViewProps<MatchingContent, MatchingR
               >
                 {isPicked && <span aria-hidden="true">▶</span>}
                 {match && <strong>{index + 1}</strong>}
-                <PlainText text={item.text} />
+                <InlineMarkdown text={item.text} />
               </button>
               {match && (
                 <span id={descriptionId} hidden>
@@ -142,7 +142,7 @@ export function MatchingView(props: ActivityViewProps<MatchingContent, MatchingR
                 </span>
               )}
               {mode === "graded" && verdict && (
-                <PlainText text={verdict.correct ? "✓" : `✗ (correct: ${answer?.text ?? ""})`} />
+                <div>{verdict.correct ? "✓" : `✗ (correct: ${answer?.text ?? ""})`}</div>
               )}
             </li>
           );
@@ -171,7 +171,7 @@ export function MatchingView(props: ActivityViewProps<MatchingContent, MatchingR
                 }}
               >
                 {match && <strong>{leftIndex + 1}</strong>}
-                <PlainText text={item.text} />
+                <InlineMarkdown text={item.text} />
               </button>
               {match && (
                 <span id={descriptionId} hidden>
