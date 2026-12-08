@@ -84,3 +84,27 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **Markdown images and links are turned off.** The webview has `"csp": null`, so an image would fetch any URL the model wrote and a clicked link would navigate the app's own webview away. A security choice in line with DEC-08; images arrive through image blocks (EPIC-05).
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #75 cost metering and estimates (2026-12-08)
+
+- **Prices, USD per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-08** (`ai/pricing.rs`):
+
+  | Model | Input | Output | Cache read | Cache write (5 min) |
+  |---|---|---|---|---|
+  | `claude-opus-5-5` | 4 | 20 | 0.20 | 5 |
+  | `claude-sonnet-5-5` | 2 | 10 | 0.10 | 2.50 |
+  | `claude-haiku-5-5` | 0.10 | 0.50 | 0.01 | 0.125 |
+
+- **Haiku is priced at its tier for prompts up to 100,000 tokens.** Longer prompts cost 5 times as much; the grader's prompts are expected to be far shorter, and the issue's price shape has one tier.
+- **PLACEHOLDER: the per-depth token counts**, chosen to meet the spec's estimates with the default models, not measured. Input / output per call:
+
+  | Depth | Calls | Estimate |
+  |---|---|---|
+  | 1 | writer 1,000 / 900 | $0.011 |
+  | 2 | planner 2,500 / 2,500 | $0.06 |
+  | 3 | planner 5,000 / 9,000 | $0.20 |
+  | 4 | planner 3,000 / 4,000; 4 × writer 6,000 / 11,500 | $0.60 |
+  | 5 | planner 5,000 / 12,000; 20 × writer 10,000 / 12,000 | $3.06 |
+
+- **`estimate_cost` rejects a depth outside 1–5.** An estimate of $0 would skip the confirmation.
+- **No .deb rebuild or version bump.** Nothing a user sees changed; #22 adds the UI.
