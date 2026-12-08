@@ -48,3 +48,9 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **The migration list is a separate `const`.** The array cannot be written inline in the `MIGRATIONS` static (E0493).
 - **A poisoned database lock is reported as `DbError::Invalid`**, keeping the error variants as the issue lists them.
 - **No .deb rebuild or version bump.** The app now creates its database at launch, but no screen calls the store yet, so nothing a user sees changed.
+## #59 depth levels, lesson schema and validateLesson (2026-12-08)
+
+- **PLACEHOLDER: depths 4 and 5 allow 0 to 3 worked examples per lesson.** The spec says "as depth 3 per lesson" without giving a count.
+- **`generateSchemas(plugins)` still emits the lesson schemas and manifest when given a test plugin list.** The lesson schemas follow the registry; a flag only for tests was not worth it.
+- **A schema failure stops validation.** Plugin and depth checks run only on a lesson that parses, so their errors are not reported alongside shape errors.
+- **No .deb rebuild or version bump.** Nothing a user sees changed.

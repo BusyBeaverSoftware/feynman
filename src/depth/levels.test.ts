@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { ACTIVITY_PLUGINS } from "../activities/registry";
+import d2 from "../lesson/fixtures/lesson.d2.json";
+import d3 from "../lesson/fixtures/lesson.d3.json";
+import { lessonSchemaForDepth, type Block, type Lesson } from "../lesson/schema";
+import { checkLesson, countWords, DEPTH_LEVELS } from "./levels";
+
+const explainer = lessonSchemaForDepth(2).parse(d2);
+
+const withBlocks = (blocks: Block[]): Lesson => ({ ...explainer, blocks });
+const words = (count: number): Block => ({ kind: "text", markdown: "word ".repeat(count), narrate: false });
+const ofKind = (kind: Block["kind"]) => explainer.blocks.filter((block) => block.kind === kind);
+/** Two activities and one worked example, plus `count` words of text; the other prose is `fixed` words. */
+const explainerOfWords = (count: number) => {
+  const fixed: Block = { kind: "worked-example", problem: "p", steps: [{ markdown: "s" }], answer: "a" };
+  return withBlocks([...ofKind("activity"), fixed, words(count - 3)]);
+};
+
+describe("DEPTH_LEVELS", () => {
+  const seven = ["mcq", "short_answer", "flashcards", "fill_blank", "categorize", "matching", "ordering"];
+
+  it.each([
+    [1, "Quick direct answer", [], [0, 0], [0, 0], [50, 250], [0, 0], 0, [0, 0], false, false],
+    [
+      2,
+      "Explainer",
+      ["mcq", "short_answer", "fill_blank", "flashcards"],
+      [2, 3],
+      [0, 0],
+      [400, 900],
+      [1, 1],
+      0,
+      [0, 0],
+      false,
+      false,
+    ],
+    [3, "Lesson", seven, [3, 6], [5, 8], [1500, 3000], [1, 3], 1, [0, 1], false, false],
+    [4, "Mini-course", seven, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, false],
+    [5, "Thorough course", seven, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, true],
+  ] as const)(
+    "holds the spec's values for depth %i",
+    (depth, name, types, inline, assessment, wordRange, worked, maxVideos, labs, reviewDefault, adaptive) => {
+      const { structure, ...level } = DEPTH_LEVELS[depth];
+      expect(structure).not.toBe("");
+      expect(level).toEqual({
+        depth,
+        name,
+        allowedActivityTypes: types,
+        inlineActivities: inline,
+        assessmentItems: assessment,
+        wordRange,
+        workedExamples: worked,
+        maxVideos,
+        labs,
+        reviewDefault,
+        adaptive,
+      });
+    },
+  );
+
+  it("allows only registered activity types", () => {
+    const registered = ACTIVITY_PLUGINS.map((plugin) => plugin.type);
+    for (const level of Object.values(DEPTH_LEVELS)) {
+      expect(registered).toEqual(expect.arrayContaining([...level.allowedActivityTypes]));
+    }
+  });
+});
+
+describe("checkLesson", () => {
+  it("accepts a lesson inside every bound", () => {
+    expect(checkLesson(explainer, 2)).toEqual({ errors: [], warnings: [] });
+    expect(checkLesson(lessonSchemaForDepth(3).parse(d3), 3)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it("rejects 5 inline activities at depth 2", () => {
+    const activities = ofKind("activity");
+    const lesson = withBlocks([...explainer.blocks, ...activities, ...activities.slice(0, 1)]);
+    expect(checkLesson(lesson, 2).errors).toEqual([
+      { path: "/blocks", message: "Depth 2 needs 2 to 3 inline activities, not 5." },
+    ]);
+  });
+
+  it("counts assessment items across blocks, and videos", () => {
+    const [block] = ofKind("activity");
+    if (block?.kind !== "activity") throw new Error("the fixture has no activity");
+    const assessment: Block = { kind: "assessment", title: "t", activities: [block.activity], passThreshold: 0.7 };
+    const video: Block = { kind: "video", request: { query: "q", maxMinutes: 5, why: "w" } };
+
+    expect(checkLesson(withBlocks([...explainer.blocks, assessment, assessment, video]), 2).errors).toEqual([
+      { path: "/blocks", message: "Depth 2 needs 0 assessment items, not 2." },
+      { path: "/blocks", message: "Depth 2 allows 0 videos, not 1." },
+    ]);
+  });
+
+  it("points at an activity type the depth does not allow", () => {
+    const [block] = ofKind("activity");
+    if (block?.kind !== "activity") throw new Error("the fixture has no activity");
+    const matching = { ...block.activity, type: "matching" };
+    const lesson = withBlocks([
+      { kind: "activity", activity: matching },
+      block,
+      { kind: "assessment", title: "t", activities: [matching], passThreshold: 0.7 },
+    ]);
+
+    expect(checkLesson(lesson, 2).errors.map((issue) => issue.path)).toEqual([
+      "/blocks",
+      "/blocks/0/activity/type",
+      "/blocks/2/activities/0/type",
+    ]);
+  });
+
+  it("warns about a 300-word lesson without raising an error", () => {
+    expect(checkLesson(explainerOfWords(300), 2)).toEqual({
+      errors: [],
+      warnings: [{ path: "/blocks", message: "Depth 2 aims for 400 to 900 words, not 300." }],
+    });
+  });
+
+  it.each([
+    [339, 1],
+    [340, 0],
+    [1035, 0],
+    [1036, 1],
+  ])("allows 15%% either side of the word range: %i words", (count, warnings) => {
+    expect(checkLesson(explainerOfWords(count), 2).warnings).toHaveLength(warnings);
+  });
+
+  it("counts text, callouts and worked examples, not activities or captions", () => {
+    const lesson = withBlocks([
+      ...ofKind("activity"),
+      { kind: "callout", tone: "warning", markdown: "one two" },
+      { kind: "diagram", mermaid: "flowchart LR", caption: "not counted" },
+      { kind: "worked-example", problem: "three", steps: [{ markdown: "four" }], answer: "five" },
+      { kind: "text", markdown: "six\n\nseven", narrate: false },
+    ]);
+    expect(checkLesson(lesson, 2).warnings[0]?.message).toContain("not 7.");
+  });
+
+  it("warns about the number of worked examples", () => {
+    const lesson = withBlocks([...ofKind("activity"), words(500)]);
+    expect(checkLesson(lesson, 2).warnings).toEqual([
+      { path: "/blocks", message: "Depth 2 aims for 1 worked examples, not 0." },
+    ]);
+  });
+});
+
+describe("countWords", () => {
+  it("counts runs of non-space characters", () => {
+    expect(countWords("")).toBe(0);
+    expect(countWords("  a **b**\n c-d ")).toBe(3);
+  });
+});

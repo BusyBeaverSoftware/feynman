@@ -6,6 +6,8 @@ import * as prettier from "prettier";
 import type { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { ACTIVITY_PLUGINS, type AnyActivityPlugin } from "../src/activities/registry";
+import { DEPTH_LEVELS } from "../src/depth/levels";
+import { lessonSchemaForDepth } from "../src/lesson/schema";
 import { isAllowedKeyword, isRecord } from "./schema-allowlist";
 
 /** Constraints that are moved into `description`. Zod still enforces them in the validate_lesson round trip. */
@@ -64,33 +66,54 @@ export function zodToStructuredOutputSchema(schema: z.ZodType<unknown>): unknown
   return toStructuredOutputSchema(zodToJsonSchema(schema, { $refStrategy: "none", target: "jsonSchema7" }));
 }
 
-/** File name -> formatted file text, for every schema the app sends to Claude. */
+/** What the Rust side needs to build prompts; guides and versions live only in the plugins. */
+function generationManifest(plugins: readonly AnyActivityPlugin[]) {
+  return {
+    depthLevels: DEPTH_LEVELS,
+    activities: plugins.map(({ type, displayName, schemaVersion, minDepth, generationGuide }) => ({
+      type,
+      displayName,
+      schemaVersion,
+      minDepth,
+      generationGuide,
+    })),
+  };
+}
+
+/**
+ * File name -> formatted file text, for every file in schemas/: the schemas the app sends to Claude and the generation
+ * manifest. `plugins` sets the activity files and the manifest; the lesson schemas follow the registry.
+ */
 export async function generateSchemas(
   plugins: readonly AnyActivityPlugin[] = ACTIVITY_PLUGINS,
 ): Promise<Map<string, string>> {
-  const sources: [fileName: string, schema: z.ZodType<unknown>][] = plugins.map((plugin) => [
-    `activity.${plugin.type}.json`,
-    plugin.contentSchema,
-  ]);
+  const sources: [fileName: string, content: unknown][] = [
+    ...plugins.map((plugin): [string, unknown] => [
+      `activity.${plugin.type}.json`,
+      zodToStructuredOutputSchema(plugin.contentSchema),
+    ]),
+    ["lesson.d2.json", zodToStructuredOutputSchema(lessonSchemaForDepth(2))],
+    ["lesson.d3.json", zodToStructuredOutputSchema(lessonSchemaForDepth(3))],
+    ["generation-manifest.json", generationManifest(plugins)],
+  ];
 
   const files = new Map<string, string>();
-  for (const [fileName, schema] of sources) {
-    const json = JSON.stringify(zodToStructuredOutputSchema(schema), null, 2);
-    files.set(fileName, await prettier.format(json, { parser: "json" }));
+  for (const [fileName, content] of sources) {
+    files.set(fileName, await prettier.format(JSON.stringify(content, null, 2), { parser: "json" }));
   }
   return files;
 }
 
 export const SCHEMAS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../schemas");
 
-/** The activity schema files in `dir`, which the generator owns. */
-export function listActivitySchemas(dir: string): string[] {
-  return readdirSync(dir).filter((name) => /^activity\..+\.json$/.test(name));
+/** The JSON files in `dir`, all of which the generator owns. */
+export function listGeneratedSchemas(dir: string): string[] {
+  return readdirSync(dir).filter((name) => name.endsWith(".json"));
 }
 
 export function writeSchemas(files: ReadonlyMap<string, string>, dir: string): void {
   for (const [fileName, text] of files) writeFileSync(path.join(dir, fileName), text);
-  for (const fileName of listActivitySchemas(dir)) {
+  for (const fileName of listGeneratedSchemas(dir)) {
     if (!files.has(fileName)) rmSync(path.join(dir, fileName));
   }
 }
