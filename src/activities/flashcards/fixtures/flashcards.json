@@ -1,0 +1,22 @@
+{
+  "type": "flashcards",
+  "key": "si-base-units",
+  "prompt": "Learn these SI base units.",
+  "objectiveKeys": ["si-units"],
+  "difficulty": 1,
+  "bloom": "remember",
+  "points": 3,
+  "hints": [],
+  "explanation": "Every other SI unit is built from the base units.",
+  "estimatedSeconds": 60,
+  "cards": [
+    { "key": "length", "front": "SI base unit of length", "back": "The metre (m)" },
+    {
+      "key": "mass",
+      "front": "SI base unit of mass",
+      "back": "The kilogram (kg)",
+      "mnemonic": "The only base unit with a prefix in its name."
+    },
+    { "key": "time", "front": "SI base unit of time", "back": "The second (s)" }
+  ]
+}
