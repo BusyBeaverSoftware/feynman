@@ -1,0 +1,17 @@
+{
+  "type": "short_answer",
+  "key": "powerhouse-of-the-cell",
+  "prompt": "Which organelle produces most of a cell's ATP?",
+  "objectiveKeys": ["cell-organelles"],
+  "difficulty": 2,
+  "bloom": "remember",
+  "points": 2,
+  "hints": ["It has its own DNA."],
+  "explanation": "Mitochondria make most ATP by oxidative phosphorylation.",
+  "estimatedSeconds": 30,
+  "answerKind": "text",
+  "accepted": ["mitochondrion", "mitochondria"],
+  "match": { "caseSensitive": false, "ignorePunctuation": true },
+  "maxLength": 40,
+  "allowAiEquivalence": true
+}
