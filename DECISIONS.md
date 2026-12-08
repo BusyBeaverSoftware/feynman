@@ -84,3 +84,12 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **Markdown images and links are turned off.** The webview has `"csp": null`, so an image would fetch any URL the model wrote and a clicked link would navigate the app's own webview away. A security choice in line with DEC-08; images arrive through image blocks (EPIC-05).
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #6 generation orchestrator (2026-12-08)
+
+- **PLACEHOLDER: the webview has 30 s to answer `gen://validate`.** The issue sets it as a stand-in; the check itself should take milliseconds.
+- **The query is trimmed before it is checked and stored**, so a blank one counts as empty. The 500 limit counts characters, not bytes.
+- **A `failed` progress event has `pct` 100.** The issue gives no figure; the run is over.
+- **The lesson row keeps the query as its title.** Only the course takes the generated title, as the issue lists the writes.
+- **A lesson that cannot be saved is a failed generation.** The save is one transaction, so no content or activities are left behind.
+- **No .deb rebuild or version bump.** No screen starts a generation yet (#8), so nothing a user sees changed.
