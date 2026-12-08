@@ -63,6 +63,14 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A repair response cut off at `max_tokens` fails the lesson**, even if its text parses.
 - **No .deb rebuild or version bump.** Nothing calls this code yet.
 
+## #23 Settings screen (2026-12-08)
+
+- **PLACEHOLDER: `media.imageModel` defaults to empty, meaning not configured.** The spec says "adapter-specific" and names no model.
+- **Text settings are stored trimmed.** A stray space in a model id or voice name would only fail later, at the API.
+- **A stored value that is no longer acceptable reads as its default.** One bad row, such as one written by the old raw `set_setting`, must not stop the Settings screen loading.
+- **A section's Save stops at the first rejected key.** Keys already written stay written; the rest stay changed in the form for the next Save.
+- **Each API key row is its own form.** The input stays visible when a key is set, so it can be replaced without removing it first.
+
 ## #70 lab sandbox document and iframe (2026-12-08)
 
 - **A `test` on the `javascript` runtime fails every test with "cannot run tests yet".** Assert and stdout tests belong to #35; answering at once beats leaving the host to time out.

@@ -39,12 +39,3 @@ export function saveAttempt(attempt: NewAttempt): Promise<Attempt> {
 export function listAttempts(activityId: string): Promise<Attempt[]> {
   return invoke("list_attempts", { activityId });
 }
-
-/** The stored JSON value, or `null` for a key that was never set. */
-export function getSetting(key: string): Promise<unknown> {
-  return invoke("get_setting", { key });
-}
-
-export function setSetting(key: string, value: unknown): Promise<void> {
-  return invoke("set_setting", { key, value });
-}

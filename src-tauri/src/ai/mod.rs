@@ -8,6 +8,7 @@ pub mod stream;
 
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -90,6 +91,9 @@ pub enum AiError {
     #[error("API error {kind}: {message}")]
     Api { kind: String, message: String },
 }
+
+/// Tauri managed state holding the app's Claude client.
+pub struct Ai(pub Arc<dyn AiClient>);
 
 pub trait AiClient: Send + Sync {
     /// Sends one request, calling `on_text` for each piece of text as it streams in.
