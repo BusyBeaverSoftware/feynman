@@ -25,6 +25,6 @@ export const shortAnswerPlugin: ActivityPlugin<ShortAnswerContent, ShortAnswerRe
   validate: validateShortAnswer,
   initialResponse: () => ({ text: "" }),
   canSubmit: (_content, response) => response.text.trim() !== "",
-  grade: (content, response, hintsUsed) => Promise.resolve(gradeShortAnswer(content, response, hintsUsed)),
+  grade: gradeShortAnswer,
   View: ShortAnswerView,
 };
