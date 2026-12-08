@@ -33,11 +33,18 @@ struct Level {
 struct Activity {
     #[serde(rename = "type")]
     kind: String,
+    schema_version: i64,
     generation_guide: String,
 }
 
 fn manifest() -> Manifest {
     serde_json::from_str(MANIFEST).expect("the generated manifest has the expected shape")
+}
+
+/// The content schema version of an activity type, or `None` for an unknown type.
+pub fn activity_schema_version(kind: &str) -> Option<i64> {
+    let activity = manifest().activities.into_iter().find(|activity| activity.kind == kind);
+    activity.map(|activity| activity.schema_version)
 }
 
 fn range([min, max]: [u32; 2]) -> String {
