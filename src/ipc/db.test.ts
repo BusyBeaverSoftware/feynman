@@ -1,0 +1,48 @@
+import { invoke } from "@tauri-apps/api/core";
+import { describe, expect, it, vi } from "vitest";
+import * as db from "./db";
+import type { NewAttempt } from "./types";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+
+const attempt: NewAttempt = {
+  activityId: "activity",
+  responseJson: { choice: "a" },
+  hintsUsed: 0,
+  confidence: null,
+  startedAt: "2026-01-01T00:00:00.000Z",
+  submittedAt: "2026-01-01T00:00:05.000Z",
+  resultJson: { correct: true },
+  score: 1,
+  outcome: "correct",
+};
+
+describe("database IPC", () => {
+  it("calls the backend commands by name with their arguments", async () => {
+    await db.listRecentCourses(5);
+    await db.getCourse("course");
+    await db.touchCourseOpened("course");
+    await db.deleteCourse("course");
+    await db.listLessons("course");
+    await db.getLesson("lesson");
+    await db.listActivities("lesson");
+    await db.saveAttempt(attempt);
+    await db.listAttempts("activity");
+    await db.getSetting("theme");
+    await db.setSetting("theme", "dark");
+
+    expect(vi.mocked(invoke).mock.calls).toEqual([
+      ["list_recent_courses", { limit: 5 }],
+      ["get_course", { id: "course" }],
+      ["touch_course_opened", { id: "course" }],
+      ["delete_course", { id: "course" }],
+      ["list_lessons", { courseId: "course" }],
+      ["get_lesson", { id: "lesson" }],
+      ["list_activities", { lessonId: "lesson" }],
+      ["save_attempt", { attempt }],
+      ["list_attempts", { activityId: "activity" }],
+      ["get_setting", { key: "theme" }],
+      ["set_setting", { key: "theme", value: "dark" }],
+    ]);
+  });
+});
