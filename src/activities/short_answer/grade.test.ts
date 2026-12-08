@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { stubLabHost } from "../../labs/testing";
+import type { AiGradeResponse, GradeContext } from "../core/types";
 import validFixture from "./fixtures/short_answer.json";
 import { gradeShortAnswer } from "./grade";
 import { shortAnswerContentSchema, type ShortAnswerContent } from "./schema";
@@ -20,8 +22,24 @@ const number = (value: string, tolerance: number, relative = false, unit?: strin
   allowAiEquivalence: false,
 });
 
-const raw = (content: ShortAnswerContent, response: string) =>
-  gradeShortAnswer(content, { text: response }, 0).rawScore;
+const reply = (level: AiGradeResponse["criteria"][number]["level"]): AiGradeResponse => ({
+  criteria: [{ key: "equivalent", level, comment: "" }],
+  overallFeedback: "The grader's view.",
+  misconceptions: [],
+  model: "grader-model",
+});
+
+function context(online: boolean, answer: () => Promise<AiGradeResponse> = () => Promise.resolve(reply("met"))) {
+  const aiGrade = vi.fn<GradeContext["aiGrade"]>(answer);
+  return { aiGrade, labs: stubLabHost, online };
+}
+
+const grade = (content: ShortAnswerContent, response: string, hintsUsed = 0, ctx: GradeContext = context(false)) =>
+  gradeShortAnswer(content, { text: response }, hintsUsed, ctx);
+
+const raw = async (content: ShortAnswerContent, response: string) => (await grade(content, response)).rawScore;
+
+const UNCHECKED = "Couldn't check alternative phrasings offline — Disagree to self-grade.";
 
 describe("gradeShortAnswer", () => {
   it.each<[string, ShortAnswerContent, string, number]>([
@@ -41,8 +59,8 @@ describe("gradeShortAnswer", () => {
     ["non-ASCII punctuation", text(["hola"], false, true), "¡Hola!", 1],
     ["punctuation required", text(["e.g."]), "eg", 0],
     ["punctuation ignored but case required", text(["DNA"], true, true), "d.n.a.", 0],
-  ])("grades text with %s", (_name, content, response, expected) => {
-    expect(raw(content, response)).toBe(expected);
+  ])("grades text with %s", async (_name, content, response, expected) => {
+    expect(await raw(content, response)).toBe(expected);
   });
 
   it.each<[string, ShortAnswerContent, string, number]>([
@@ -67,12 +85,13 @@ describe("gradeShortAnswer", () => {
     ["words", number("10", 1), "ten", 0],
     ["a trailing word", number("10", 1), "10 or so", 0],
     ["infinity", number("10", 1), "Infinity", 0],
-  ])("grades a number with %s", (_name, content, response, expected) => {
-    expect(raw(content, response)).toBe(expected);
+  ])("grades a number with %s", async (_name, content, response, expected) => {
+    expect(await raw(content, response)).toBe(expected);
   });
 
-  it("says that the answer matched", () => {
-    const result = gradeShortAnswer(fixture, { text: "Mitochondria" }, 0);
+  it("says that the answer matched, without asking the grader", async () => {
+    const ctx = context(true);
+    const result = await grade(fixture, "Mitochondria", 0, ctx);
     expect(result).toMatchObject({
       rawScore: 1,
       score: 1,
@@ -80,29 +99,95 @@ describe("gradeShortAnswer", () => {
       feedback: "That matches an accepted answer.",
       grader: "deterministic",
     });
+    expect(result.canDispute).toBeUndefined();
+    expect(ctx.aiGrade).not.toHaveBeenCalled();
   });
 
-  it.each<[string, ShortAnswerContent, string]>([
-    [
-      "text with AI equivalence allowed",
-      fixture,
-      "No accepted answer matched, and Feynman couldn't check alternative phrasings.",
-    ],
-    ["text without it", text(["Paris"]), "That does not match an accepted answer."],
-    ["a number", number("10", 0), "That does not match an accepted answer."],
-    // validate() rejects this; the feedback still follows answerKind.
-    [
-      "a number that allows it",
-      { ...number("10", 0), allowAiEquivalence: true },
-      "That does not match an accepted answer.",
-    ],
-  ])("scores no match as 0: %s", (_name, content, feedback) => {
-    const result = gradeShortAnswer(content, { text: "chloroplast" }, 0);
-    expect(result).toMatchObject({ rawScore: 0, score: 0, outcome: "incorrect", feedback });
+  it.each<[string, ShortAnswerContent]>([
+    ["text without AI equivalence", text(["Paris"])],
+    ["a number", number("10", 0)],
+    // validate() rejects this; grading still follows answerKind.
+    ["a number that allows it", { ...number("10", 0), allowAiEquivalence: true }],
+  ])("scores no match as 0 without asking the grader: %s", async (_name, content) => {
+    const ctx = context(true);
+    const result = await grade(content, "chloroplast", 0, ctx);
+    expect(result).toMatchObject({
+      rawScore: 0,
+      score: 0,
+      outcome: "incorrect",
+      feedback: "That does not match an accepted answer.",
+      grader: "deterministic",
+    });
+    expect(result.canDispute).toBeUndefined();
+    expect(ctx.aiGrade).not.toHaveBeenCalled();
   });
 
-  it("applies the hint penalty", () => {
-    const result = gradeShortAnswer(fixture, { text: "mitochondrion" }, 1);
+  it("asks the grader once whether an unmatched answer is equivalent", async () => {
+    const ctx = context(true);
+    await grade(fixture, "the powerhouse", 0, ctx);
+    expect(ctx.aiGrade.mock.calls).toEqual([
+      [
+        {
+          activityType: "short_answer",
+          prompt: fixture.prompt,
+          rubric: [
+            {
+              key: "equivalent",
+              criterion: "The learner's answer means the same as one of the accepted answers.",
+              points: 1,
+            },
+          ],
+          referenceAnswer: "mitochondrion\nmitochondria",
+          learnerAnswer: "the powerhouse",
+        },
+      ],
+    ]);
+  });
+
+  it.each<[AiGradeResponse["criteria"][number]["level"], number, string]>([
+    ["met", 1, "correct"],
+    ["partial", 0, "incorrect"],
+    ["not-met", 0, "incorrect"],
+  ])("takes the grader's %s as a rawScore of %i", async (level, rawScore, outcome) => {
+    const ctx = context(true, () => Promise.resolve(reply(level)));
+    const result = await grade(fixture, "the powerhouse", 0, ctx);
+    expect(result).toMatchObject({
+      rawScore,
+      score: rawScore,
+      outcome,
+      feedback: "The grader's view.",
+      grader: "ai",
+      graderModel: "grader-model",
+    });
+  });
+
+  it("makes no call offline, and offers a dispute", async () => {
+    const ctx = context(false);
+    const result = await grade(fixture, "the powerhouse", 0, ctx);
+    expect(result).toMatchObject({
+      rawScore: 0,
+      score: 0,
+      outcome: "incorrect",
+      feedback: UNCHECKED,
+      grader: "deterministic",
+      canDispute: true,
+    });
+    expect(ctx.aiGrade).not.toHaveBeenCalled();
+  });
+
+  it("scores 0 and offers a dispute when the call fails", async () => {
+    const ctx = context(true, () => Promise.reject(new Error("no key")));
+    const result = await grade(fixture, "the powerhouse", 0, ctx);
+    expect(result).toMatchObject({ rawScore: 0, feedback: UNCHECKED, grader: "deterministic", canDispute: true });
+    expect(result.graderModel).toBeUndefined();
+    expect(ctx.aiGrade).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, string, GradeContext]>([
+    ["a match", "mitochondrion", context(false)],
+    ["an equivalent answer", "the powerhouse", context(true)],
+  ])("applies the hint penalty to %s", async (_name, response, ctx) => {
+    const result = await grade(fixture, response, 1, ctx);
     expect(result.rawScore).toBe(1);
     expect(result.score).toBeCloseTo(0.85);
     expect(result.outcome).toBe("partial");
@@ -112,9 +197,7 @@ describe("gradeShortAnswer", () => {
     ["the first accepted answer", fixture, "mitochondrion"],
     ["the value and its unit", number("9.81", 0, false, "m/s²"), "9.81 m/s²"],
     ["a unitless value", number("42", 0), "42"],
-  ])("seeds one review card with %s", (_name, content, back) => {
-    expect(gradeShortAnswer(content, { text: "x" }, 0).reviewSeeds).toEqual([
-      { itemKey: content.key, front: content.prompt, back },
-    ]);
+  ])("seeds one review card with %s", async (_name, content, back) => {
+    expect((await grade(content, "x")).reviewSeeds).toEqual([{ itemKey: content.key, front: content.prompt, back }]);
   });
 });

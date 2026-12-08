@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import * as prettier from "prettier";
 import type { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
+import { aiGradeResponseSchema } from "../src/activities/core/aiGrade";
 import { ACTIVITY_PLUGINS, type AnyActivityPlugin } from "../src/activities/registry";
 import { DEPTH_LEVELS } from "../src/depth/levels";
 import { lessonSchemaForDepth } from "../src/lesson/schema";
@@ -94,6 +95,7 @@ export async function generateSchemas(
     ]),
     ["lesson.d2.json", zodToStructuredOutputSchema(lessonSchemaForDepth(2))],
     ["lesson.d3.json", zodToStructuredOutputSchema(lessonSchemaForDepth(3))],
+    ["ai-grade-response.json", zodToStructuredOutputSchema(aiGradeResponseSchema)],
     ["generation-manifest.json", generationManifest(plugins)],
   ];
 

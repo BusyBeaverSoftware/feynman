@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "properties": {
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": ["met", "partial", "not-met"]
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": ["key", "level", "comment"],
+        "additionalProperties": false
+      }
+    },
+    "overallFeedback": {
+      "type": "string"
+    },
+    "misconceptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "(constraints: maxItems 3)"
+    }
+  },
+  "required": ["criteria", "overallFeedback", "misconceptions"],
+  "additionalProperties": false
+}

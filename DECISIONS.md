@@ -85,6 +85,16 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
 
+## #39 AI grading and learner override (2026-12-08)
+
+- **`GradeResult.canDispute` is added to the spec'd contract.** The shell must offer Disagree for the unchecked short answer, whose grader is `deterministic`.
+- **`AiGradeResponse.model` is added.** `graderModel` must be set when the grader is `ai`, and only the backend knows which model served the call.
+- **`createGradeContext()` holds a real `LabRuntimeHost`**, not the issue's placeholder object, which no longer fits the type (#64). It makes no sandbox until it is used.
+- **The grade must name each rubric key exactly once.** A repeated key is an error, like a missing or unknown one.
+- **A failed grader call shows the "offline" wording too**, as the issue says, even with a connection (a missing API key, say). The error itself is not shown.
+- **A self-grade is penalised for the hints used at Check**, not ones revealed afterwards.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
 ## #75 cost metering and estimates (2026-12-08)
 
 - **Prices, USD per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-08** (`ai/pricing.rs`):
