@@ -6,7 +6,7 @@ depends_on: []
 estimate: M
 labels: [ask-and-learn-slice, setup]
 spec_ordinal: 12
-status: todo
+status: done
 github: "#1"
 ---
 

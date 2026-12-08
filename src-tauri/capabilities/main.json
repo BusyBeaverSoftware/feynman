@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Core permissions for the main window only. Lab sandboxes never get IPC (ISSUE-033).",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

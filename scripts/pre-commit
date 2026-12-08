@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs the fast half of `make check` (format, lint, typecheck). Install with `make hooks`.
+# It checks the working tree, so stage everything you have formatted before committing.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! make --no-print-directory fast-check; then
+  echo >&2
+  echo "pre-commit: format, lint or typecheck failed. Run 'make format' and fix the errors, then commit again." >&2
+  exit 1
+fi
