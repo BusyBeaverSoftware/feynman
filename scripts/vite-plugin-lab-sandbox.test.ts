@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { labSrcdoc } from "virtual:lab-sandbox";
-import { buildSandboxSrcdoc } from "./vite-plugin-lab-sandbox";
+import { buildSandboxSrcdoc, readSandboxScript, SANDBOX_SCRIPTS } from "./vite-plugin-lab-sandbox";
 
 const read = (name: string) => readFileSync(path.join(process.cwd(), "src/labs/sandbox", name), "utf8");
 const template = read("lab.html");
-const boot = read("boot.js");
+const boot = readSandboxScript();
 
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("base64");
 const cspOf = (srcdoc: string) => /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(srcdoc)?.[1];
@@ -21,7 +21,7 @@ describe("buildSandboxSrcdoc", () => {
     );
   });
 
-  it("produces the spec's CSP with the hash of boot.js", () => {
+  it("produces the spec's CSP with the hash of the inline script", () => {
     const srcdoc = buildSandboxSrcdoc(template, boot);
     expect(cspOf(srcdoc)).toBe(
       `default-src 'none'; script-src 'sha256-${sha256(boot)}' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'`,
@@ -50,6 +50,11 @@ describe("buildSandboxSrcdoc", () => {
 describe("the sandbox sources", () => {
   it("use LF line endings", () => {
     expect(template + boot).not.toContain("\r");
+  });
+
+  it("are joined in order, with boot.js last, into the inline script", () => {
+    expect(SANDBOX_SCRIPTS).toEqual(["javascript-worker.js", "boot.js"]);
+    expect(boot).toBe(`${read("javascript-worker.js")}\n${read("boot.js")}`);
   });
 
   it("are what `virtual:lab-sandbox` serves", () => {

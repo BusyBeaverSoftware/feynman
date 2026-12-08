@@ -1,37 +1,17 @@
 // @ts-check
-// The lab sandbox's only script, inlined into lab.html (spec: Platform & Stack » Lab runtimes and sandboxing). Its
-// exact bytes are hashed into the CSP at build time, and it must never contain a closing script tag. It runs no lab
-// code itself: every run or test gets a fresh Worker built from the runtime's source.
+// The end of the lab sandbox's only script, inlined into lab.html after the runtimes' Worker sources (spec: Platform &
+// Stack » Lab runtimes and sandboxing). The script's exact bytes are hashed into the CSP at build time, and it must
+// never contain a closing script tag. It runs no lab code itself: every run or test gets a fresh Worker built from the
+// runtime's source.
+/* global javascriptWorker */
 
 /** @typedef {import("../protocol").HostToSandbox} HostToSandbox */
 /** @typedef {import("../protocol").SandboxToHost} SandboxToHost */
 /** @typedef {Extract<HostToSandbox, { t: "load" }>} Load */
 /** @typedef {Extract<HostToSandbox, { t: "run" | "test" }>} Command */
 
-// Runs inside the Worker, from its source text, so it cannot use anything declared outside itself.
-function javascriptWorker() {
-  /** @param {MessageEvent<{ command: Command, files: Record<string, string> }>} event */
-  self.onmessage = async (event) => {
-    const { command, files } = event.data;
-    if (command.t === "test") {
-      const message = 'runtime "javascript" cannot run tests yet';
-      const results = command.tests.map(({ testId }) => ({ testId, passed: false, message }));
-      postMessage({ t: "test-done", results });
-      return;
-    }
-    try {
-      if (!Object.hasOwn(files, command.entry)) throw new Error(`no file "${command.entry}"`);
-      await new Function("return (async () => {\n" + files[command.entry] + "\n})()")();
-      postMessage({ t: "run-done", exitOk: true });
-    } catch (thrown) {
-      const error = thrown instanceof Error ? thrown.name + ": " + thrown.message : String(thrown);
-      postMessage({ t: "run-done", exitOk: false, error });
-    }
-  };
-}
-
 /** @type {Partial<Record<Load["runtime"], () => void>>} */
-const runtimes = { javascript: javascriptWorker };
+const runtimes = { javascript: javascriptWorker, typescript: javascriptWorker };
 
 /** @type {Load | undefined} */
 let loaded;
