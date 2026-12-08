@@ -116,3 +116,14 @@ The first six bullets are rules that #37's generation guide must state.
 - **A failed grader call shows the "offline" wording too**, as the issue says, even with a connection (a missing API key, say). The error itself is not shown.
 - **A self-grade is penalised for the hints used at Check**, not ones revealed afterwards.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #8 lesson reader and saved attempts (2026-12-08)
+
+- **No `readerGradeContext.ts`.** The issue's stub was for the time before #39. The reader uses `createGradeContext()`, so short-answer equivalence reaches the real grader, and disposes its lab host when left.
+- **PLACEHOLDER: the confidence prompt is off (`askConfidence = false`).** The spec names no settings key for it.
+- **`lastAttempt` also carries `hintsUsed`**, so that a self-grade of a restored attempt keeps its hint penalty (#39). Revealed hints are not restored: the learner can reveal them again.
+- **A learner's override is still not saved.** There is no command to change an attempt, so a reopened course shows the grade first saved.
+- **A save failure shows at the top of the reader** and clears when the next save starts.
+- **A failed lesson shows the reason only if its `failed` event was seen.** The lesson row does not keep it.
+- **No .deb rebuild or version bump.** Nothing in the UI leads to the reader until Home (#73).
+- **The plan file stays `status: todo`.** #73 had not merged, and the issue leaves the status to it.
