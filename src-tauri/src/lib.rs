@@ -19,10 +19,25 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             eprintln!("feynman: app data directory {}", dir.display());
+            app.manage(db::Db::open(&dir)?);
             app.manage(secrets::Secrets(Arc::new(secrets::KeyringStore)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![secrets::set_secret, secrets::has_secret])
+        .invoke_handler(tauri::generate_handler![
+            secrets::set_secret,
+            secrets::has_secret,
+            db::commands::list_recent_courses,
+            db::commands::get_course,
+            db::commands::touch_course_opened,
+            db::commands::delete_course,
+            db::commands::list_lessons,
+            db::commands::get_lesson,
+            db::commands::list_activities,
+            db::commands::save_attempt,
+            db::commands::list_attempts,
+            db::commands::get_setting,
+            db::commands::set_setting,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Feynman");
 }
