@@ -1,0 +1,2 @@
+# The CSP hash covers boot.js's exact bytes (spec: Platform & Stack » Lab runtimes and sandboxing).
+src/labs/sandbox/* text eol=lf

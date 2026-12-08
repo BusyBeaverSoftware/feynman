@@ -10,6 +10,7 @@ export const DEFAULT_TEST_TIMEOUT_MS = 10000;
  */
 export const KILL_GRACE_MS = 250;
 
+/** The real implementation is `createIframeSandbox` in ./iframe. */
 export interface SandboxFrame {
   readonly ready: Promise<void>; // resolves when the sandbox posts { t: 'ready' }
   post(msg: HostToSandbox): void;

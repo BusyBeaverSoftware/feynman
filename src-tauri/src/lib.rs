@@ -48,9 +48,14 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::{json, Value};
+
+    fn parse(config: &str) -> Value {
+        serde_json::from_str(config).expect("config is valid JSON")
+    }
+
     fn identifier(config: &str) -> String {
-        let value: serde_json::Value = serde_json::from_str(config).expect("config is valid JSON");
-        value["identifier"]
+        parse(config)["identifier"]
             .as_str()
             .expect("config has an identifier")
             .to_owned()
@@ -62,6 +67,43 @@ mod tests {
         assert_eq!(
             identifier(include_str!("../tauri.release.conf.json")),
             "com.feynman.app"
+        );
+    }
+
+    // Lab sandboxes must never get IPC (DEC-21): only the `main` window exists and has a capability.
+    #[test]
+    fn the_only_capability_file_covers_only_the_main_window() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/capabilities");
+        let files: Vec<_> = std::fs::read_dir(dir)
+            .expect("capabilities directory is readable")
+            .map(|entry| entry.expect("directory entry is readable").file_name())
+            .collect();
+        assert_eq!(files, ["main.json"]);
+        assert_eq!(
+            parse(include_str!("../capabilities/main.json"))["windows"],
+            json!(["main"])
+        );
+    }
+
+    #[test]
+    fn the_app_has_only_the_main_window() {
+        let config = parse(include_str!("../tauri.conf.json"));
+        let labels: Vec<&Value> = config["app"]["windows"]
+            .as_array()
+            .expect("config lists windows")
+            .iter()
+            .map(|window| &window["label"])
+            .collect();
+        assert_eq!(labels, [&json!("main")]);
+    }
+
+    #[test]
+    fn the_app_has_no_csp_for_lab_sandboxes_to_inherit() {
+        assert_eq!(
+            parse(include_str!("../tauri.conf.json"))["app"]["security"]["csp"],
+            Value::Null,
+            "the lab sandbox iframe inherits the app CSP: make sure it allows `blob:` workers \
+             (worker-src blob:), check that labs still boot, then update this test"
         );
     }
 }
