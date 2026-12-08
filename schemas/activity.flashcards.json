@@ -1,0 +1,93 @@
+{
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "flashcards"
+    },
+    "key": {
+      "type": "string",
+      "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "objectiveKeys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "difficulty": {
+      "type": "number",
+      "enum": [1, 2, 3, 4, 5]
+    },
+    "bloom": {
+      "type": "string",
+      "enum": [
+        "remember",
+        "understand",
+        "apply",
+        "analyze",
+        "evaluate",
+        "create"
+      ]
+    },
+    "points": {
+      "type": "integer",
+      "description": "(constraints: minimum 1, maximum 20)"
+    },
+    "hints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "(constraints: maxItems 0)"
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "estimatedSeconds": {
+      "type": "integer",
+      "description": "(constraints: minimum 10, maximum 3600)"
+    },
+    "cards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "front": {
+            "type": "string"
+          },
+          "back": {
+            "type": "string"
+          },
+          "mnemonic": {
+            "type": "string"
+          }
+        },
+        "required": ["key", "front", "back"],
+        "additionalProperties": false
+      },
+      "description": "(constraints: minItems 3, maxItems 30)"
+    }
+  },
+  "required": [
+    "type",
+    "key",
+    "prompt",
+    "objectiveKeys",
+    "difficulty",
+    "bloom",
+    "points",
+    "hints",
+    "explanation",
+    "estimatedSeconds",
+    "cards"
+  ],
+  "additionalProperties": false
+}
