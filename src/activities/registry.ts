@@ -4,6 +4,7 @@ import { fillBlankPlugin } from "./fill_blank";
 import { flashcardsPlugin } from "./flashcards";
 import { matchingPlugin } from "./matching";
 import { mcqPlugin } from "./mcq";
+import { orderingPlugin } from "./ordering";
 import { shortAnswerPlugin } from "./short_answer";
 
 export type AnyActivityPlugin = ActivityPlugin<ActivityContentBase<string>, unknown>;
@@ -22,6 +23,7 @@ export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [
   definePlugin(flashcardsPlugin),
   definePlugin(fillBlankPlugin),
   definePlugin(matchingPlugin),
+  definePlugin(orderingPlugin),
 ];
 
 export function getPlugin(type: string): AnyActivityPlugin | undefined {

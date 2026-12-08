@@ -1,0 +1,19 @@
+{
+  "type": "ordering",
+  "key": "water-cycle",
+  "prompt": "Put the stages of the water cycle in order, starting with water in the sea.",
+  "objectiveKeys": ["water-cycle"],
+  "difficulty": 2,
+  "bloom": "understand",
+  "points": 2,
+  "hints": ["What does the Sun do first?"],
+  "explanation": "Water evaporates, condenses into clouds, falls and flows back to the sea.",
+  "estimatedSeconds": 60,
+  "items": [
+    { "key": "evaporation", "text": "Water evaporates from the sea" },
+    { "key": "condensation", "text": "Vapour condenses into clouds" },
+    { "key": "precipitation", "text": "Rain falls on the land" },
+    { "key": "runoff", "text": "Rivers carry the water back to the sea" }
+  ],
+  "monospace": false
+}
