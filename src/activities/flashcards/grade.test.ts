@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stubLabHost } from "../../labs/testing";
 import type { Outcome } from "../core/types";
 import validFixture from "./fixtures/flashcards.json";
 import { gradeFlashcards } from "./grade";
@@ -67,7 +68,7 @@ describe("gradeFlashcards", () => {
     const response = deck("good", "good", "good");
     const result = await flashcardsPlugin.grade(content, response, 3, {
       aiGrade: () => Promise.reject(new Error("no AI in tests")),
-      labs: { kind: "lab-runtime-host" },
+      labs: stubLabHost,
       online: false,
     });
     expect(result).toEqual(gradeFlashcards(content, response));

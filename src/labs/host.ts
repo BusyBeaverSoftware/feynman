@@ -1,0 +1,185 @@
+// The host side of the lab sandbox (spec: Platform & Stack » Lab runtimes and sandboxing): run ids, output
+// collection, timeouts, and replacing a sandbox that stops answering.
+import { sandboxToHostSchema, type HostToSandbox, type LabRuntime, type LabTest, type SandboxToHost } from "./protocol";
+
+export const DEFAULT_RUN_TIMEOUT_MS = 5000;
+export const DEFAULT_TEST_TIMEOUT_MS = 10000;
+/**
+ * PLACEHOLDER: how long past `timeoutMs` the sandbox has to report its own timeout before the host destroys the whole
+ * frame. Chosen to stay inside #33's "reported within 500 ms of the limit".
+ */
+export const KILL_GRACE_MS = 250;
+
+export interface SandboxFrame {
+  readonly ready: Promise<void>; // resolves when the sandbox posts { t: 'ready' }
+  post(msg: HostToSandbox): void;
+  onMessage(listener: (data: unknown) => void): () => void; // raw, untrusted data
+  destroy(): void;
+}
+export type SandboxFactory = () => SandboxFrame;
+
+export interface LabRunRequest {
+  runtime: LabRuntime;
+  files: Record<string, string>;
+  setup?: string;
+  entry: string;
+  stdin?: string;
+  timeoutMs?: number;
+  onOutput?: (stream: "stdout" | "stderr", chunk: string) => void;
+}
+export interface LabRunResult {
+  stdout: string;
+  stderr: string;
+  exitOk: boolean;
+  timedOut: boolean;
+  durationMs: number;
+  error?: string;
+}
+export interface LabTestRequest {
+  runtime: LabRuntime;
+  files: Record<string, string>;
+  setup?: string;
+  tests: LabTest[];
+  timeoutMs?: number;
+}
+export interface LabTestResult {
+  results: { testId: string; passed: boolean; message?: string }[];
+  timedOut: boolean;
+}
+export interface LabRuntimeHost {
+  run(req: LabRunRequest): Promise<LabRunResult>;
+  test(req: LabTestRequest): Promise<LabTestResult>;
+  dispose(): void;
+}
+
+/** One `load` + `run`/`test` round trip with the sandbox. */
+interface Exchange<T> {
+  load: HostToSandbox;
+  command: (runId: string) => HostToSandbox;
+  timeoutMs: number;
+  /** Returns the call's result once `msg` completes it. */
+  receive: (msg: SandboxToHost, runId: string) => T | undefined;
+  /** The result when the sandbox did not answer in time. */
+  expired: (durationMs: number) => T;
+}
+
+function disposedError(): Error {
+  return new Error("lab host disposed");
+}
+
+export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeHost {
+  let frame: SandboxFrame | null = null;
+  let disposed = false;
+  let runCount = 0;
+  let queue: Promise<unknown> = Promise.resolve();
+  let stopActive: (() => void) | null = null; // clears the running call's timer and listener
+  const pending = new Set<(reason: Error) => void>(); // rejects every unsettled call, queued ones included
+
+  function discardFrame(): void {
+    frame?.destroy();
+    frame = null;
+  }
+
+  function exchange<T>({ load, command, timeoutMs, receive, expired }: Exchange<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const sandbox = (frame ??= createSandbox());
+      runCount += 1;
+      const runId = `run-${String(runCount)}`;
+      const startedAt = performance.now();
+      let settled = false;
+
+      const unsubscribe = sandbox.onMessage((data) => {
+        const parsed = sandboxToHostSchema.safeParse(data);
+        if (!parsed.success) return;
+        const result = receive(parsed.data, runId);
+        if (result === undefined) return;
+        stop();
+        resolve(result);
+      });
+      // Started before `ready` is awaited, so a sandbox that never boots times out too.
+      const timer = setTimeout(() => {
+        stop();
+        discardFrame();
+        resolve(expired(performance.now() - startedAt));
+      }, timeoutMs + KILL_GRACE_MS);
+      function stop(): void {
+        settled = true;
+        stopActive = null;
+        clearTimeout(timer);
+        unsubscribe();
+      }
+      stopActive = stop;
+
+      sandbox.ready
+        .then(() => {
+          if (settled) return;
+          sandbox.post(load);
+          sandbox.post(command(runId));
+        })
+        .catch((error: unknown) => {
+          if (settled) return;
+          stop();
+          discardFrame();
+          reject(error instanceof Error ? error : new Error(String(error)));
+        });
+    });
+  }
+
+  /** Runs calls one at a time, in the order they were made. */
+  function enqueue<T>(call: Exchange<T>): Promise<T> {
+    if (disposed) return Promise.reject(disposedError());
+    return new Promise<T>((resolve, reject) => {
+      pending.add(reject);
+      queue = queue.then(() => {
+        if (disposed) return undefined;
+        return exchange(call)
+          .then(resolve, reject)
+          .finally(() => pending.delete(reject));
+      });
+    });
+  }
+
+  return {
+    run({ runtime, files, setup, entry, stdin, timeoutMs = DEFAULT_RUN_TIMEOUT_MS, onOutput }) {
+      const output = { stdout: "", stderr: "" };
+      return enqueue<LabRunResult>({
+        load: { t: "load", runtime, files, setup },
+        command: (runId) => ({ t: "run", runId, entry, stdin, timeoutMs }),
+        timeoutMs,
+        receive(msg, runId) {
+          if (!("runId" in msg) || msg.runId !== runId) return undefined;
+          if (msg.t === "stdout" || msg.t === "stderr") {
+            output[msg.t] += msg.chunk;
+            onOutput?.(msg.t, msg.chunk);
+          }
+          if (msg.t !== "run-done") return undefined;
+          const { exitOk, durationMs, error } = msg;
+          return { ...output, exitOk, timedOut: error === "timeout", durationMs, error };
+        },
+        expired: (durationMs) => ({ ...output, exitOk: false, timedOut: true, durationMs, error: "timeout" }),
+      });
+    },
+
+    test({ runtime, files, setup, tests, timeoutMs = DEFAULT_TEST_TIMEOUT_MS }) {
+      return enqueue<LabTestResult>({
+        load: { t: "load", runtime, files, setup },
+        command: (runId) => ({ t: "test", runId, tests, timeoutMs }),
+        timeoutMs,
+        receive: (msg, runId) =>
+          msg.t === "test-done" && msg.runId === runId ? { results: msg.results, timedOut: false } : undefined,
+        expired: () => ({
+          results: tests.map(({ testId }) => ({ testId, passed: false, message: "timed out" })),
+          timedOut: true,
+        }),
+      });
+    },
+
+    dispose() {
+      disposed = true;
+      stopActive?.();
+      discardFrame();
+      for (const reject of pending) reject(disposedError());
+      pending.clear();
+    },
+  };
+}

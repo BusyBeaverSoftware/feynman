@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stubLabHost } from "../../labs/testing";
 import { matchingPlugin } from ".";
 import validFixture from "./fixtures/matching.json";
 import { gradeMatching } from "./grade";
@@ -70,7 +71,7 @@ describe("matchingPlugin", () => {
     expect(matchingPlugin.canSubmit(content, one)).toBe(true);
     const context = {
       aiGrade: () => Promise.reject(new Error("no AI in tests")),
-      labs: { kind: "lab-runtime-host" as const },
+      labs: stubLabHost,
       online: false,
     };
     await expect(matchingPlugin.grade(content, one, 0, context)).resolves.toEqual(gradeMatching(content, one, 0));
