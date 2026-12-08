@@ -4,6 +4,9 @@ pub mod ai;
 pub mod db;
 pub mod gen;
 pub mod media;
+pub mod secrets;
+
+use std::sync::Arc;
 
 use tauri::Manager;
 
@@ -16,8 +19,10 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             eprintln!("feynman: app data directory {}", dir.display());
+            app.manage(secrets::Secrets(Arc::new(secrets::KeyringStore)));
             Ok(())
         })
+        .invoke_handler(tauri::generate_handler![secrets::set_secret, secrets::has_secret])
         .run(tauri::generate_context!())
         .expect("error while running Feynman");
 }
