@@ -9,7 +9,7 @@ const VIRTUAL_ID = "virtual:lab-sandbox";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 
 /** The files that make up the sandbox's inline script, in order. */
-export const SANDBOX_SCRIPTS = ["javascript-worker.js", "boot.js"];
+export const SANDBOX_SCRIPTS = ["javascript-worker.js", "simulation-worker.js", "boot.js"];
 
 const sandboxFile = (name: string) => path.join(SANDBOX_DIR, name);
 const readSandboxFile = (name: string) => readFileSync(sandboxFile(name), "utf8");
