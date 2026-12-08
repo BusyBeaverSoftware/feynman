@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { stubLabHost } from "../../labs/testing";
 import { ActivityCard } from "../core/ActivityCard";
 import type { ActivityViewProps, GradeContext, GradeResult } from "../core/types";
 import { definePlugin } from "../registry";
@@ -89,7 +90,7 @@ describe("ShortAnswerView", () => {
   it("submits on Ctrl+Enter in an ActivityCard, once something is typed", async () => {
     const gradeContext: GradeContext = {
       aiGrade: () => Promise.reject(new Error("no AI in tests")),
-      labs: { kind: "lab-runtime-host" },
+      labs: stubLabHost,
       online: false,
     };
     const onAttempt = vi.fn();

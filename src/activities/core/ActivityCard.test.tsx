@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubLabHost } from "../../labs/testing";
 import { definePlugin, type AnyActivityPlugin } from "../registry";
 import { ActivityCard } from "./ActivityCard";
 import { fixtureContent, fixturePlugin } from "./testFixturePlugin";
@@ -10,7 +11,7 @@ type Props = ComponentProps<typeof ActivityCard>;
 
 const gradeContext: GradeContext = {
   aiGrade: () => Promise.reject(new Error("no AI in tests")),
-  labs: { kind: "lab-runtime-host" },
+  labs: stubLabHost,
   online: false,
 };
 const plugin = definePlugin(fixturePlugin);

@@ -1,6 +1,7 @@
 import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { stubLabHost } from "../../labs/testing";
 import { ActivityCard } from "../core/ActivityCard";
 import type { ActivityViewProps, GradeContext } from "../core/types";
 import validFixture from "./fixtures/mcq.json";
@@ -164,7 +165,7 @@ describe("McqView", () => {
   it("keeps its order in an ActivityCard after Try again, and submits on Ctrl+Enter", async () => {
     const gradeContext: GradeContext = {
       aiGrade: () => Promise.reject(new Error("no AI in tests")),
-      labs: { kind: "lab-runtime-host" },
+      labs: stubLabHost,
       online: false,
     };
     const onAttempt = vi.fn();

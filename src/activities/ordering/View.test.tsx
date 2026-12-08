@@ -1,6 +1,7 @@
 import { act, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { stubLabHost } from "../../labs/testing";
 import { ActivityCard } from "../core/ActivityCard";
 import type { ActivityViewProps, GradeContext } from "../core/types";
 import validFixture from "./fixtures/ordering.json";
@@ -181,7 +182,7 @@ describe("OrderingView", () => {
   it("starts shuffled in an ActivityCard, submits on Ctrl+Enter and resets on Try again", async () => {
     const gradeContext: GradeContext = {
       aiGrade: () => Promise.reject(new Error("no AI in tests")),
-      labs: { kind: "lab-runtime-host" },
+      labs: stubLabHost,
       online: false,
     };
     const onAttempt = vi.fn();

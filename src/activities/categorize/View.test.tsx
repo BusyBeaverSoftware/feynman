@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { stubLabHost } from "../../labs/testing";
 import { ActivityCard } from "../core/ActivityCard";
 import type { ActivityViewProps, GradeContext } from "../core/types";
 import validFixture from "./fixtures/categorize.json";
@@ -169,7 +170,7 @@ describe("CategorizeView", () => {
   it("can be checked in an ActivityCard once one item is placed", async () => {
     const gradeContext: GradeContext = {
       aiGrade: () => Promise.reject(new Error("no AI in tests")),
-      labs: { kind: "lab-runtime-host" },
+      labs: stubLabHost,
       online: false,
     };
     const onAttempt = vi.fn();
