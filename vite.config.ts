@@ -19,7 +19,7 @@ export default defineConfig({
   envPrefix: ["VITE_", "TAURI_ENV_*"],
   build: {
     target: "safari16",
-    minify: process.env.TAURI_ENV_DEBUG ? false : "esbuild",
+    minify: process.env.TAURI_ENV_DEBUG ? false : "oxc",
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
   },
   test: {
