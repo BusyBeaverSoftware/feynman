@@ -2,7 +2,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { DepthLevel } from "../activities/core/types";
-import { validateLesson } from "../lesson/validate";
+import { defaultSandboxFactory } from "../labs/iframe";
+import { validateLessonWithRuntime } from "../lesson/validate";
 
 export type GenerationPhase =
   "estimating" | "planning" | "writing" | "validating" | "media" | "narration" | "done" | "failed";
@@ -37,9 +38,11 @@ export function onProgress(callback: (progress: GenerationProgress) => void): Pr
 export function installLessonValidator(): Promise<UnlistenFn> {
   return listen<ValidateRequest>("gen://validate", (event) => {
     const { requestId, depth, lesson } = event.payload;
-    // A rejection means the backend has stopped waiting; it logs that itself.
-    invoke("validate_lesson_result", { requestId, result: validateLesson(lesson, depth) }).catch((error: unknown) => {
-      console.error("validate_lesson_result failed", error);
-    });
+    validateLessonWithRuntime(lesson, depth, { createSandbox: defaultSandboxFactory })
+      // A rejection means the backend has stopped waiting; it logs that itself.
+      .then((result) => invoke("validate_lesson_result", { requestId, result }))
+      .catch((error: unknown) => {
+        console.error("validate_lesson_result failed", error);
+      });
   });
 }
