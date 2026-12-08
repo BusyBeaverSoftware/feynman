@@ -1,0 +1,18 @@
+// Every activity type the app knows. Adding a type is one line in ACTIVITY_PLUGINS.
+import type { ActivityContentBase, ActivityPlugin } from "./core/types";
+
+export type AnyActivityPlugin = ActivityPlugin<ActivityContentBase<string>, unknown>;
+
+/**
+ * Erases a plugin's content and response types so plugins of different types can share one array.
+ * View's props make the types otherwise incompatible, so this is the one cast that allows it.
+ */
+export function definePlugin<C extends ActivityContentBase<string>, R>(p: ActivityPlugin<C, R>): AnyActivityPlugin {
+  return p as unknown as AnyActivityPlugin;
+}
+
+export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [];
+
+export function getPlugin(type: string): AnyActivityPlugin | undefined {
+  return ACTIVITY_PLUGINS.find((plugin) => plugin.type === type);
+}
