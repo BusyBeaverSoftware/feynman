@@ -55,6 +55,7 @@ export interface GradeResult {
   grader: "deterministic" | "ai" | "runtime" | "self";
   graderModel?: string; // set when grader = 'ai'
   overriddenByLearner?: boolean;
+  canDispute?: boolean; // offer Disagree for a grade that did not come from the AI
   reviewSeeds: ReviewSeed[]; // cards to add to spaced review (empty for non-reviewable types)
 }
 
@@ -82,6 +83,7 @@ export interface AiGradeResponse {
   criteria: { key: string; level: "met" | "partial" | "not-met"; comment: string }[];
   overallFeedback: RichText;
   misconceptions: string[]; // ≤ 3, fed into adaptive suggestions
+  model?: string; // the model that graded, added by the backend
 }
 
 /** The UI contract every activity view implements. */
