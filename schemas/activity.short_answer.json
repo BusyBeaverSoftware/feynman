@@ -1,0 +1,127 @@
+{
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "short_answer"
+    },
+    "key": {
+      "type": "string",
+      "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "objectiveKeys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "difficulty": {
+      "type": "number",
+      "enum": [1, 2, 3, 4, 5]
+    },
+    "bloom": {
+      "type": "string",
+      "enum": [
+        "remember",
+        "understand",
+        "apply",
+        "analyze",
+        "evaluate",
+        "create"
+      ]
+    },
+    "points": {
+      "type": "integer",
+      "description": "(constraints: minimum 1, maximum 20)"
+    },
+    "hints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "(constraints: maxItems 3)"
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "estimatedSeconds": {
+      "type": "integer",
+      "description": "(constraints: minimum 10, maximum 3600)"
+    },
+    "answerKind": {
+      "type": "string",
+      "enum": ["text", "number"]
+    },
+    "accepted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "(constraints: maxItems 10)"
+    },
+    "match": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "caseSensitive": {
+              "type": "boolean"
+            },
+            "ignorePunctuation": {
+              "type": "boolean"
+            }
+          },
+          "required": ["caseSensitive", "ignorePunctuation"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tolerance": {
+              "type": "number",
+              "description": "(constraints: minimum 0)"
+            },
+            "relative": {
+              "type": "boolean"
+            },
+            "unit": {
+              "type": "string"
+            }
+          },
+          "required": ["tolerance", "relative"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "maxLength": {
+      "type": "integer",
+      "description": "(constraints: minimum 1, maximum 200)"
+    },
+    "allowAiEquivalence": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "type",
+    "key",
+    "prompt",
+    "objectiveKeys",
+    "difficulty",
+    "bloom",
+    "points",
+    "hints",
+    "explanation",
+    "estimatedSeconds",
+    "answerKind",
+    "accepted",
+    "match",
+    "maxLength",
+    "allowAiEquivalence"
+  ],
+  "additionalProperties": false
+}
