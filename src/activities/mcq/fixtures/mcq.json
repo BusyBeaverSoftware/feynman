@@ -1,0 +1,20 @@
+{
+  "type": "mcq",
+  "key": "primary-colours-of-light",
+  "prompt": "Which of these are primary colours of light?",
+  "objectiveKeys": ["additive-colour"],
+  "difficulty": 2,
+  "bloom": "remember",
+  "points": 2,
+  "hints": ["Think of the pixels in a screen."],
+  "explanation": "Light mixes additively, from red, green and blue.",
+  "estimatedSeconds": 45,
+  "options": [
+    { "key": "red", "text": "Red", "correct": true, "rationale": "Screens emit red light directly." },
+    { "key": "green", "text": "Green", "correct": true, "rationale": "Green is one of the three additive primaries." },
+    { "key": "blue", "text": "Blue", "correct": true, "rationale": "Blue completes the additive set." },
+    { "key": "yellow", "text": "Yellow", "correct": false, "rationale": "Yellow light is a mix of red and green." }
+  ],
+  "multipleCorrect": true,
+  "shuffle": true
+}

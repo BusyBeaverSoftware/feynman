@@ -1,0 +1,18 @@
+{
+  "type": "mcq",
+  "key": "water-boils",
+  "prompt": "Water boils at 100 °C at sea level.",
+  "objectiveKeys": ["states-of-matter"],
+  "difficulty": 1,
+  "bloom": "remember",
+  "points": 1,
+  "hints": [],
+  "explanation": "At one atmosphere, water boils at 100 °C.",
+  "estimatedSeconds": 20,
+  "options": [
+    { "key": "true", "text": "True", "correct": true, "rationale": "That is its boiling point at one atmosphere." },
+    { "key": "true", "text": "False", "correct": false, "rationale": "Only at other pressures does it differ." }
+  ],
+  "multipleCorrect": false,
+  "shuffle": false
+}
