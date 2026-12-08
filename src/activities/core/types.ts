@@ -1,6 +1,7 @@
 // The activity plugin contract (spec: Scope & Budget » Activity framework: shared base contract, DEC-29).
 import type { z } from "zod";
 import type { ComponentType } from "react";
+import type { LabRuntimeHost } from "../../labs/host";
 
 export type RichText = string; // CommonMark + GFM tables + KaTeX ($…$, $$…$$); raw HTML is stripped by the renderer
 export type DepthLevel = 1 | 2 | 3 | 4 | 5;
@@ -62,10 +63,7 @@ export interface ValidationIssue {
   message: string;
 }
 
-/** Placeholder so GradeContext type-checks; #33 replaces it with the real lab host. */
-export interface LabRuntimeHost {
-  readonly kind: "lab-runtime-host";
-}
+export type { LabRuntimeHost };
 
 export interface GradeContext {
   aiGrade(req: AiGradeRequest): Promise<AiGradeResponse>; // Tauri command grade_with_ai, grader role
