@@ -48,3 +48,11 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **`generateSchemas(plugins)` still emits the lesson schemas and manifest when given a test plugin list.** The lesson schemas follow the registry; a flag only for tests was not worth it.
 - **A schema failure stops validation.** Plugin and depth checks run only on a lesson that parses, so their errors are not reported alongside shape errors.
 - **No .deb rebuild or version bump.** Nothing a user sees changed.
+
+## #60 depth-2/3 generation, validation and repair (2026-12-08)
+
+- **An `anyOf` schema failure is reported as the errors of the branch its `kind` or `type` names.** The bare error only says no branch matched, which the repair call cannot act on, and would drop a whole assessment for one bad item.
+- **One drop pass only, as the issue says.** The validator does not run on a lesson that fails the JSON Schema, so its errors can first appear in the check after dropping; the lesson then fails instead of being dropped from again.
+- **A refusal of the repair call is `GenError::Refused` too**, and the log entries so far are lost with it.
+- **A repair response cut off at `max_tokens` fails the lesson**, even if its text parses.
+- **No .deb rebuild or version bump.** Nothing calls this code yet.

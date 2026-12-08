@@ -1,1 +1,56 @@
-//! Generation pipeline (ISSUE-006).
+//! Generation pipeline (ISSUE-006). Nothing here touches Tauri or the database.
+
+pub mod lesson;
+pub mod repair;
+
+use serde::{Deserialize, Serialize};
+
+use crate::ai::{AiError, BoxFuture};
+
+/// One thing wrong with a lesson, at a JSON pointer into it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Issue {
+    pub path: String,
+    pub message: String,
+}
+
+/// What the front end's `validateLesson()` returns. Errors are repaired; warnings are only logged.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LessonCheck {
+    pub errors: Vec<Issue>,
+    pub warnings: Vec<Issue>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Writing,
+    Validating,
+}
+
+/// A `generation_log` row for the caller to write.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LogEntry {
+    /// "info", "warn" or "error".
+    pub level: &'static str,
+    pub message: String,
+    pub detail: serde_json::Value,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum GenError {
+    #[error(transparent)]
+    Ai(#[from] AiError),
+    /// Holds the refusal category.
+    #[error("the model refused the request: {0}")]
+    Refused(String),
+    #[error("lesson validation: {0}")]
+    Validator(String),
+}
+
+/// The checks the JSON Schema cannot express: the front end's `validate_lesson`.
+pub trait LessonValidator: Send + Sync {
+    fn validate<'a>(&'a self, lesson: &'a serde_json::Value, depth: u8)
+        -> BoxFuture<'a, Result<LessonCheck, GenError>>;
+}
