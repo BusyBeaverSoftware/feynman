@@ -54,6 +54,8 @@ pub enum SecretError {
 pub trait SecretStore: Send + Sync {
     fn set(&self, name: SecretName, value: &str) -> Result<(), SecretError>;
     fn get(&self, name: SecretName) -> Result<Option<String>, SecretError>;
+    /// Removing a secret that is not stored succeeds.
+    fn delete(&self, name: SecretName) -> Result<(), SecretError>;
 }
 
 /// The real store: the desktop's Secret Service (GNOME Keyring or KWallet).
@@ -74,6 +76,13 @@ impl SecretStore for KeyringStore {
         match Self::entry(name)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn delete(&self, name: SecretName) -> Result<(), SecretError> {
+        match Self::entry(name)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(error) => Err(error.into()),
         }
     }
@@ -98,6 +107,11 @@ impl SecretStore for MemoryStore {
     fn get(&self, name: SecretName) -> Result<Option<String>, SecretError> {
         Ok(self.values().get(&name).cloned())
     }
+
+    fn delete(&self, name: SecretName) -> Result<(), SecretError> {
+        self.values().remove(&name);
+        Ok(())
+    }
 }
 
 /// Tauri managed state holding the app's secret store.
@@ -116,6 +130,10 @@ fn secret_exists(store: &dyn SecretStore, name: &str) -> Result<bool, SecretErro
     Ok(store.get(name.parse()?)?.is_some())
 }
 
+fn remove_secret(store: &dyn SecretStore, name: &str) -> Result<(), SecretError> {
+    store.delete(name.parse()?)
+}
+
 // `async` runs these off the main thread: the keyring may block on a desktop unlock prompt.
 
 #[tauri::command(async)]
@@ -126,6 +144,11 @@ pub fn set_secret(state: tauri::State<'_, Secrets>, name: String, value: String)
 #[tauri::command(async)]
 pub fn has_secret(state: tauri::State<'_, Secrets>, name: String) -> Result<bool, String> {
     secret_exists(state.0.as_ref(), &name).map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn delete_secret(state: tauri::State<'_, Secrets>, name: String) -> Result<(), String> {
+    remove_secret(state.0.as_ref(), &name).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -152,6 +175,7 @@ mod tests {
                 Err(SecretError::UnknownName)
             ));
             assert!(matches!(secret_exists(&store, name), Err(SecretError::UnknownName)));
+            assert!(matches!(remove_secret(&store, name), Err(SecretError::UnknownName)));
         }
         assert!(store.values().is_empty());
     }
@@ -183,5 +207,18 @@ mod tests {
         for other in ALL.into_iter().filter(|name| *name != SecretName::Anthropic) {
             assert_eq!(store.get(other).expect("readable"), None);
         }
+    }
+
+    #[test]
+    fn a_deleted_secret_is_no_longer_present_and_the_others_stay() {
+        let store = MemoryStore::default();
+        store_secret(&store, "youtube", "video-value").expect("stored");
+        store_secret(&store, "anthropic", "test-value").expect("stored");
+
+        remove_secret(&store, "youtube").expect("removed");
+
+        assert!(!secret_exists(&store, "youtube").expect("readable"));
+        assert!(secret_exists(&store, "anthropic").expect("readable"));
+        remove_secret(&store, "youtube").expect("removing it again is fine");
     }
 }

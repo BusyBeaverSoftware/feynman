@@ -5,6 +5,7 @@ pub mod db;
 pub mod gen;
 pub mod media;
 pub mod secrets;
+pub mod settings;
 
 use std::sync::Arc;
 
@@ -20,12 +21,18 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             eprintln!("feynman: app data directory {}", dir.display());
             app.manage(db::Db::open(&dir)?);
-            app.manage(secrets::Secrets(Arc::new(secrets::KeyringStore)));
+            let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
+            app.manage(secrets::Secrets(Arc::clone(&store)));
+            app.manage(ai::Ai(Arc::new(ai::client::HttpClient::new(store))));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ai::grade::grade_with_ai,
             secrets::set_secret,
             secrets::has_secret,
+            secrets::delete_secret,
+            settings::get_settings,
+            settings::update_setting,
             db::commands::list_recent_courses,
             db::commands::get_course,
             db::commands::touch_course_opened,
@@ -35,8 +42,6 @@ pub fn run() {
             db::commands::list_activities,
             db::commands::save_attempt,
             db::commands::list_attempts,
-            db::commands::get_setting,
-            db::commands::set_setting,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Feynman");

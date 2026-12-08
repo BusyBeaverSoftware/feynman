@@ -1,4 +1,4 @@
-//! The `settings` table: raw JSON values by key. Typed settings with defaults come later (#23).
+//! The `settings` table: raw JSON values by key. `crate::settings` types and validates them.
 
 use rusqlite::Connection;
 use serde_json::Value;

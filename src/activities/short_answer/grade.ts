@@ -1,6 +1,6 @@
 // Short-answer grading (spec: Scope & Budget » Activity: short answer).
 import { applyHintPenalty, outcomeFor } from "../core/scoring";
-import type { GradeResult } from "../core/types";
+import type { GradeContext, GradeResult } from "../core/types";
 import type { ShortAnswerContent, ShortAnswerResponse } from "./schema";
 
 type TextMatch = Extract<ShortAnswerContent["match"], { caseSensitive: boolean }>;
@@ -26,11 +26,45 @@ function matchesNumber(response: string, accepted: string, match: NumberMatch): 
   return Math.abs(given - expected) <= allowed;
 }
 
-export function gradeShortAnswer(
+const UNCHECKED_FEEDBACK = "Couldn't check alternative phrasings offline — Disagree to self-grade.";
+
+type Verdict = Pick<GradeResult, "rawScore" | "feedback" | "grader" | "graderModel" | "canDispute">;
+
+/** Asks the grader whether the response means the same as an accepted answer. */
+async function checkEquivalence(
+  content: ShortAnswerContent,
+  learnerAnswer: string,
+  ctx: GradeContext,
+): Promise<Verdict> {
+  const unchecked: Verdict = { rawScore: 0, feedback: UNCHECKED_FEEDBACK, grader: "deterministic", canDispute: true };
+  if (!ctx.online) return unchecked;
+  try {
+    const reply = await ctx.aiGrade({
+      activityType: content.type,
+      prompt: content.prompt,
+      rubric: [
+        {
+          key: "equivalent",
+          criterion: "The learner's answer means the same as one of the accepted answers.",
+          points: 1,
+        },
+      ],
+      referenceAnswer: content.accepted.join("\n"),
+      learnerAnswer,
+    });
+    const equivalent = reply.criteria.some(({ key, level }) => key === "equivalent" && level === "met");
+    return { rawScore: equivalent ? 1 : 0, feedback: reply.overallFeedback, grader: "ai", graderModel: reply.model };
+  } catch {
+    return unchecked;
+  }
+}
+
+export async function gradeShortAnswer(
   content: ShortAnswerContent,
   response: ShortAnswerResponse,
   hintsUsed: number,
-): GradeResult {
+  ctx: GradeContext,
+): Promise<GradeResult> {
   const { match } = content;
   let matched: boolean;
   let unit: string | undefined;
@@ -42,26 +76,23 @@ export function gradeShortAnswer(
     matched = content.accepted.some((answer) => matchesNumber(response.text, answer, match));
   }
 
-  const rawScore = matched ? 1 : 0;
-  const score = applyHintPenalty(rawScore, hintsUsed);
-
-  let feedback = "That matches an accepted answer.";
-  if (!matched) {
-    feedback =
-      content.answerKind === "text" && content.allowAiEquivalence
-        ? "No accepted answer matched, and Feynman couldn't check alternative phrasings."
-        : "That does not match an accepted answer.";
+  let verdict: Verdict = {
+    rawScore: matched ? 1 : 0,
+    feedback: matched ? "That matches an accepted answer." : "That does not match an accepted answer.",
+    grader: "deterministic",
+  };
+  if (!matched && content.answerKind === "text" && content.allowAiEquivalence) {
+    verdict = await checkEquivalence(content, response.text, ctx);
   }
+  const score = applyHintPenalty(verdict.rawScore, hintsUsed);
 
   // The review card shows the first accepted answer, with its unit.
   const back = [...content.accepted.slice(0, 1), ...(unit ? [unit] : [])].join(" ");
 
   return {
-    rawScore,
+    ...verdict,
     score,
-    outcome: outcomeFor(rawScore, score),
-    feedback,
-    grader: "deterministic",
+    outcome: outcomeFor(verdict.rawScore, score),
     reviewSeeds: [{ itemKey: content.key, front: content.prompt, back }],
   };
 }
