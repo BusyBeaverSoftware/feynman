@@ -94,3 +94,11 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A failed grader call shows the "offline" wording too**, as the issue says, even with a connection (a missing API key, say). The error itself is not shown.
 - **A self-grade is penalised for the hints used at Check**, not ones revealed afterwards.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #41 teach-back plugin (2026-12-08)
+
+- **`GradeResult.misconceptions?` is added to the spec'd contract.** The spec stores misconceptions in `result_json`, which is the serialised `GradeResult`.
+- **A `pending` teach-back says "Saved. It will be graded the next time Feynman is online."** The spec gives no wording. A failed grader call says the same. Saving the attempt is #8 and re-grading it is #61, so until both land the words promise more than the app does.
+- **With no forbidden terms, the plainness criterion asks for plain words and defined technical terms**, since there is no list to give the grader.
+- **A jargon phrase is found even when the response breaks it across lines.** Any run of whitespace matches the spaces in a term.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet.
