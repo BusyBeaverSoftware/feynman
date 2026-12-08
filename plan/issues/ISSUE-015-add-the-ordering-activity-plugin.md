@@ -6,7 +6,7 @@ depends_on: [ISSUE-003]
 estimate: S
 labels: [practice-activities, feature, activities]
 spec_ordinal: 37
-status: todo
+status: done
 github: "#15"
 ---
 

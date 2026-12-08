@@ -15,3 +15,10 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **An empty `unit` counts as no unit.**
 - **The tolerance comparison is the plain `|x − v| ≤ tolerance` from the issue, with no floating-point allowance.**
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #15 ordering plugin (2026-12-08)
+
+- **Item texts are compared case-sensitively after trimming.** Code depends on case. Lines that differ only in indentation count as the same text, as the issue says.
+- **A lifted item shows a "↕" mark.** `aria-pressed` alone has no visible style on a native button.
+- **ArrowLeft and ArrowRight work as Up and Down**, as in the mcq view. Focus wraps around; a lifted item stops at either end.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
