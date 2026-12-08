@@ -1,0 +1,613 @@
+{
+ "csp": [],
+ "wasm-bytes/spec-csp": {
+  "mode": "bytes",
+  "runs": [
+   {
+    "ok": true,
+    "initMs": 19,
+    "setupMs": 10,
+    "totalMs": 32,
+    "res": [
+     {
+      "columns": [
+       "id",
+       "name",
+       "score"
+      ],
+      "values": [
+       [
+        1,
+        "Ada",
+        9.5
+       ],
+       [
+        2,
+        "Grace",
+        null
+       ],
+       [
+        3,
+        "Linus",
+        7
+       ]
+      ]
+     }
+    ],
+    "errs": [
+     "Error: near \"SELEC\": syntax error",
+     "Error: no such table: missing",
+     "Error: NOT NULL constraint failed: t.name",
+     "Error: no such column: nope"
+    ],
+    "v": "3.54.1",
+    "types": [
+     "number:1",
+     "number:1.5",
+     "string:x",
+     "null",
+     "Uint8Array",
+     "number:1e+301"
+    ],
+    "multi": [
+     "a",
+     "b,c"
+    ],
+    "empty": [],
+    "wallMs": 82.00000000000001
+   },
+   {
+    "ok": true,
+    "initMs": 11,
+    "setupMs": 8,
+    "totalMs": 22.000000000000004,
+    "v": "3.54.1",
+    "wallMs": 26
+   },
+   {
+    "ok": true,
+    "initMs": 8,
+    "setupMs": 8,
+    "totalMs": 18,
+    "v": "3.54.1",
+    "wallMs": 23
+   },
+   {
+    "ok": true,
+    "initMs": 9,
+    "setupMs": 7,
+    "totalMs": 19,
+    "v": "3.54.1",
+    "wallMs": 25
+   }
+  ],
+  "frameTotalMs": 164
+ },
+ "wasm-module/spec-csp": {
+  "mode": "module",
+  "runs": [
+   {
+    "ok": true,
+    "initMs": 6,
+    "setupMs": 8.000000000000004,
+    "totalMs": 18,
+    "res": [
+     {
+      "columns": [
+       "id",
+       "name",
+       "score"
+      ],
+      "values": [
+       [
+        1,
+        "Ada",
+        9.5
+       ],
+       [
+        2,
+        "Grace",
+        null
+       ],
+       [
+        3,
+        "Linus",
+        7
+       ]
+      ]
+     }
+    ],
+    "errs": [
+     "Error: near \"SELEC\": syntax error",
+     "Error: no such table: missing",
+     "Error: NOT NULL constraint failed: t.name",
+     "Error: no such column: nope"
+    ],
+    "v": "3.54.1",
+    "types": [
+     "number:1",
+     "number:1.5",
+     "string:x",
+     "null",
+     "Uint8Array",
+     "number:1e+301"
+    ],
+    "multi": [
+     "a",
+     "b,c"
+    ],
+    "empty": [],
+    "wallMs": 22
+   },
+   {
+    "ok": true,
+    "initMs": 6.000000000000002,
+    "setupMs": 4.999999999999998,
+    "totalMs": 13,
+    "v": "3.54.1",
+    "wallMs": 17
+   },
+   {
+    "ok": true,
+    "initMs": 6.000000000000002,
+    "setupMs": 4,
+    "totalMs": 12,
+    "v": "3.54.1",
+    "wallMs": 15.000000000000007
+   },
+   {
+    "ok": true,
+    "initMs": 5,
+    "setupMs": 4,
+    "totalMs": 10.000000000000002,
+    "v": "3.54.1",
+    "wallMs": 13.999999999999993
+   }
+  ],
+  "frameCompileMs": 2,
+  "frameTotalMs": 74
+ },
+ "asm/spec-csp": {
+  "mode": "none",
+  "runs": [
+   {
+    "ok": true,
+    "initMs": 12,
+    "setupMs": 79,
+    "totalMs": 99,
+    "res": [
+     {
+      "columns": [
+       "id",
+       "name",
+       "score"
+      ],
+      "values": [
+       [
+        1,
+        "Ada",
+        9.5
+       ],
+       [
+        2,
+        "Grace",
+        null
+       ],
+       [
+        3,
+        "Linus",
+        7
+       ]
+      ]
+     }
+    ],
+    "errs": [
+     "Error: near \"SELEC\": syntax error",
+     "Error: no such table: missing",
+     "Error: NOT NULL constraint failed: t.name",
+     "Error: no such column: nope"
+    ],
+    "v": "3.54.1",
+    "types": [
+     "number:1",
+     "number:1.5",
+     "string:x",
+     "null",
+     "Uint8Array",
+     "number:1e+301"
+    ],
+    "multi": [
+     "a",
+     "b,c"
+    ],
+    "empty": [],
+    "wallMs": 157
+   },
+   {
+    "ok": true,
+    "initMs": 11.999999999999993,
+    "setupMs": 76,
+    "totalMs": 95,
+    "v": "3.54.1",
+    "wallMs": 148
+   },
+   {
+    "ok": true,
+    "initMs": 11.999999999999993,
+    "setupMs": 74,
+    "totalMs": 93,
+    "v": "3.54.1",
+    "wallMs": 145
+   },
+   {
+    "ok": true,
+    "initMs": 10.999999999999993,
+    "setupMs": 74,
+    "totalMs": 92.00000000000003,
+    "v": "3.54.1",
+    "wallMs": 145
+   }
+  ],
+  "frameTotalMs": 600
+ },
+ "inline/spec-csp": {
+  "mode": "none",
+  "runs": [
+   {
+    "ok": true,
+    "initMs": 13.999999999999998,
+    "setupMs": 7,
+    "totalMs": 24,
+    "res": [
+     {
+      "columns": [
+       "id",
+       "name",
+       "score"
+      ],
+      "values": [
+       [
+        1,
+        "Ada",
+        9.5
+       ],
+       [
+        2,
+        "Grace",
+        null
+       ],
+       [
+        3,
+        "Linus",
+        7
+       ]
+      ]
+     }
+    ],
+    "errs": [
+     "Error: near \"SELEC\": syntax error",
+     "Error: no such table: missing",
+     "Error: NOT NULL constraint failed: t.name",
+     "Error: no such column: nope"
+    ],
+    "v": "3.54.1",
+    "types": [
+     "number:1",
+     "number:1.5",
+     "string:x",
+     "null",
+     "Uint8Array",
+     "number:1e+301"
+    ],
+    "multi": [
+     "a",
+     "b,c"
+    ],
+    "empty": [],
+    "wallMs": 33.00000000000001
+   },
+   {
+    "ok": true,
+    "initMs": 11.000000000000004,
+    "setupMs": 6.9999999999999964,
+    "totalMs": 20,
+    "v": "3.54.1",
+    "wallMs": 27.999999999999993
+   },
+   {
+    "ok": true,
+    "initMs": 11,
+    "setupMs": 7,
+    "totalMs": 21,
+    "v": "3.54.1",
+    "wallMs": 28
+   },
+   {
+    "ok": true,
+    "initMs": 12.000000000000004,
+    "setupMs": 6.9999999999999964,
+    "totalMs": 22,
+    "v": "3.54.1",
+    "wallMs": 29
+   }
+  ],
+  "frameTotalMs": 122
+ },
+ "browser-build-bytes/spec-csp": {
+  "mode": "bytes",
+  "runs": [
+   {
+    "ok": true,
+    "initMs": 9.000000000000002,
+    "setupMs": 6.999999999999998,
+    "totalMs": 18,
+    "res": [
+     {
+      "columns": [
+       "id",
+       "name",
+       "score"
+      ],
+      "values": [
+       [
+        1,
+        "Ada",
+        9.5
+       ],
+       [
+        2,
+        "Grace",
+        null
+       ],
+       [
+        3,
+        "Linus",
+        7
+       ]
+      ]
+     }
+    ],
+    "errs": [
+     "Error: near \"SELEC\": syntax error",
+     "Error: no such table: missing",
+     "Error: NOT NULL constraint failed: t.name",
+     "Error: no such column: nope"
+    ],
+    "v": "3.54.1",
+    "types": [
+     "number:1",
+     "number:1.5",
+     "string:x",
+     "null",
+     "Uint8Array",
+     "number:1e+301"
+    ],
+    "multi": [
+     "a",
+     "b,c"
+    ],
+    "empty": [],
+    "wallMs": 24
+   },
+   {
+    "ok": true,
+    "initMs": 11,
+    "setupMs": 8,
+    "totalMs": 22.000000000000004,
+    "v": "3.54.1",
+    "wallMs": 27.000000000000007
+   },
+   {
+    "ok": true,
+    "initMs": 7,
+    "setupMs": 9,
+    "totalMs": 19,
+    "v": "3.54.1",
+    "wallMs": 22.999999999999993
+   },
+   {
+    "ok": true,
+    "initMs": 8,
+    "setupMs": 7,
+    "totalMs": 18,
+    "v": "3.54.1",
+    "wallMs": 23
+   }
+  ],
+  "frameTotalMs": 100
+ },
+ "wasm-bytes/no-unsafe-eval": {
+  "mode": "bytes",
+  "runs": [
+   {
+    "ok": false,
+    "error": "Error: CompileError: Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-fwSUzO7V/ShGjWZgryte80ZA5DeC6rZq4ajN4wWyptE=' blob:\".\n",
+    "stack": "@blob:null/07ef6a3d-5498-4c5a-a790-caf4829b5c08:40:29\nRa@blob:null/07ef6a3d-5498-4c5a-a790-caf4829b5c08:128:27\nVa@blob:null/07ef6a3d-5498-4c5a-a790-caf4829b5c08:128:476",
+    "wallMs": 14
+   },
+   {
+    "ok": false,
+    "error": "Error: CompileError: Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-fwSUzO7V/ShGjWZgryte80ZA5DeC6rZq4ajN4wWyptE=' blob:\".\n",
+    "wallMs": 10
+   },
+   {
+    "ok": false,
+    "error": "Error: CompileError: Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-fwSUzO7V/ShGjWZgryte80ZA5DeC6rZq4ajN4wWyptE=' blob:\".\n",
+    "wallMs": 9
+   },
+   {
+    "ok": false,
+    "error": "Error: CompileError: Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'sha256-fwSUzO7V/ShGjWZgryte80ZA5DeC6rZq4ajN4wWyptE=' blob:\".\n",
+    "wallMs": 9
+   }
+  ],
+  "frameTotalMs": 45
+ },
+ "wasm-bytes/wasm-unsafe-eval-only": {
+  "mode": "bytes",
+  "runs": [
+   {
+    "ok": true,
+    "initMs": 9.000000000000002,
+    "setupMs": 7.999999999999998,
+    "totalMs": 20,
+    "res": [
+     {
+      "columns": [
+       "id",
+       "name",
+       "score"
+      ],
+      "values": [
+       [
+        1,
+        "Ada",
+        9.5
+       ],
+       [
+        2,
+        "Grace",
+        null
+       ],
+       [
+        3,
+        "Linus",
+        7
+       ]
+      ]
+     }
+    ],
+    "errs": [
+     "Error: near \"SELEC\": syntax error",
+     "Error: no such table: missing",
+     "Error: NOT NULL constraint failed: t.name",
+     "Error: no such column: nope"
+    ],
+    "v": "3.54.1",
+    "types": [
+     "number:1",
+     "number:1.5",
+     "string:x",
+     "null",
+     "Uint8Array",
+     "number:1e+301"
+    ],
+    "multi": [
+     "a",
+     "b,c"
+    ],
+    "empty": [],
+    "wallMs": 25.000000000000004
+   },
+   {
+    "ok": true,
+    "initMs": 8,
+    "setupMs": 7,
+    "totalMs": 19,
+    "v": "3.54.1",
+    "wallMs": 23.999999999999996
+   },
+   {
+    "ok": true,
+    "initMs": 9.000000000000002,
+    "setupMs": 6.999999999999998,
+    "totalMs": 18,
+    "v": "3.54.1",
+    "wallMs": 23
+   },
+   {
+    "ok": true,
+    "initMs": 9.000000000000002,
+    "setupMs": 6.999999999999998,
+    "totalMs": 18,
+    "v": "3.54.1",
+    "wallMs": 23
+   }
+  ],
+  "frameTotalMs": 97.99999999999977
+ },
+ "asm/no-unsafe-eval": {
+  "mode": "none",
+  "runs": [
+   {
+    "ok": true,
+    "initMs": 10.999999999999993,
+    "setupMs": 79,
+    "totalMs": 98,
+    "res": [
+     {
+      "columns": [
+       "id",
+       "name",
+       "score"
+      ],
+      "values": [
+       [
+        1,
+        "Ada",
+        9.5
+       ],
+       [
+        2,
+        "Grace",
+        null
+       ],
+       [
+        3,
+        "Linus",
+        7
+       ]
+      ]
+     }
+    ],
+    "errs": [
+     "Error: near \"SELEC\": syntax error",
+     "Error: no such table: missing",
+     "Error: NOT NULL constraint failed: t.name",
+     "Error: no such column: nope"
+    ],
+    "v": "3.54.1",
+    "types": [
+     "number:1",
+     "number:1.5",
+     "string:x",
+     "null",
+     "Uint8Array",
+     "number:1e+301"
+    ],
+    "multi": [
+     "a",
+     "b,c"
+    ],
+    "empty": [],
+    "wallMs": 157
+   },
+   {
+    "ok": true,
+    "initMs": 11,
+    "setupMs": 77.00000000000003,
+    "totalMs": 95,
+    "v": "3.54.1",
+    "wallMs": 150
+   },
+   {
+    "ok": true,
+    "initMs": 10.999999999999993,
+    "setupMs": 74,
+    "totalMs": 92.00000000000003,
+    "v": "3.54.1",
+    "wallMs": 145
+   },
+   {
+    "ok": true,
+    "initMs": 10.999999999999993,
+    "setupMs": 76,
+    "totalMs": 94,
+    "v": "3.54.1",
+    "wallMs": 146
+   }
+  ],
+  "frameTotalMs": 605
+ },
+ "webkit": "2.52.6"
+}

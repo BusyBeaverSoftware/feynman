@@ -1,0 +1,67 @@
+### select ok=true
+--stdout--
+id|name|score
+1|Ada|9.5
+2|Grace|NULL
+3|Linus|7
+--stderr--
+
+### zeroRows ok=true
+--stdout--
+id|name
+--stderr--
+
+### multi ok=true
+--stdout--
+n
+4
+
+name
+Bob
+--stderr--
+
+### blobAndReal ok=true
+--stdout--
+b|score|1.0|2.50|1e300*10|0.1+0.2|'a|b'
+X'00FF'|NULL|1|2.5|1e+301|0.30000000000000004|a|b
+--stderr--
+
+### syntaxErrorAfterOutput ok=false
+--stdout--
+one
+1
+--stderr--
+Error: near "SELEC": syntax error
+
+### missingTable ok=false
+--stdout--
+--stderr--
+Error: no such table: nope
+
+### constraint ok=false
+--stdout--
+--stderr--
+Error: NOT NULL constraint failed: t.name
+
+### emptyEntry ok=true
+--stdout--
+--stderr--
+
+### pragma ok=true
+--stdout--
+cid|name|type|notnull|dflt_value|pk
+0|id|INTEGER|0|NULL|1
+1|name|TEXT|1|NULL|0
+2|score|REAL|0|NULL|0
+3|b|BLOB|0|NULL|0
+--stderr--
+
+### badSetup ok=false
+--stdout--
+--stderr--
+Error in sqlSetup: incomplete input
+
+### freshAfterDelete
+n
+3
+
