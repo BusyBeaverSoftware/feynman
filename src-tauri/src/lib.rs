@@ -1,6 +1,7 @@
 //! Feynman's Rust backend: owns every network call, the database, files, secrets and generation.
 
 pub mod ai;
+pub mod cost;
 pub mod db;
 pub mod gen;
 pub mod media;
@@ -20,10 +21,12 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             eprintln!("feynman: app data directory {}", dir.display());
-            app.manage(db::Db::open(&dir)?);
+            let db = db::Db::open(&dir)?;
+            app.manage(db.clone());
             let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
             app.manage(secrets::Secrets(Arc::clone(&store)));
-            app.manage(ai::Ai(Arc::new(ai::client::HttpClient::new(store))));
+            let http = Arc::new(ai::client::HttpClient::new(store));
+            app.manage(ai::Ai(Arc::new(cost::MeteredClient::new(http, db))));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -32,6 +35,8 @@ pub fn run() {
             secrets::delete_secret,
             settings::get_settings,
             settings::update_setting,
+            cost::estimate_cost,
+            cost::month_to_date_spend,
             db::commands::list_recent_courses,
             db::commands::get_course,
             db::commands::touch_course_opened,
