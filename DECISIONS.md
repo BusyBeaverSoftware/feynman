@@ -93,3 +93,12 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **The lesson row keeps the query as its title.** Only the course takes the generated title, as the issue lists the writes.
 - **A lesson that cannot be saved is a failed generation.** The save is one transaction, so no content or activities are left behind.
 - **No .deb rebuild or version bump.** No screen starts a generation yet (#8), so nothing a user sees changed.
+## #39 AI grading and learner override (2026-12-08)
+
+- **`GradeResult.canDispute` is added to the spec'd contract.** The shell must offer Disagree for the unchecked short answer, whose grader is `deterministic`.
+- **`AiGradeResponse.model` is added.** `graderModel` must be set when the grader is `ai`, and only the backend knows which model served the call.
+- **`createGradeContext()` holds a real `LabRuntimeHost`**, not the issue's placeholder object, which no longer fits the type (#64). It makes no sandbox until it is used.
+- **The grade must name each rubric key exactly once.** A repeated key is an error, like a missing or unknown one.
+- **A failed grader call shows the "offline" wording too**, as the issue says, even with a connection (a missing API key, say). The error itself is not shown.
+- **A self-grade is penalised for the hints used at Check**, not ones revealed afterwards.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.

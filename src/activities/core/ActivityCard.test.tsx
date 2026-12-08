@@ -283,3 +283,134 @@ describe("ActivityCard", () => {
     expect(onAttempt).not.toHaveBeenCalled();
   });
 });
+
+describe("ActivityCard Disagree", () => {
+  const aiResult: GradeResult = {
+    rawScore: 0,
+    score: 0,
+    outcome: "incorrect",
+    items: [{ itemKey: "one", score: 0, correct: false }],
+    feedback: "The grader says no.",
+    grader: "ai",
+    graderModel: "grader-model",
+    reviewSeeds: [{ itemKey: "one", front: "Front", back: "Back" }],
+  };
+
+  async function renderGraded(result: GradeResult, overrides: Partial<Props> = {}) {
+    const onOverride = vi.fn<NonNullable<Props["onOverride"]>>();
+    const view = renderCard({
+      resolvePlugin: () => ({ ...plugin, grade: () => Promise.resolve(result) }),
+      askConfidence: false,
+      onOverride,
+      ...overrides,
+    });
+    type("x");
+    await click("Check");
+    return { onOverride, ...view };
+  }
+
+  const choose = (name: string) => {
+    fireEvent.click(screen.getByRole("radio", { name }));
+  };
+  const disagree = () => screen.queryByRole("button", { name: "Disagree" });
+
+  it.each<[string, Partial<GradeResult>, boolean]>([
+    ["an AI grade", { grader: "ai" }, true],
+    ["a disputable grade", { grader: "deterministic", canDispute: true }, true],
+    ["a deterministic grade", { grader: "deterministic" }, false],
+    ["a runtime grade", { grader: "runtime", canDispute: false }, false],
+    ["a self grade", { grader: "self" }, false],
+    ["an overridden grade", { grader: "ai", overriddenByLearner: true }, false],
+  ])("is offered for %s: %o", async (_name, change, offered) => {
+    await renderGraded({ ...aiResult, ...change });
+
+    expect(disagree() !== null).toBe(offered);
+  });
+
+  it("is not offered before grading", () => {
+    renderCard();
+
+    expect(disagree()).not.toBeInTheDocument();
+  });
+
+  it("opens a choice of three grades, and applies none until one is chosen", async () => {
+    const { onOverride } = await renderGraded(aiResult);
+    expect(screen.queryByRole("group", { name: "Your grade" })).not.toBeInTheDocument();
+    expect(disagree()).toHaveAttribute("aria-expanded", "false");
+
+    await click("Disagree");
+
+    expect(disagree()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("group", { name: "Your grade" })).toBeInTheDocument();
+    expect(screen.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
+      "Correct",
+      "Partly correct",
+      "Not quite",
+    ]);
+    expect(button("Use my grade")).toBeDisabled();
+    expect(onOverride).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, number, number, Outcome]>([
+    ["Correct", 1, 0.85, "partial"],
+    ["Partly correct", 0.5, 0.425, "partial"],
+    ["Not quite", 0, 0, "incorrect"],
+  ])("replaces the grade with a self-grade of %s", async (word, rawScore, score, outcome) => {
+    const onOverride = vi.fn<NonNullable<Props["onOverride"]>>();
+    renderCard({
+      resolvePlugin: () => ({ ...plugin, grade: () => Promise.resolve(aiResult) }),
+      priorAttemptCount: 2,
+      onOverride,
+    });
+    fireEvent.click(button("Hint (2 left)"));
+    type("x");
+    await click("Check");
+    fireEvent.click(button("Hint (1 left)")); // after grading, so it costs nothing
+
+    await click("Disagree");
+    choose(word);
+    await click("Use my grade");
+
+    expect(onOverride).toHaveBeenCalledTimes(1);
+    const [attemptNumber, result] = onOverride.mock.calls[0] ?? [];
+    expect(attemptNumber).toBe(3);
+    expect(result).toStrictEqual({
+      rawScore,
+      score: expect.closeTo(score) as number,
+      outcome,
+      items: aiResult.items,
+      feedback: aiResult.feedback,
+      grader: "self",
+      overriddenByLearner: true,
+      reviewSeeds: aiResult.reviewSeeds,
+    });
+    expect(screen.getByText(outcome === "partial" ? "◐" : "✗")).toBeInTheDocument();
+    expect(screen.getByText("The grader says no.")).toBeInTheDocument();
+    expect(disagree()).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Your grade" })).not.toBeInTheDocument();
+  });
+
+  it("shows the new grade without an onOverride callback", async () => {
+    await renderGraded(aiResult, { onOverride: undefined });
+
+    await click("Disagree");
+    choose("Correct");
+    await click("Use my grade");
+
+    expect(screen.getByText("✓")).toBeInTheDocument();
+  });
+
+  it("starts closed and unchosen on the next attempt", async () => {
+    await renderGraded(aiResult);
+    await click("Disagree");
+    choose("Correct");
+
+    fireEvent.click(button("Try again"));
+    type("x");
+    await click("Check");
+
+    expect(screen.queryByRole("group", { name: "Your grade" })).not.toBeInTheDocument();
+    await click("Disagree");
+    expect(button("Use my grade")).toBeDisabled();
+  });
+});

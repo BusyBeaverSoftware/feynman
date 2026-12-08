@@ -55,6 +55,18 @@ describe("checked-in schemas", () => {
     expect(activityTypes(schema)).toEqual(types);
   });
 
+  it("include an allow-listed grader response schema", () => {
+    const schema = readSchema("ai-grade-response.json");
+    expect(findDisallowedKeywords(schema)).toEqual([]);
+    expect(schema).toMatchObject({
+      required: ["criteria", "overallFeedback", "misconceptions"],
+      properties: {
+        criteria: { items: { properties: { level: { enum: ["met", "partial", "not-met"] } } } },
+        misconceptions: { description: "(constraints: maxItems 3)" },
+      },
+    });
+  });
+
   it("describe the depth levels and every plugin in the manifest", () => {
     expect(readSchema("generation-manifest.json")).toEqual({
       depthLevels: DEPTH_LEVELS,
@@ -80,7 +92,13 @@ describe("schema generator", () => {
 
   const generate = () => generateSchemas([definePlugin(fixturePlugin)]);
 
-  const fileNames = ["activity.fixture.json", "lesson.d2.json", "lesson.d3.json", "generation-manifest.json"];
+  const fileNames = [
+    "activity.fixture.json",
+    "lesson.d2.json",
+    "lesson.d3.json",
+    "ai-grade-response.json",
+    "generation-manifest.json",
+  ];
 
   it("writes one allow-listed schema per plugin", async () => {
     const files = await generate();

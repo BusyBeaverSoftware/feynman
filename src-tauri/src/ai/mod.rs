@@ -2,6 +2,7 @@
 //! [`recorded::RecordedClient`] and never reach the live API.
 
 pub mod client;
+pub mod grade;
 pub mod prompts;
 pub mod recorded;
 pub mod stream;
