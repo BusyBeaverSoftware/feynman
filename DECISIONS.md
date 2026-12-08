@@ -22,6 +22,12 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A token with no blank is shown as its literal `{{key}}`.** `ActivityCard` checks the schema but not `validate`, so the view and review card must not fail on such content.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
 
+## #16 categorize plugin (2026-12-08)
+
+- **Items are shown in content order, not shuffled.** Neither the spec section nor the issue asks for a shuffle; the generation guide asks for mixed order instead.
+- **Clicking the selected item again deselects it.** `aria-pressed` reads as a toggle.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
 ## #17 matching plugin (2026-12-08)
 
 - **The picked left item shows a "▶" and has `aria-pressed`.** The issue sets no look for it, and it should not rest on focus or colour.

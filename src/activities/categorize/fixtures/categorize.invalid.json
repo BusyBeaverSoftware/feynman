@@ -1,0 +1,22 @@
+{
+  "type": "categorize",
+  "key": "unknown-category",
+  "prompt": "Sort each number.",
+  "objectiveKeys": ["parity"],
+  "difficulty": 1,
+  "bloom": "remember",
+  "points": 4,
+  "hints": [],
+  "explanation": "Even numbers divide by two.",
+  "estimatedSeconds": 30,
+  "categories": [
+    { "key": "even", "label": "Even" },
+    { "key": "odd", "label": "Odd" }
+  ],
+  "items": [
+    { "key": "two", "text": "2", "categoryKey": "even" },
+    { "key": "three", "text": "3", "categoryKey": "odd" },
+    { "key": "four", "text": "4", "categoryKey": "even" },
+    { "key": "five", "text": "5", "categoryKey": "prime" }
+  ]
+}
