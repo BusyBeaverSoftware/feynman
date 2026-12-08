@@ -27,3 +27,10 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **Items are shown in content order, not shuffled.** Neither the spec section nor the issue asks for a shuffle; the generation guide asks for mixed order instead.
 - **Clicking the selected item again deselects it.** `aria-pressed` reads as a toggle.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #17 matching plugin (2026-12-08)
+
+- **The picked left item shows a "▶" and has `aria-pressed`.** The issue sets no look for it, and it should not rest on focus or colour.
+- **Escape only cancels the pick; focus stays where it is.**
+- **The generation guide asks for a mixed-up right list.** Both columns are shown in content order, so a list that mirrors the left one would give the answers away.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.

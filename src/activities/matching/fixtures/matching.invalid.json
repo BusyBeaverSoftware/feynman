@@ -1,0 +1,27 @@
+{
+  "type": "matching",
+  "key": "capitals",
+  "prompt": "Match each country to its capital.",
+  "objectiveKeys": ["capitals"],
+  "difficulty": 1,
+  "bloom": "remember",
+  "points": 3,
+  "hints": [],
+  "explanation": "Paris, Rome and Madrid are the three capitals.",
+  "estimatedSeconds": 45,
+  "left": [
+    { "key": "france", "text": "France" },
+    { "key": "italy", "text": "Italy" },
+    { "key": "spain", "text": "Spain" }
+  ],
+  "right": [
+    { "key": "paris", "text": "Paris" },
+    { "key": "rome", "text": "Rome" },
+    { "key": "madrid", "text": "Madrid" }
+  ],
+  "pairs": [
+    ["france", "paris"],
+    ["italy", "paris"],
+    ["spain", "madrid"]
+  ]
+}
