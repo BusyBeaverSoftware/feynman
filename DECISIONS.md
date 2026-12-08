@@ -62,3 +62,12 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A refusal of the repair call is `GenError::Refused` too**, and the log entries so far are lost with it.
 - **A repair response cut off at `max_tokens` fails the lesson**, even if its text parses.
 - **No .deb rebuild or version bump.** Nothing calls this code yet.
+
+## #70 lab sandbox document and iframe (2026-12-08)
+
+- **A `test` on the `javascript` runtime fails every test with "cannot run tests yet".** Assert and stdout tests belong to #35; answering at once beats leaving the host to time out.
+- **The minimal `javascript` Worker passes `setup` through but does not run it, and captures no console output.** Neither is defined for JavaScript yet (#35).
+- **"The default SandboxFactory" is the named export `defaultSandboxFactory`**, as the front end uses named exports.
+- **`lab.html` is in `.prettierignore`.** Prettier puts `%BOOT%` on its own line, which changes the hashed script text.
+- **`allowImportingTsExtensions` is on.** Vite warns about an extensionless import of the plugin from `vite.config.ts`.
+- **No .deb rebuild or version bump.** Nothing in the app creates a lab sandbox yet.
