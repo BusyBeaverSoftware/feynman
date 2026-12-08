@@ -26,5 +26,12 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
+    // Graders must have every branch tested (spec: Tooling » Test strategy).
+    coverage: {
+      provider: "v8",
+      include: ["src/activities/**/grade.ts"],
+      thresholds: { branches: 100 },
+      reporter: ["text"],
+    },
   },
 });
