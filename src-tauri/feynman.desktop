@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Feynman
+Comment=A personal AI teacher
+Exec=feynman
+Icon={{icon}}
+Terminal=false
+Categories=Education;
