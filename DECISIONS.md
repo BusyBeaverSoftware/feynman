@@ -15,3 +15,9 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **An empty `unit` counts as no unit.**
 - **The tolerance comparison is the plain `|x − v| ≤ tolerance` from the issue, with no floating-point allowance.**
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #14 fill-in-the-blank plugin (2026-12-08)
+
+- **A duplicate blank key is reported once, at the repeat.** It is not also reported as a blank without a token.
+- **A token with no blank is shown as its literal `{{key}}`.** `ActivityCard` checks the schema but not `validate`, so the view and review card must not fail on such content.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
