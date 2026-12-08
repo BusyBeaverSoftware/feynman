@@ -1,8 +1,7 @@
 // jsdom enforces neither CSP nor sandboxing, and never runs the srcdoc: these cover the host side of the frame only.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readSandboxScript } from "../../scripts/vite-plugin-lab-sandbox";
 import { createIframeSandbox, defaultSandboxFactory } from "./iframe";
 
 afterEach(() => {
@@ -52,9 +51,9 @@ describe("createIframeSandbox", () => {
     expect(document.body.querySelector("iframe")).not.toBeNull();
   });
 
-  it("loads a document whose CSP allows the boot script by hash", () => {
+  it("loads a document whose CSP allows the inline script by hash", () => {
     const { iframe } = setUp();
-    const boot = readFileSync(path.join(process.cwd(), "src/labs/sandbox/boot.js"), "utf8");
+    const boot = readSandboxScript();
     const hash = createHash("sha256").update(boot, "utf8").digest("base64");
     const srcdoc = new DOMParser().parseFromString(iframe.srcdoc, "text/html");
     const csp = srcdoc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content");
