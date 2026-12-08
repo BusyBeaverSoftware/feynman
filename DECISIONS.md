@@ -21,3 +21,9 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A duplicate blank key is reported once, at the repeat.** It is not also reported as a blank without a token.
 - **A token with no blank is shown as its literal `{{key}}`.** `ActivityCard` checks the schema but not `validate`, so the view and review card must not fail on such content.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
+
+## #16 categorize plugin (2026-12-08)
+
+- **Items are shown in content order, not shuffled.** Neither the spec section nor the issue asks for a shuffle; the generation guide asks for mixed order instead.
+- **Clicking the selected item again deselects it.** `aria-pressed` reads as a toggle.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
