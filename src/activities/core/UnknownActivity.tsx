@@ -1,10 +1,6 @@
 // What an activity looks like when this version cannot run it (spec: Scope & Budget » Activity framework).
+import { Markdown } from "../../lesson/Markdown";
 import type { RichText } from "./types";
-
-/** RichText as plain text until the lesson reader brings the Markdown renderer. */
-export function PlainText({ text }: { text: RichText }) {
-  return <div style={{ whiteSpace: "pre-wrap" }}>{text}</div>;
-}
 
 interface UnknownActivityProps {
   prompt: RichText;
@@ -14,9 +10,9 @@ interface UnknownActivityProps {
 export function UnknownActivity({ prompt, explanation }: UnknownActivityProps) {
   return (
     <section>
-      <PlainText text={prompt} />
+      <Markdown text={prompt} />
       <p>This activity type is not supported by this version of Feynman.</p>
-      <PlainText text={explanation} />
+      <Markdown text={explanation} />
     </section>
   );
 }

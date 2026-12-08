@@ -71,3 +71,8 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **A section's Save stops at the first rejected key.** Keys already written stay written; the rest stay changed in the form for the next Save.
 - **Each API key row is its own form.** The input stays visible when a key is set, so it can be replaced without removing it first.
 
+## #72 Markdown renderer for RichText (2026-12-08)
+
+- **Markdown images and links are turned off.** The webview has `"csp": null`, so an image would fetch any URL the model wrote and a clicked link would navigate the app's own webview away. A security choice in line with DEC-08; images arrive through image blocks (EPIC-05).
+- **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
