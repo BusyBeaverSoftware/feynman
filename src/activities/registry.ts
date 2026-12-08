@@ -1,5 +1,6 @@
 // Every activity type the app knows. Adding a type is one line in ACTIVITY_PLUGINS.
 import type { ActivityContentBase, ActivityPlugin } from "./core/types";
+import { fillBlankPlugin } from "./fill_blank";
 import { flashcardsPlugin } from "./flashcards";
 import { mcqPlugin } from "./mcq";
 import { orderingPlugin } from "./ordering";
@@ -19,6 +20,7 @@ export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [
   definePlugin(mcqPlugin),
   definePlugin(shortAnswerPlugin),
   definePlugin(flashcardsPlugin),
+  definePlugin(fillBlankPlugin),
   definePlugin(orderingPlugin),
 ];
 

@@ -1,0 +1,18 @@
+{
+  "type": "fill_blank",
+  "key": "photosynthesis-inputs",
+  "prompt": "Complete the description of photosynthesis.",
+  "objectiveKeys": ["photosynthesis"],
+  "difficulty": 2,
+  "bloom": "remember",
+  "points": 3,
+  "hints": ["Think about what a leaf takes in and gives out."],
+  "explanation": "Plants use light to turn carbon dioxide and water into glucose, releasing oxygen.",
+  "estimatedSeconds": 60,
+  "template": "Photosynthesis happens in the {{organelle}}. The plant takes in {{gas}} and releases {{product}}.",
+  "blanks": [
+    { "key": "organelle", "accepted": ["chloroplast", "chloroplasts"], "caseSensitive": false },
+    { "key": "gas", "accepted": ["carbon dioxide", "CO2"], "caseSensitive": false },
+    { "key": "product", "accepted": ["oxygen"], "caseSensitive": false, "choices": ["nitrogen", "oxygen", "hydrogen"] }
+  ]
+}

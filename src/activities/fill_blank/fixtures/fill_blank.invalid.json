@@ -1,0 +1,14 @@
+{
+  "type": "fill_blank",
+  "key": "water-formula",
+  "prompt": "Complete the sentence.",
+  "objectiveKeys": ["chemical-formulae"],
+  "difficulty": 1,
+  "bloom": "remember",
+  "points": 1,
+  "hints": [],
+  "explanation": "A water molecule has two hydrogen atoms and one oxygen atom.",
+  "estimatedSeconds": 20,
+  "template": "The formula of water is {{formula}}.",
+  "blanks": [{ "key": "water", "accepted": ["H2O"], "caseSensitive": true }]
+}
