@@ -1,0 +1,19 @@
+{
+  "type": "ordering",
+  "key": "sum-a-list",
+  "prompt": "Order the lines so the program prints the sum of the list.",
+  "objectiveKeys": ["loops"],
+  "difficulty": 2,
+  "bloom": "apply",
+  "points": 2,
+  "hints": [],
+  "explanation": "The total starts at 0, grows in the loop and is printed afterwards.",
+  "estimatedSeconds": 60,
+  "items": [
+    { "key": "start", "text": "total = 0" },
+    { "key": "loop", "text": "for n in numbers:" },
+    { "key": "loop", "text": "    total += n" },
+    { "key": "show", "text": "print(total)" }
+  ],
+  "monospace": true
+}
