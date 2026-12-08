@@ -6,7 +6,7 @@ depends_on: [ISSUE-005, ISSUE-003, ISSUE-012]
 estimate: M
 labels: [ai-graded-writing, feature, ai, activities]
 spec_ordinal: 29
-status: todo
+status: done
 github: "#39"
 ---
 
