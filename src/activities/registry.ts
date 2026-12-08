@@ -2,6 +2,7 @@
 import type { ActivityContentBase, ActivityPlugin } from "./core/types";
 import { flashcardsPlugin } from "./flashcards";
 import { mcqPlugin } from "./mcq";
+import { shortAnswerPlugin } from "./short_answer";
 
 export type AnyActivityPlugin = ActivityPlugin<ActivityContentBase<string>, unknown>;
 
@@ -13,7 +14,11 @@ export function definePlugin<C extends ActivityContentBase<string>, R>(p: Activi
   return p as unknown as AnyActivityPlugin;
 }
 
-export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [definePlugin(mcqPlugin), definePlugin(flashcardsPlugin)];
+export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [
+  definePlugin(mcqPlugin),
+  definePlugin(shortAnswerPlugin),
+  definePlugin(flashcardsPlugin),
+];
 
 export function getPlugin(type: string): AnyActivityPlugin | undefined {
   return ACTIVITY_PLUGINS.find((plugin) => plugin.type === type);
