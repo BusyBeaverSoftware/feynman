@@ -1,7 +1,10 @@
-//! Generation pipeline (ISSUE-006). Nothing here touches Tauri or the database.
+//! Generation pipeline (ISSUE-006). `lesson` and `repair` touch neither Tauri nor the database;
+//! `orchestrator` saves what they return and `validate_ipc` asks the webview.
 
 pub mod lesson;
+pub mod orchestrator;
 pub mod repair;
+pub mod validate_ipc;
 
 use serde::{Deserialize, Serialize};
 
