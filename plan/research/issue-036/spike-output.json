@@ -1,0 +1,1194 @@
+{
+ "csp": [],
+ "hostFetch": {
+  "ms": 80,
+  "bytes": 13530536
+ },
+ "postMs": 19,
+ "module-worker/bytes/spec-csp": {
+  "mode": "bytes",
+  "workerType": "module",
+  "runs": {
+   "hello": {
+    "stdout": "hello from 3.14.2 Emscripten\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2051,
+    "importMs": 38.000000000000014,
+    "result": null,
+    "ok": true,
+    "runMs": 36,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2125,
+    "wallMs": 2206
+   },
+   "stdin": {
+    "stdout": "name? hi Ada 42\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2122,
+    "importMs": 38,
+    "result": null,
+    "ok": true,
+    "runMs": 8,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2168,
+    "wallMs": 2201.000000000001
+   },
+   "assert_msg": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2017,
+    "importMs": 38,
+    "ok": false,
+    "errorType": "AssertionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\nAssertionError: add(1, 2) returned -1\n",
+    "runMs": 10,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2065,
+    "wallMs": 2089.999999999999
+   },
+   "assert_bare": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2121,
+    "importMs": 30,
+    "ok": false,
+    "errorType": "AssertionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 2, in <module>\nAssertionError\n",
+    "runMs": 11,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2162,
+    "wallMs": 2188.000000000002
+   },
+   "stderr": {
+    "stdout": "",
+    "stderr": "to stderr\n",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2034,
+    "importMs": 34,
+    "ok": false,
+    "errorType": "ValueError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\nValueError: boom\n",
+    "runMs": 11,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2079,
+    "wallMs": 2105.999999999998
+   },
+   "urllib": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2091,
+    "importMs": 30,
+    "ok": false,
+    "errorType": "URLError",
+    "error": "ip/urllib/request.py\", line 504, in _open\n    result = self._call_chain(self.handle_open, protocol, protocol +\n                              '_open', req)\n  File \"/lib/python314.zip/urllib/request.py\", line 464, in _call_chain\n    result = func(*args)\n  File \"/lib/python314.zip/urllib/request.py\", line 1350, in http_open\n    return self.do_open(http.client.HTTPConnection, req)\n           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/lib/python314.zip/urllib/request.py\", line 1324, in do_open\n    raise URLError(err)\nurllib.error.URLError: <urlopen error [Errno 23] Host is unreachable>\n",
+    "runMs": 314,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2435,
+    "wallMs": 2462
+   },
+   "pyfetch": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm",
+     "[object Request]"
+    ],
+    "initMs": 1984.0000000000002,
+    "importMs": 29,
+    "ok": false,
+    "errorType": "AbortError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 422, in run_async\n    await coroutine\n  File \"<exec>\", line 2, in <module>\n  File \"/lib/python314.zip/pyodide/http/_pyfetch.py\", line 397, in pyfetch\n    raise AbortError(e) from None\npyodide.http._exceptions.AbortError: network disabled: [object Request]\n",
+    "runMs": 116.99999999999977,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2131,
+    "wallMs": 2157
+   },
+   "js_fetch": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm",
+     "https://example.com/"
+    ],
+    "initMs": 2168,
+    "importMs": 32,
+    "ok": false,
+    "errorType": "JsException",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 422, in run_async\n    await coroutine\n  File \"<exec>\", line 2, in <module>\npyodide.ffi.JsException: TypeError: network disabled: https://example.com/\n",
+    "runMs": 10,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2211,
+    "wallMs": 2236
+   },
+   "numpy": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2013,
+    "importMs": 30,
+    "ok": false,
+    "errorType": "ModuleNotFoundError",
+    "error": "line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 1, in <module>\nModuleNotFoundError: No module named 'numpy'\nThe module 'numpy' is included in the Pyodide distribution, but it is not installed.\nYou can install it by calling:\n  await micropip.install(\"numpy\") in Python, or\n  await pyodide.loadPackage(\"numpy\") in JavaScript\nSee https://pyodide.org/en/stable/usage/loading-packages.html for more details.\n",
+    "runMs": 13,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2057,
+    "wallMs": 2082
+   },
+   "micropip": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2404,
+    "importMs": 36,
+    "ok": false,
+    "errorType": "ModuleNotFoundError",
+    "error": " eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 1, in <module>\nModuleNotFoundError: No module named 'micropip'\nThe module 'micropip' is included in the Pyodide distribution, but it is not installed.\nYou can install it by calling:\n  await micropip.install(\"micropip\") in Python, or\n  await pyodide.loadPackage(\"micropip\") in JavaScript\nSee https://pyodide.org/en/stable/usage/loading-packages.html for more details.\n",
+    "runMs": 16,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2457,
+    "wallMs": 2480
+   },
+   "stdlib": {
+    "stdout": "stdlib ok\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4378,
+    "importMs": 56,
+    "result": null,
+    "ok": true,
+    "runMs": 364.9999999999991,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4801,
+    "wallMs": 4842
+   },
+   "recursion": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2170,
+    "importMs": 45,
+    "ok": false,
+    "errorType": "RecursionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\n  File \"<exec>\", line 2, in f\n  File \"<exec>\", line 2, in f\n  File \"<exec>\", line 2, in f\n  [Previous line repeated 992 more times]\nRecursionError: maximum recursion depth exceeded\n",
+    "runMs": 34.000000000000455,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2249.0000000000005,
+    "wallMs": 2281
+   },
+   "deep_ok": {
+    "stdout": "900\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2284,
+    "importMs": 32,
+    "result": null,
+    "ok": true,
+    "runMs": 7,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2325,
+    "wallMs": 2350
+   },
+   "socket": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2422,
+    "importMs": 35,
+    "ok": false,
+    "errorType": "OSError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 2, in <module>\n  File \"/lib/python314.zip/socket.py\", line 870, in create_connection\n    raise exceptions[0]\n  File \"/lib/python314.zip/socket.py\", line 855, in create_connection\n    sock.connect(sa)\n    ~~~~~~~~~~~~^^^^\nOSError: [Errno 23] Host is unreachable\n",
+    "runMs": 52,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2509,
+    "wallMs": 2536
+   }
+  },
+  "repeatHello": [
+   {
+    "ok": true,
+    "importMs": 43,
+    "initMs": 2172,
+    "totalMs": 2259,
+    "wallMs": 2287
+   },
+   {
+    "ok": true,
+    "importMs": 39,
+    "initMs": 2193,
+    "totalMs": 2273,
+    "wallMs": 2298
+   },
+   {
+    "ok": true,
+    "importMs": 36,
+    "initMs": 2204,
+    "totalMs": 2274,
+    "wallMs": 2300
+   }
+  ],
+  "prebooted": [
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 2305,
+    "codeToDoneMs": 7
+   },
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 4344,
+    "codeToDoneMs": 9
+   },
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 3028,
+    "codeToDoneMs": 8
+   }
+  ],
+  "kill": {
+   "killed": true,
+   "terminateMs": 0,
+   "loopedForMs": 3313
+  },
+  "afterKill": {
+   "ok": true,
+   "stdout": "42\n",
+   "wallMs": 2800
+  },
+  "frameTotalMs": 57832.00000000001
+ },
+ "module-worker/precompiled/spec-csp": {
+  "mode": "module",
+  "workerType": "module",
+  "runs": {
+   "hello": {
+    "stdout": "hello from 3.14.2 Emscripten\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2207,
+    "importMs": 35,
+    "result": null,
+    "ok": true,
+    "runMs": 38,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2281,
+    "wallMs": 2313
+   },
+   "stdin": {
+    "stdout": "name? hi Ada 42\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 1988,
+    "importMs": 39.000000000000014,
+    "result": null,
+    "ok": true,
+    "runMs": 3,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2031,
+    "wallMs": 2064
+   },
+   "assert_msg": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2487,
+    "importMs": 37,
+    "ok": false,
+    "errorType": "AssertionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\nAssertionError: add(1, 2) returned -1\n",
+    "runMs": 11,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2536,
+    "wallMs": 2570
+   },
+   "assert_bare": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2171,
+    "importMs": 37,
+    "ok": false,
+    "errorType": "AssertionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 2, in <module>\nAssertionError\n",
+    "runMs": 15,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2223,
+    "wallMs": 2260.000000000002
+   },
+   "stderr": {
+    "stdout": "",
+    "stderr": "to stderr\n",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2226,
+    "importMs": 32,
+    "ok": false,
+    "errorType": "ValueError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\nValueError: boom\n",
+    "runMs": 13.000000000000455,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2271.0000000000005,
+    "wallMs": 2295.999999999998
+   },
+   "urllib": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2254,
+    "importMs": 31,
+    "ok": false,
+    "errorType": "URLError",
+    "error": "ip/urllib/request.py\", line 504, in _open\n    result = self._call_chain(self.handle_open, protocol, protocol +\n                              '_open', req)\n  File \"/lib/python314.zip/urllib/request.py\", line 464, in _call_chain\n    result = func(*args)\n  File \"/lib/python314.zip/urllib/request.py\", line 1350, in http_open\n    return self.do_open(http.client.HTTPConnection, req)\n           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/lib/python314.zip/urllib/request.py\", line 1324, in do_open\n    raise URLError(err)\nurllib.error.URLError: <urlopen error [Errno 23] Host is unreachable>\n",
+    "runMs": 369,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2654,
+    "wallMs": 2687
+   },
+   "pyfetch": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm",
+     "[object Request]"
+    ],
+    "initMs": 2083,
+    "importMs": 37,
+    "ok": false,
+    "errorType": "AbortError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 422, in run_async\n    await coroutine\n  File \"<exec>\", line 2, in <module>\n  File \"/lib/python314.zip/pyodide/http/_pyfetch.py\", line 397, in pyfetch\n    raise AbortError(e) from None\npyodide.http._exceptions.AbortError: network disabled: [object Request]\n",
+    "runMs": 121,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2241,
+    "wallMs": 2274
+   },
+   "js_fetch": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm",
+     "https://example.com/"
+    ],
+    "initMs": 2210,
+    "importMs": 34,
+    "ok": false,
+    "errorType": "JsException",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 422, in run_async\n    await coroutine\n  File \"<exec>\", line 2, in <module>\npyodide.ffi.JsException: TypeError: network disabled: https://example.com/\n",
+    "runMs": 8,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2252,
+    "wallMs": 2285
+   },
+   "numpy": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2087,
+    "importMs": 36,
+    "ok": false,
+    "errorType": "ModuleNotFoundError",
+    "error": "line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 1, in <module>\nModuleNotFoundError: No module named 'numpy'\nThe module 'numpy' is included in the Pyodide distribution, but it is not installed.\nYou can install it by calling:\n  await micropip.install(\"numpy\") in Python, or\n  await pyodide.loadPackage(\"numpy\") in JavaScript\nSee https://pyodide.org/en/stable/usage/loading-packages.html for more details.\n",
+    "runMs": 9.000000000000455,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2133.0000000000005,
+    "wallMs": 2167
+   },
+   "micropip": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2252,
+    "importMs": 36,
+    "ok": false,
+    "errorType": "ModuleNotFoundError",
+    "error": " eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 1, in <module>\nModuleNotFoundError: No module named 'micropip'\nThe module 'micropip' is included in the Pyodide distribution, but it is not installed.\nYou can install it by calling:\n  await micropip.install(\"micropip\") in Python, or\n  await pyodide.loadPackage(\"micropip\") in JavaScript\nSee https://pyodide.org/en/stable/usage/loading-packages.html for more details.\n",
+    "runMs": 6,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2295,
+    "wallMs": 2327
+   },
+   "stdlib": {
+    "stdout": "stdlib ok\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2152,
+    "importMs": 40,
+    "result": null,
+    "ok": true,
+    "runMs": 353,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2546,
+    "wallMs": 2580
+   },
+   "recursion": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2104.0000000000005,
+    "importMs": 33,
+    "ok": false,
+    "errorType": "RecursionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\n  File \"<exec>\", line 2, in f\n  File \"<exec>\", line 2, in f\n  File \"<exec>\", line 2, in f\n  [Previous line repeated 992 more times]\nRecursionError: maximum recursion depth exceeded\n",
+    "runMs": 31.999999999999545,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2170,
+    "wallMs": 2197
+   },
+   "deep_ok": {
+    "stdout": "900\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2181,
+    "importMs": 37,
+    "result": null,
+    "ok": true,
+    "runMs": 4,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2222,
+    "wallMs": 2250
+   },
+   "socket": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 2154,
+    "importMs": 36,
+    "ok": false,
+    "errorType": "OSError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 2, in <module>\n  File \"/lib/python314.zip/socket.py\", line 870, in create_connection\n    raise exceptions[0]\n  File \"/lib/python314.zip/socket.py\", line 855, in create_connection\n    sock.connect(sa)\n    ~~~~~~~~~~~~^^^^\nOSError: [Errno 23] Host is unreachable\n",
+    "runMs": 38,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 2228,
+    "wallMs": 2259.0000000000036
+   }
+  },
+  "frameCompileMs": 46,
+  "repeatHello": [
+   {
+    "ok": true,
+    "importMs": 34,
+    "initMs": 2182,
+    "totalMs": 2262,
+    "wallMs": 2295.9999999999964
+   },
+   {
+    "ok": true,
+    "importMs": 32,
+    "initMs": 2253,
+    "totalMs": 2324,
+    "wallMs": 2357
+   },
+   {
+    "ok": true,
+    "importMs": 38.000000000000014,
+    "initMs": 2155,
+    "totalMs": 2233,
+    "wallMs": 2268
+   }
+  ],
+  "prebooted": [
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 2146,
+    "codeToDoneMs": 8
+   },
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 2346,
+    "codeToDoneMs": 5
+   },
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 2083,
+    "codeToDoneMs": 6
+   }
+  ],
+  "kill": {
+   "killed": true,
+   "terminateMs": 0,
+   "loopedForMs": 3145
+  },
+  "afterKill": {
+   "ok": true,
+   "stdout": "42\n",
+   "wallMs": 2312
+  },
+  "frameTotalMs": 52383.99999999999
+ },
+ "classic-worker/bytes/spec-csp": {
+  "mode": "bytes",
+  "workerType": "classic",
+  "runs": {
+   "hello": {
+    "stdout": "hello from 3.14.2 Emscripten\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3307,
+    "importMs": 40.00000000000001,
+    "result": null,
+    "ok": true,
+    "runMs": 42,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3389,
+    "wallMs": 3409.0000000000005
+   },
+   "stdin": {
+    "stdout": "name? hi Ada 42\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4065,
+    "importMs": 34,
+    "result": null,
+    "ok": true,
+    "runMs": 10,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4109,
+    "wallMs": 4135
+   },
+   "assert_msg": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3839.0000000000005,
+    "importMs": 64,
+    "ok": false,
+    "errorType": "AssertionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\nAssertionError: add(1, 2) returned -1\n",
+    "runMs": 13,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3917,
+    "wallMs": 3967
+   },
+   "assert_bare": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3393,
+    "importMs": 38,
+    "ok": false,
+    "errorType": "AssertionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 2, in <module>\nAssertionError\n",
+    "runMs": 21,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3453,
+    "wallMs": 3485
+   },
+   "stderr": {
+    "stdout": "",
+    "stderr": "to stderr\n",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3383,
+    "importMs": 37,
+    "ok": false,
+    "errorType": "ValueError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\nValueError: boom\n",
+    "runMs": 27,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3448,
+    "wallMs": 3475.0000000000036
+   },
+   "urllib": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 9822,
+    "importMs": 73,
+    "ok": false,
+    "errorType": "URLError",
+    "error": "ip/urllib/request.py\", line 504, in _open\n    result = self._call_chain(self.handle_open, protocol, protocol +\n                              '_open', req)\n  File \"/lib/python314.zip/urllib/request.py\", line 464, in _call_chain\n    result = func(*args)\n  File \"/lib/python314.zip/urllib/request.py\", line 1350, in http_open\n    return self.do_open(http.client.HTTPConnection, req)\n           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/lib/python314.zip/urllib/request.py\", line 1324, in do_open\n    raise URLError(err)\nurllib.error.URLError: <urlopen error [Errno 23] Host is unreachable>\n",
+    "runMs": 474,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 10369,
+    "wallMs": 10433
+   },
+   "pyfetch": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm",
+     "[object Request]"
+    ],
+    "initMs": 3518,
+    "importMs": 47,
+    "ok": false,
+    "errorType": "AbortError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 422, in run_async\n    await coroutine\n  File \"<exec>\", line 2, in <module>\n  File \"/lib/python314.zip/pyodide/http/_pyfetch.py\", line 397, in pyfetch\n    raise AbortError(e) from None\npyodide.http._exceptions.AbortError: network disabled: [object Request]\n",
+    "runMs": 153,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3718,
+    "wallMs": 3746.9999999999964
+   },
+   "js_fetch": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm",
+     "https://example.com/"
+    ],
+    "initMs": 3616.0000000000005,
+    "importMs": 35,
+    "ok": false,
+    "errorType": "JsException",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 422, in run_async\n    await coroutine\n  File \"<exec>\", line 2, in <module>\npyodide.ffi.JsException: TypeError: network disabled: https://example.com/\n",
+    "runMs": 9.999999999999545,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3661,
+    "wallMs": 3694
+   },
+   "numpy": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3157,
+    "importMs": 34,
+    "ok": false,
+    "errorType": "ModuleNotFoundError",
+    "error": "line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 1, in <module>\nModuleNotFoundError: No module named 'numpy'\nThe module 'numpy' is included in the Pyodide distribution, but it is not installed.\nYou can install it by calling:\n  await micropip.install(\"numpy\") in Python, or\n  await pyodide.loadPackage(\"numpy\") in JavaScript\nSee https://pyodide.org/en/stable/usage/loading-packages.html for more details.\n",
+    "runMs": 18,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3209,
+    "wallMs": 3238.0000000000073
+   },
+   "micropip": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3242,
+    "importMs": 36,
+    "ok": false,
+    "errorType": "ModuleNotFoundError",
+    "error": " eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 1, in <module>\nModuleNotFoundError: No module named 'micropip'\nThe module 'micropip' is included in the Pyodide distribution, but it is not installed.\nYou can install it by calling:\n  await micropip.install(\"micropip\") in Python, or\n  await pyodide.loadPackage(\"micropip\") in JavaScript\nSee https://pyodide.org/en/stable/usage/loading-packages.html for more details.\n",
+    "runMs": 21.999999999999545,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3301,
+    "wallMs": 3327.9999999999927
+   },
+   "stdlib": {
+    "stdout": "stdlib ok\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 8062,
+    "importMs": 81,
+    "result": null,
+    "ok": true,
+    "runMs": 370.0000000000018,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 8514,
+    "wallMs": 8558
+   },
+   "recursion": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3290,
+    "importMs": 38,
+    "ok": false,
+    "errorType": "RecursionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\n  File \"<exec>\", line 2, in f\n  File \"<exec>\", line 2, in f\n  File \"<exec>\", line 2, in f\n  [Previous line repeated 992 more times]\nRecursionError: maximum recursion depth exceeded\n",
+    "runMs": 51,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3380,
+    "wallMs": 3407
+   },
+   "deep_ok": {
+    "stdout": "900\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3544,
+    "importMs": 35,
+    "result": null,
+    "ok": true,
+    "runMs": 5,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3584,
+    "wallMs": 3617
+   },
+   "socket": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3338,
+    "importMs": 33,
+    "ok": false,
+    "errorType": "OSError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 2, in <module>\n  File \"/lib/python314.zip/socket.py\", line 870, in create_connection\n    raise exceptions[0]\n  File \"/lib/python314.zip/socket.py\", line 855, in create_connection\n    sock.connect(sa)\n    ~~~~~~~~~~~~^^^^\nOSError: [Errno 23] Host is unreachable\n",
+    "runMs": 45,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3416,
+    "wallMs": 3445
+   }
+  },
+  "repeatHello": [
+   {
+    "ok": true,
+    "importMs": 35,
+    "initMs": 3516,
+    "totalMs": 3601,
+    "wallMs": 3630
+   },
+   {
+    "ok": true,
+    "importMs": 41,
+    "initMs": 3520,
+    "totalMs": 3603,
+    "wallMs": 3626.0000000000146
+   },
+   {
+    "ok": true,
+    "importMs": 35,
+    "initMs": 3314,
+    "totalMs": 3387.0000000000005,
+    "wallMs": 3413.9999999999854
+   }
+  ],
+  "prebooted": [
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 3440,
+    "codeToDoneMs": 6
+   },
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 3352,
+    "codeToDoneMs": 6
+   },
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 3393,
+    "codeToDoneMs": 4
+   }
+  ],
+  "kill": {
+   "killed": true,
+   "terminateMs": 0,
+   "loopedForMs": 4604
+  },
+  "afterKill": {
+   "ok": true,
+   "stdout": "42\n",
+   "wallMs": 3617.0000000000146
+  },
+  "frameTotalMs": 91849
+ },
+ "module-worker/bytes/wasm-unsafe-eval-only": {
+  "mode": "bytes",
+  "workerType": "module",
+  "runs": {
+   "hello": {
+    "stdout": "hello from 3.14.2 Emscripten\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 3737,
+    "importMs": 31,
+    "result": null,
+    "ok": true,
+    "runMs": 48,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 3817,
+    "wallMs": 3842
+   },
+   "stdin": {
+    "stdout": "name? hi Ada 42\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4055,
+    "importMs": 42,
+    "result": null,
+    "ok": true,
+    "runMs": 20,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4119.000000000001,
+    "wallMs": 4154
+   },
+   "assert_msg": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4495,
+    "importMs": 36,
+    "ok": false,
+    "errorType": "AssertionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\nAssertionError: add(1, 2) returned -1\n",
+    "runMs": 8,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4540,
+    "wallMs": 4565.999999999999
+   },
+   "assert_bare": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4592,
+    "importMs": 37,
+    "ok": false,
+    "errorType": "AssertionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 2, in <module>\nAssertionError\n",
+    "runMs": 9.00000000000091,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4639,
+    "wallMs": 4669.999999999998
+   },
+   "stderr": {
+    "stdout": "",
+    "stderr": "to stderr\n",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4114.000000000001,
+    "importMs": 35,
+    "ok": false,
+    "errorType": "ValueError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\nValueError: boom\n",
+    "runMs": 8,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4158,
+    "wallMs": 4186
+   },
+   "urllib": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4095.000000000001,
+    "importMs": 36,
+    "ok": false,
+    "errorType": "URLError",
+    "error": "ip/urllib/request.py\", line 504, in _open\n    result = self._call_chain(self.handle_open, protocol, protocol +\n                              '_open', req)\n  File \"/lib/python314.zip/urllib/request.py\", line 464, in _call_chain\n    result = func(*args)\n  File \"/lib/python314.zip/urllib/request.py\", line 1350, in http_open\n    return self.do_open(http.client.HTTPConnection, req)\n           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/lib/python314.zip/urllib/request.py\", line 1324, in do_open\n    raise URLError(err)\nurllib.error.URLError: <urlopen error [Errno 23] Host is unreachable>\n",
+    "runMs": 420.9999999999991,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4553,
+    "wallMs": 4584
+   },
+   "pyfetch": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm",
+     "[object Request]"
+    ],
+    "initMs": 4072,
+    "importMs": 38,
+    "ok": false,
+    "errorType": "AbortError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 422, in run_async\n    await coroutine\n  File \"<exec>\", line 2, in <module>\n  File \"/lib/python314.zip/pyodide/http/_pyfetch.py\", line 397, in pyfetch\n    raise AbortError(e) from None\npyodide.http._exceptions.AbortError: network disabled: [object Request]\n",
+    "runMs": 133,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4244,
+    "wallMs": 4273
+   },
+   "js_fetch": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm",
+     "https://example.com/"
+    ],
+    "initMs": 4069,
+    "importMs": 35,
+    "ok": false,
+    "errorType": "JsException",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 422, in run_async\n    await coroutine\n  File \"<exec>\", line 2, in <module>\npyodide.ffi.JsException: TypeError: network disabled: https://example.com/\n",
+    "runMs": 16,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4120,
+    "wallMs": 4149
+   },
+   "numpy": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4625,
+    "importMs": 33,
+    "ok": false,
+    "errorType": "ModuleNotFoundError",
+    "error": "line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 1, in <module>\nModuleNotFoundError: No module named 'numpy'\nThe module 'numpy' is included in the Pyodide distribution, but it is not installed.\nYou can install it by calling:\n  await micropip.install(\"numpy\") in Python, or\n  await pyodide.loadPackage(\"numpy\") in JavaScript\nSee https://pyodide.org/en/stable/usage/loading-packages.html for more details.\n",
+    "runMs": 18,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4678.000000000001,
+    "wallMs": 4710
+   },
+   "micropip": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4840,
+    "importMs": 35,
+    "ok": false,
+    "errorType": "ModuleNotFoundError",
+    "error": " eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 1, in <module>\nModuleNotFoundError: No module named 'micropip'\nThe module 'micropip' is included in the Pyodide distribution, but it is not installed.\nYou can install it by calling:\n  await micropip.install(\"micropip\") in Python, or\n  await pyodide.loadPackage(\"micropip\") in JavaScript\nSee https://pyodide.org/en/stable/usage/loading-packages.html for more details.\n",
+    "runMs": 11,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 4886,
+    "wallMs": 4913
+   },
+   "stdlib": {
+    "stdout": "stdlib ok\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 5061,
+    "importMs": 37,
+    "result": null,
+    "ok": true,
+    "runMs": 442,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 5541,
+    "wallMs": 5573
+   },
+   "recursion": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 4933,
+    "importMs": 35,
+    "ok": false,
+    "errorType": "RecursionError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 3, in <module>\n  File \"<exec>\", line 2, in f\n  File \"<exec>\", line 2, in f\n  File \"<exec>\", line 2, in f\n  [Previous line repeated 992 more times]\nRecursionError: maximum recursion depth exceeded\n",
+    "runMs": 56.00000000000091,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 5024.000000000001,
+    "wallMs": 5053
+   },
+   "deep_ok": {
+    "stdout": "900\n",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 5790,
+    "importMs": 35,
+    "result": null,
+    "ok": true,
+    "runMs": 10.99999999999909,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 5838,
+    "wallMs": 5871
+   },
+   "socket": {
+    "stdout": "",
+    "stderr": "",
+    "fetched": [
+     "https://pyodide.invalid/python_stdlib.zip",
+     "https://pyodide.invalid/pyodide.asm.wasm"
+    ],
+    "initMs": 16356,
+    "importMs": 60,
+    "ok": false,
+    "errorType": "OSError",
+    "error": "Traceback (most recent call last):\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 619, in eval_code_async\n    await CodeRunner(\n    ...<10 lines>...\n    .run_async(globals, locals)\n  File \"/lib/python314.zip/_pyodide/_base.py\", line 420, in run_async\n    coroutine = eval(self.code, globals, locals)\n  File \"<exec>\", line 2, in <module>\n  File \"/lib/python314.zip/socket.py\", line 870, in create_connection\n    raise exceptions[0]\n  File \"/lib/python314.zip/socket.py\", line 855, in create_connection\n    sock.connect(sa)\n    ~~~~~~~~~~~~^^^^\nOSError: [Errno 23] Host is unreachable\n",
+    "runMs": 50,
+    "realFetch": "REJECT TypeError: Load failed",
+    "totalMs": 16466,
+    "wallMs": 16568
+   }
+  },
+  "repeatHello": [
+   {
+    "ok": true,
+    "importMs": 33,
+    "initMs": 4862,
+    "totalMs": 4964,
+    "wallMs": 4995
+   },
+   {
+    "ok": true,
+    "importMs": 34,
+    "initMs": 4354,
+    "totalMs": 4439,
+    "wallMs": 4472
+   },
+   {
+    "ok": true,
+    "importMs": 38,
+    "initMs": 3992.0000000000005,
+    "totalMs": 4088,
+    "wallMs": 4119
+   }
+  ],
+  "prebooted": [
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 4316,
+    "codeToDoneMs": 5
+   },
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 4765,
+    "codeToDoneMs": 4.999999999985448
+   },
+   {
+    "ok": true,
+    "stdout": "warm\n",
+    "bootMs": 4129,
+    "codeToDoneMs": 7
+   }
+  ],
+  "kill": {
+   "killed": true,
+   "terminateMs": 0,
+   "loopedForMs": 5080
+  },
+  "afterKill": {
+   "ok": true,
+   "stdout": "42\n",
+   "wallMs": 4445
+  },
+  "frameTotalMs": 114302
+ },
+ "webkit": "2.52.6"
+}
