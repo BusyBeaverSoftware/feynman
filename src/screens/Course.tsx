@@ -125,7 +125,11 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       const next = await readLesson(lesson, depth, gradeContext);
       if (!ignore) setShown(next);
       // After the text is shown: a pending image never holds the lesson back.
-      if (next.kind === "ready") await loadMedia(lesson.id);
+      if (next.kind === "ready") {
+        // A reloaded lesson may place its images elsewhere, so rows of the old text must not linger.
+        setMedia(new Map());
+        await loadMedia(lesson.id);
+      }
     }
 
     async function open() {
@@ -142,7 +146,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       await show(lesson, target.depth);
     }
 
-    /** Rows that arrived by event while this loads are newer than the list only when they came after it. */
+    /** Rows from events win over the list, because every change emits an event. */
     async function loadMedia(forLesson: string) {
       await mediaListening;
       let rows: Media[];
@@ -261,8 +265,13 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
   }
 
   function retryImage(row: Media) {
+    const { blockIndex } = row;
+    if (blockIndex === null) return;
+    // The backend only announces the end of the run, so show "pending" now: no second click starts a second paid run.
+    setMedia((current) => new Map(current).set(blockIndex, { ...row, status: "pending", failure: null }));
     retryMedia(row.id).catch((error: unknown) => {
       console.error("retry_media failed", error);
+      setMedia((current) => new Map(current).set(blockIndex, row));
     });
   }
 

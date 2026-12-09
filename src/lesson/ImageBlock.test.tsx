@@ -62,6 +62,30 @@ describe("ImageBlock", () => {
     expect(readMedia).toHaveBeenCalledWith("media-1");
   });
 
+  it("shows only the credit parts that exist, and no caption without any", async () => {
+    const { rerender } = render(
+      <ImageBlock block={block} media={row({ status: "ready", license: "CC0" })} onRetry={vi.fn()} />,
+    );
+    expect(await screen.findByText("CC0")).toBeInTheDocument();
+
+    rerender(<ImageBlock block={block} media={row({ id: "media-2", status: "ready" })} onRetry={vi.fn()} />);
+    await screen.findByRole("img");
+    expect(screen.queryByText("·", { exact: false })).toBeNull();
+    expect(screen.getByRole("figure").querySelector("figcaption")).toBeNull();
+  });
+
+  it("offers Retry when the bytes of a ready image cannot be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(readMedia).mockRejectedValue(new Error("gone"));
+    const ready = row({ status: "ready" });
+    const onRetry = vi.fn();
+    render(<ImageBlock block={block} media={ready} onRetry={onRetry} />);
+
+    expect(await screen.findByText("Couldn't load the image")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledWith(ready);
+  });
+
   it("revokes the blob URL on unmount", async () => {
     const { unmount } = render(<ImageBlock block={block} media={row({ status: "ready" })} onRetry={vi.fn()} />);
     await screen.findByRole("img");

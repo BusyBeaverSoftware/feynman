@@ -263,6 +263,20 @@ describe("Course", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
 
       expect(retryMedia).toHaveBeenCalledWith("media-1");
+      expect(screen.getByText("Finding an image…")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    });
+
+    it("puts the failed row back when the retry is refused", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      vi.mocked(retryMedia).mockRejectedValue(new Error("no"));
+      vi.mocked(listLessonMedia).mockResolvedValue([mediaRow({ status: "failed", failure: "network" })]);
+      renderReader();
+      await title();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+      expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
     });
 
     it("ignores a media event for another lesson", async () => {
