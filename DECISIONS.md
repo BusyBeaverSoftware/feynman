@@ -85,6 +85,10 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
 
+## #78 navigation guard (2026-12-08)
+
+- **External links must open in the system browser.** The guard sees main-frame navigations too, so later features that show external links (image attribution, #24) cannot navigate the webview to them.
+- **No .deb rebuild or version bump.** The app has no external links, so nothing a user sees changed.
 ## #35 JavaScript and TypeScript lab runtime (2026-12-08)
 
 The first six bullets are rules that #37's generation guide must state.
@@ -188,3 +192,10 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **Depth 5 gets `simulation_lab` too.** The issue names depths 3–4; depth 5 shares `LESSON_TYPES` with them.
 - **`npm run gen:schemas` maps `virtual:lab-sandbox` to an empty stub** (`scripts/tsconfig.gen.json`). The registry now imports a view that reaches `labs/iframe.ts`, and `tsx` has no Vite to build that module.
 - **No .deb rebuild or version bump.** No screen shows an activity or starts a generation yet (#8).
+## #73 Home screen and left rail (2026-12-08)
+
+- **PLACEHOLDER: Home starts at depth 3 (Lesson).** The issue sets it as a stand-in; the choice is not remembered between visits.
+- **Learn stays disabled until the keyring has answered.** The Settings link appears only once it says there is no key; if it cannot be asked, an alert says so and Learn stays disabled.
+- **A recent course shows the stored status word** (`planning`, `ready`, `failed`, `archived`) as it is, and is not updated while Home stays open.
+- **The rail is laid out with a few inline styles.** Theme and focus-ring styling are #11.
+- **The plan file stays `status: todo`.** This issue says not to touch it, although #8 left it for this one to close.
