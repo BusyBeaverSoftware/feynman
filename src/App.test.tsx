@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { getCourse } from "./ipc/db";
+import { getCourse, listRecentCourses } from "./ipc/db";
 import { onProgress } from "./ipc/gen";
 import { hasSecret } from "./ipc/secrets";
 import { getSettings } from "./ipc/settings";
@@ -15,6 +15,7 @@ describe("App shell", () => {
   beforeEach(() => {
     window.location.hash = "";
     vi.mocked(hasSecret).mockResolvedValue(true);
+    vi.mocked(listRecentCourses).mockResolvedValue([]);
     // Left loading: this test is about the routes.
     vi.mocked(getSettings).mockReturnValue(new Promise(() => undefined));
   });
@@ -33,6 +34,48 @@ describe("App shell", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Home" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Feynman" })).toBeInTheDocument();
+  });
+
+  it("has a left rail naming the screens, marking the current one", () => {
+    render(<App />);
+    const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+
+    expect(links).toEqual(["Home", "Settings"].map((name) => screen.getByRole("link", { name })));
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    expect(links[1]).not.toHaveAttribute("aria-current");
+  });
+
+  it("lets Tab reach the rail, query, depth, Learn and the recent list in that order", async () => {
+    vi.mocked(listRecentCourses).mockResolvedValue([
+      {
+        id: "course-1",
+        query: "TCP",
+        depth: 3,
+        title: "Congestion control",
+        status: "ready",
+        planJson: null,
+        reviewEnabled: false,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        lastOpenedAt: null,
+      },
+    ]);
+    const { container } = render(<App />);
+    const order = [
+      screen.getByRole("link", { name: "Home" }),
+      screen.getByRole("link", { name: "Settings" }),
+      screen.getByRole("textbox", { name: "What do you want to learn?" }),
+      screen.getByRole("radio", { name: "Explainer" }),
+      screen.getByRole("radio", { name: "Lesson" }),
+      screen.getByRole("button", { name: "Learn" }),
+      await screen.findByRole("link", { name: "Congestion control" }),
+    ];
+
+    // With no positive tabIndex, Tab follows the DOM order.
+    expect(container.querySelectorAll('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])')).toHaveLength(0);
+    for (const [index, element] of order.slice(1).entries()) {
+      expect(order[index]?.compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(element).not.toHaveAttribute("tabindex", "-1");
+    }
   });
 
   it.each(["#/course/course-1", "#/course/course-1/lesson-1"])("opens the lesson reader at %s", async (hash) => {

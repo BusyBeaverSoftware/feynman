@@ -1,30 +1,44 @@
-import { HashRouter, Link, Route, Routes } from "react-router";
+import { HashRouter, NavLink, Route, Routes } from "react-router";
 import { Course } from "./screens/Course";
+import { Home } from "./screens/Home";
 import { Settings } from "./screens/Settings";
 
-/** The application shell. The Home screen and the left rail arrive with #73. */
+// Only the screens that exist; Library, Review and Progress add themselves.
+const RAIL_ENTRIES = [
+  { to: "/", icon: "⌂", label: "Home" },
+  { to: "/settings", icon: "⚙", label: "Settings" },
+];
+
+/** The application shell: the left rail beside the current screen. */
 export function App() {
   // Hash routes: the release build serves files over Tauri's protocol, with no server fallback.
   return (
     <HashRouter>
-      {/* #73 replaces these links with the left rail. */}
-      <nav>
-        <Link to="/">Home</Link> <Link to="/settings">Settings</Link>
-      </nav>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/course/:courseId/:lessonId?" element={<Course />} />
-      </Routes>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: "1.5rem" }}>
+        <LeftRail />
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/course/:courseId/:lessonId?" element={<Course />} />
+        </Routes>
+      </div>
     </HashRouter>
   );
 }
 
-function Home() {
+function LeftRail() {
   return (
-    <main>
-      <h1>Feynman</h1>
-      <p>What do you want to learn?</p>
-    </main>
+    <nav aria-label="Main">
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {RAIL_ENTRIES.map(({ to, icon, label }) => (
+          <li key={to}>
+            {/* The word carries the meaning; the icon only repeats it. */}
+            <NavLink to={to}>
+              <span aria-hidden="true">{icon}</span> {label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

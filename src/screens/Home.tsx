@@ -1,0 +1,128 @@
+// The Home screen (spec: Product Type » Screens and navigation): ask for a course, or reopen a recent one.
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
+import type { DepthLevel } from "../activities/core/types";
+import { DEPTH_LEVELS } from "../depth/levels";
+import { listRecentCourses } from "../ipc/db";
+import { startGeneration } from "../ipc/gen";
+import { hasSecret } from "../ipc/secrets";
+import type { Course } from "../ipc/types";
+
+// The depths that can be generated so far; EPIC-04 adds the others.
+const ENABLED_DEPTHS: readonly DepthLevel[] = [2, 3];
+
+export function Home() {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const [depth, setDepth] = useState<DepthLevel>(3); // PLACEHOLDER default (DECISIONS.md, #73)
+  // null until the keyring has answered, so the missing-key notice never flashes up for a stored key.
+  const [hasKey, setHasKey] = useState<boolean | null>(null);
+  const [recent, setRecent] = useState<Course[]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [keyFailure, setKeyFailure] = useState<string>();
+  const [recentFailure, setRecentFailure] = useState<string>();
+
+  useEffect(() => {
+    hasSecret("anthropic").then(setHasKey, (reason: unknown) => {
+      setKeyFailure(String(reason));
+    });
+    listRecentCourses(8).then(setRecent, (reason: unknown) => {
+      setRecentFailure(String(reason));
+    });
+  }, []);
+
+  const canLearn = !busy && hasKey === true && query.trim() !== "";
+
+  async function learn() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const courseId = await startGeneration(query.trim(), depth);
+      await navigate(`/course/${courseId}`);
+    } catch (reason) {
+      setError(String(reason));
+      setBusy(false);
+    }
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    // Enter in the box must not get past a disabled button.
+    if (canLearn) void learn();
+  }
+
+  return (
+    <main>
+      <h1>Feynman</h1>
+      <form onSubmit={handleSubmit}>
+        <p>
+          <label htmlFor="query">What do you want to learn?</label>{" "}
+          <input
+            id="query"
+            type="text"
+            maxLength={500}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+            }}
+          />
+        </p>
+        <fieldset>
+          <legend>Depth</legend>
+          {Object.values(DEPTH_LEVELS).map((level) => {
+            const id = `depth-${String(level.depth)}`;
+            const enabled = ENABLED_DEPTHS.includes(level.depth);
+            return (
+              <p key={level.depth}>
+                <input
+                  id={id}
+                  type="radio"
+                  name="depth"
+                  aria-describedby={`${id}-description`}
+                  checked={depth === level.depth}
+                  disabled={!enabled}
+                  onChange={() => {
+                    setDepth(level.depth);
+                  }}
+                />{" "}
+                <label htmlFor={id}>{level.name}</label>{" "}
+                <span id={`${id}-description`}>
+                  {level.structure}
+                  {!enabled && " (coming later)"}
+                </span>
+              </p>
+            );
+          })}
+        </fieldset>
+        <button type="submit" disabled={!canLearn}>
+          Learn
+        </button>
+        {hasKey === false && (
+          <p>
+            Learning needs an Anthropic API key. <Link to="/settings">Add one in Settings</Link>
+          </p>
+        )}
+        {keyFailure !== undefined && <p role="alert">Could not check for a saved key: {keyFailure}</p>}
+        {error !== undefined && <p role="alert">The course could not be started: {error}</p>}
+      </form>
+      <section aria-labelledby="recent-courses">
+        <h2 id="recent-courses">Recent courses</h2>
+        {recentFailure !== undefined && <p role="alert">Could not load the recent courses: {recentFailure}</p>}
+        {recent?.length === 0 && <p>Your courses will appear here</p>}
+        {recent !== undefined && recent.length > 0 && (
+          <ul>
+            {recent.map((course) => (
+              <li key={course.id}>
+                <Link to={`/course/${course.id}`}>{course.title ?? course.query}</Link>{" "}
+                <span>
+                  {DEPTH_LEVELS[course.depth as DepthLevel].name} · {course.status}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}
