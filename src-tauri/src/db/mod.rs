@@ -4,13 +4,14 @@
 pub mod commands;
 pub mod repo_activities;
 pub mod repo_attempts;
+pub mod repo_cost;
 pub mod repo_courses;
 pub mod repo_generation_log;
 pub mod repo_lessons;
 pub mod repo_settings;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use rusqlite::{Connection, Params, Row};
 use rusqlite_migration::{Migrations, M};
@@ -40,9 +41,11 @@ pub enum DbError {
     Invalid(String),
 }
 
-/// Tauri managed state: the one connection, and the app-data directory it lives in.
+/// Tauri managed state: the one connection, and the app-data directory it lives in. Clones share
+/// the connection.
+#[derive(Clone)]
 pub struct Db {
-    conn: Mutex<Connection>,
+    conn: Arc<Mutex<Connection>>,
     data_dir: PathBuf,
 }
 
@@ -63,7 +66,7 @@ impl Db {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         MIGRATIONS.to_latest(&mut conn)?;
         Ok(Db {
-            conn: Mutex::new(conn),
+            conn: Arc::new(Mutex::new(conn)),
             data_dir: data_dir.to_owned(),
         })
     }
