@@ -1,0 +1,42 @@
+{
+  "result_count": 3,
+  "page_count": 1,
+  "page_size": 10,
+  "page": 1,
+  "results": [
+    {
+      "id": "11111111-1111-1111-1111-111111111111",
+      "title": "Fox at dusk",
+      "foreign_landing_url": "https://www.flickr.com/photos/example/1",
+      "url": "https://live.staticflickr.com/1/fox_b.jpg",
+      "creator": "Alex Poe",
+      "license": "by-sa",
+      "license_version": "2.0",
+      "provider": "flickr",
+      "source": "flickr",
+      "thumbnail": "https://api.openverse.org/v1/images/11111111-1111-1111-1111-111111111111/thumb/"
+    },
+    {
+      "id": "22222222-2222-2222-2222-222222222222",
+      "title": "Fox with no licence",
+      "foreign_landing_url": "https://www.flickr.com/photos/example/2",
+      "url": "https://live.staticflickr.com/2/fox_b.jpg",
+      "creator": "Nobody",
+      "provider": "flickr",
+      "source": "flickr",
+      "thumbnail": "https://api.openverse.org/v1/images/22222222-2222-2222-2222-222222222222/thumb/"
+    },
+    {
+      "id": "33333333-3333-3333-3333-333333333333",
+      "title": "Museum fox",
+      "foreign_landing_url": "https://www.rawpixel.com/image/3",
+      "url": "https://images.example.org/museum-fox.jpg",
+      "creator": null,
+      "license": "cc0",
+      "license_version": "1.0",
+      "provider": "rawpixel",
+      "source": "rawpixel",
+      "thumbnail": null
+    }
+  ]
+}

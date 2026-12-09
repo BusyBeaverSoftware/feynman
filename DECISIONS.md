@@ -250,6 +250,14 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **An image row still `pending` at startup is failed as `network`,** so it can be retried. Until something resolves media (#24c), a new or retried row stays `pending` until the next start.
 - **`media://updated` carries the whole `Media` row.** Nothing emits it yet.
 - **The Planner's numbered assumptions (1, 2, 8 and 10, in its comment on #24) are not copied here:** the coder of #102 could not read that comment. The points above come from the text of #102.
+
+## #24 image search (#103, 2026-12-08)
+
+- **PLACEHOLDER: each source is asked for 10 results** (`gsrlimit=10` on Commons, `page_size=10` on Openverse).
+- **`store_url` is the file to download when it is not `thumb_url`.** Commons gives one 1024 px rendition, so it is `None`; Openverse gives its thumbnail and the original.
+- **A Commons failure is returned at once,** without trying Openverse. A 200 response that is not JSON counts as `MediaError::Network`.
+- **Duplicates are found by the file's URL,** treating a resized Commons URL as its original, because Openverse indexes Commons and lists originals.
+
 ## #18 depth-4/5 course plans (2026-12-08)
 
 The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were taken while building part 1 (#99).
