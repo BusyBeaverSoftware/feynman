@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import type { ActivityContentBase } from "../activities/core/types";
 import { AssessmentBlock } from "./AssessmentBlock";
 import { CalloutBlock } from "./CalloutBlock";
+import { DiagramBlock } from "./DiagramBlock";
 import type { Block, Lesson } from "./schema";
 import { TextBlock } from "./TextBlock";
 import { WorkedExampleBlock } from "./WorkedExampleBlock";
@@ -22,6 +23,7 @@ function renderBlock(block: Block, renderActivity: RenderActivity): ReactNode {
     case "assessment":
       return <AssessmentBlock block={block} renderActivity={renderActivity} />;
     case "diagram":
+      return <DiagramBlock mermaid={block.mermaid} caption={block.caption} />;
     case "image":
     case "video":
       return null; // EPIC-05 renders media

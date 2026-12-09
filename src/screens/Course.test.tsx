@@ -19,6 +19,8 @@ import { Course } from "./Course";
 
 vi.mock("../ipc/db");
 vi.mock("../ipc/gen");
+// jsdom cannot lay out SVG, so the fixture's diagram is not really drawn.
+vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), parse: vi.fn(), render: vi.fn() } }));
 
 const course: CourseRow = {
   id: "course-1",
@@ -184,7 +186,7 @@ describe("Course", () => {
     );
   });
 
-  it("renders the blocks in order, and no media yet", async () => {
+  it("renders the blocks in order, and no image or video yet", async () => {
     renderReader();
     await title();
 
@@ -194,6 +196,7 @@ describe("Course", () => {
       "Look closely at a white area",
       "Key idea",
       "Mixing light is",
+      "Pairs of primaries add", // the diagram's caption
       "Why three, and why these three?",
       "Which of these are primary colours of light?",
       "A pixel has its red and blue subpixels",
@@ -207,7 +210,6 @@ describe("Course", () => {
     expect(screen.getByRole("complementary")).toHaveTextContent("Key idea");
     expect(within(screen.getByRole("region", { name: "Worked example" })).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getAllByRole("button", { name: "Check" })).toHaveLength(2);
-    expect(text).not.toContain("Pairs of primaries add"); // the diagram's caption
     expect(article.querySelector("img, video, iframe, svg")).toBeNull();
     expect(touchCourseOpened).toHaveBeenCalledWith("course-1");
   });
