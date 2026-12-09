@@ -83,3 +83,32 @@ export interface Media {
   failure: MediaFailure | null;
   mime: string | null;
 }
+
+/** A review card to add: the backend assigns the id. */
+export interface NewReviewCard {
+  itemKey: string;
+  front: string; // RichText
+  back: string; // RichText
+  fsrsJson: string; // JSON text that only src/review/scheduler.ts reads
+  dueAt: string;
+}
+
+export interface ReviewSessionCard {
+  id: string;
+  front: string;
+  back: string;
+  fsrsJson: string;
+  dueAt: string;
+  isNew: boolean;
+  courseId: string;
+  lessonId: string;
+}
+
+/** One rating of a card, with the state it leaves the card in. */
+export interface NewReview {
+  cardId: string;
+  rating: "again" | "hard" | "good" | "easy";
+  fsrsJson: string;
+  dueAt: string;
+  elapsedMs: number;
+}
