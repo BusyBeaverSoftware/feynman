@@ -75,12 +75,16 @@ function PluginCard(props: PluginCardProps) {
   const [gradedHints, setGradedHints] = useState(restored?.hintsUsed ?? 0);
   const [disputing, setDisputing] = useState(false);
   const [selfGrade, setSelfGrade] = useState<number>();
+  // The marks of a plugin's own self-grading area; seeded when Disagree opens.
+  const [disputeResponse, setDisputeResponse] = useState<unknown>();
   const [failure, setFailure] = useState<string>();
   const confidenceName = useId();
   const selfGradeName = useId();
 
   const hintsLeft = content.hints.length - hintsRevealed;
   const canCheck = !busy && !result && plugin.canSubmit(content, response);
+  const pluginSelfGrade = plugin.selfGrade;
+  const pluginScore = disputing ? pluginSelfGrade?.score(content, disputeResponse) : undefined;
   const canDispute = (result?.grader === "ai" || result?.canDispute === true) && !result.overriddenByLearner;
 
   async function check() {
@@ -111,15 +115,18 @@ function PluginCard(props: PluginCardProps) {
     );
   }
 
-  async function applySelfGrade(graded: GradeResult, rawScore: number) {
+  async function applySelfGrade(
+    graded: GradeResult,
+    { rawScore, items, feedback }: Pick<GradeResult, "rawScore" | "items" | "feedback">,
+  ) {
     const score = applyHintPenalty(rawScore, gradedHints);
     // Built field by field so that graderModel and canDispute do not carry over.
     const overridden: GradeResult = {
       rawScore,
       score,
       outcome: outcomeFor(rawScore, score),
-      items: graded.items,
-      feedback: graded.feedback,
+      items,
+      feedback,
       grader: "self",
       overriddenByLearner: true,
       reviewSeeds: graded.reviewSeeds,
@@ -134,6 +141,7 @@ function PluginCard(props: PluginCardProps) {
     setResult(undefined);
     setDisputing(false);
     setSelfGrade(undefined);
+    setDisputeResponse(undefined);
     setAttemptNumber((previous) => previous + 1);
     setStartedAt(new Date().toISOString());
   }
@@ -218,12 +226,34 @@ function PluginCard(props: PluginCardProps) {
                 type="button"
                 aria-expanded={disputing}
                 onClick={() => {
+                  if (!disputing && pluginSelfGrade) {
+                    setDisputeResponse(pluginSelfGrade.start(content, response, result));
+                  }
                   setDisputing(true);
                 }}
               >
-                Disagree
+                {result.outcome === "pending" ? "Mark it myself" : "Disagree"}
               </button>
-              {disputing && (
+              {disputing && pluginSelfGrade && (
+                <>
+                  <pluginSelfGrade.View
+                    content={content}
+                    response={disputeResponse}
+                    result={result}
+                    onChange={setDisputeResponse}
+                  />
+                  <button
+                    type="button"
+                    disabled={pluginScore === undefined}
+                    onClick={() => {
+                      if (pluginScore) void applySelfGrade(result, pluginScore);
+                    }}
+                  >
+                    Use my grade
+                  </button>
+                </>
+              )}
+              {disputing && !pluginSelfGrade && (
                 <>
                   <fieldset>
                     <legend>Your grade</legend>
@@ -245,7 +275,13 @@ function PluginCard(props: PluginCardProps) {
                     type="button"
                     disabled={selfGrade === undefined}
                     onClick={() => {
-                      if (selfGrade !== undefined) void applySelfGrade(result, selfGrade);
+                      if (selfGrade !== undefined) {
+                        void applySelfGrade(result, {
+                          rawScore: selfGrade,
+                          items: result.items,
+                          feedback: result.feedback,
+                        });
+                      }
                     }}
                   >
                     Use my grade

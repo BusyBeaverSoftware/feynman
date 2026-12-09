@@ -102,10 +102,10 @@ feynman/
     src/ai/                    # client.rs (HTTP), pricing.rs, prompts/, stream.rs
     src/gen/                   # orchestrator.rs, plan.rs, lesson.rs, quick.rs, repair.rs, remediate.rs
     src/db/                    # mod.rs, repo_*.rs
-    src/media/                 # wikimedia.rs, openverse.rs, youtube.rs, imagegen.rs, tts.rs, verify.rs
+    src/media/                 # wikimedia.rs, openverse.rs, youtube.rs, imagegen.rs, tts.rs, piper.rs, voice.rs, opus.rs, verify.rs
     src/secrets.rs, src/settings.rs, src/cost.rs
     migrations/                # NNN_description.sql
-    binaries/                  # Piper sidecar
+    binaries/                  # piper/, fetched by scripts/fetch-piper.sh (not in git)
 ```
 
 Front-end dependencies: `react`, `react-router`, `zod`, `zod-to-json-schema`, `ts-fsrs`, `@codemirror/*` (code editor), `mermaid` (diagrams), `katex` (maths), `markdown-it` (CommonMark + GFM tables, HTML disabled), `pyodide` (bundled, not CDN), `sql.js`, `sucrase` (TypeScript-to-JS for labs), `@tauri-apps/api`. Backend crates: `tauri` 2, `reqwest` (rustls), `tokio`, `serde`/`serde_json`, `rusqlite` (bundled SQLite) with `rusqlite_migration`, `jsonschema`, `keyring`, `ulid`, `sha2`, `audiopus` + `ogg` (narration encoding), `thiserror`, `tracing`. Any other dependency needs a Decisions Log row.
@@ -236,7 +236,7 @@ Mixed sourcing (DEC-16): diagrams are generated as Mermaid code inside the lesso
 - **Diagrams and maths.** `src/lesson/DiagramBlock.tsx` renders Mermaid with `securityLevel: 'strict'`; a Mermaid parse error shows the caption and the source in a collapsed `<details>` instead of failing the lesson. Maths is KaTeX inside Markdown.
 - **Images.** `media/wikimedia.rs` queries the Wikimedia Commons API (`action=query&generator=search&gsrnamespace=6&prop=imageinfo&iiprop=url|extmetadata`), then `media/openverse.rs` queries `https://api.openverse.org/v1/images/?q=…&license_type=commercial,modification` if Commons yields fewer than 3 candidates. Up to 4 candidate thumbnails go to `media/verify.rs`, one `grader` call with the images and the request's `alt` that returns `{bestIndex: number | null}`. The chosen file is downloaded, hashed, stored, and its licence and attribution are shown under the image. If no candidate passes and `allowGenerated` is true **and** `purpose` is `illustrative`, `media/imagegen.rs` generates one image through the configured image API (default adapter: OpenAI Images API; model name is the settings key `media.imageModel`) at 1024×1024 and labels it "AI-generated illustration" (DEC-17). `factual` images are never generated; they fail to a text placeholder.
 - **Videos.** `media/youtube.rs` calls YouTube Data API v3 `search.list` (`type=video`, `videoEmbeddable=true`, `safeSearch=strict`, 5 results) then `videos.list` for durations, discards results longer than `maxMinutes`, and asks the `grader` to pick the best by title and description or none. Videos are embedded with `https://www.youtube-nocookie.com/embed/<id>` and are never downloaded (YouTube's terms forbid it); offline, the block shows the title, thumbnail (stored) and "available when online" (DEC-18). Embedding requires adding `https://www.youtube-nocookie.com/embed/` to the navigation allowlist (DEC-41); that lets lab code leak about 11 characters once by navigating to an embed URL, a known bounded leak the video issue accepts on purpose.
-- **Narration.** `media/tts.rs` runs the Piper sidecar (`binaries/piper-x86_64-unknown-linux-gnu`) with the voice `en_US-lessac-medium` (downloaded on first use into `runtimes/piper/`, about 63 MB). Every `text` block with `narrate: true` is converted after the lesson is saved: Markdown is stripped to speakable text (`media/speakable.rs` drops code blocks and reads KaTeX as its source), Piper writes 22.05 kHz PCM, and the backend encodes it to Ogg Opus at 32 kbit/s (about 0.25 MB per minute). The narration bar plays blocks in order and highlights the block being read. Chosen over cloud TTS (cost, offline) (DEC-19).
+- **Narration.** `media/tts.rs` runs Piper, which ships as a resource directory installed under `/usr/lib/feynman/piper/` and is run with `tokio::process` (`media/piper.rs`; debug builds fall back to `src-tauri/binaries/piper/`) (DEC-43), with the voice `en_US-lessac-medium` (downloaded on first use into `runtimes/piper/`, about 63 MB). Every `text` block with `narrate: true` is converted after the lesson is saved: Markdown is stripped to speakable text (`media/speakable.rs` drops code blocks and reads KaTeX as its source), Piper writes PCM (22.05 kHz for the default voice), and the backend resamples it to 24 kHz (16 kHz voices stay at 16 kHz) and encodes it to Ogg Opus at 32 kbit/s (about 0.25 MB per minute) with a statically linked libopus (DEC-44). The narration bar plays blocks in order and highlights the block being read. Chosen over cloud TTS (cost, offline) (DEC-19).
 
 All media network calls go through one `reqwest` client with a 20-second timeout; a failed media item is marked `failed` with a per-block **Retry** button and never fails the lesson.
 
@@ -269,7 +269,7 @@ Runtimes: Python 3 via Pyodide (bundled into `runtimes/pyodide/`, about 12 MB, l
 
 ### Local development commands
 
-Prerequisites on the dev machine: Node 22 LTS with npm, Rust stable via rustup, and the Tauri 2 Linux prerequisites (`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `build-essential`). Commands, all from the repository root:
+Prerequisites on the dev machine: Node 22 LTS with npm, Rust stable via rustup, and the Tauri 2 Linux prerequisites (`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `build-essential`), plus `autoconf`, `automake` and `libtool` to build the bundled libopus. Commands, all from the repository root:
 
 | Command | Does |
 |---|---|
@@ -299,7 +299,7 @@ Thorough unit coverage where errors are silent, smoke tests elsewhere (DEC-24):
 
 ### Release and packaging
 
-`make deb` runs `npm run tauri build -- --bundles deb` and prints the artifact path, `src-tauri/target/release/bundle/deb/feynman_<version>_amd64.deb`. The version lives in `package.json` and `src-tauri/tauri.conf.json` and is changed only by `scripts/bump-version.sh <major|minor|patch>`, which edits both and commits. Every user-visible change ends with a version bump, a `make deb`, and the artifact path and version reported (DEC-25). The `.deb` depends on `libwebkit2gtk-4.1-0` and bundles Pyodide, `sql.js` and the Piper sidecar; Piper's voice model is downloaded on first narration rather than bundled, to keep the package under 80 MB.
+`make deb` fetches the pinned Piper release (`make piper`), runs `npm run tauri build -- --bundles deb` and prints the artifact path, `src-tauri/target/release/bundle/deb/feynman_<version>_amd64.deb`. The version lives in `package.json` and `src-tauri/tauri.conf.json` and is changed only by `scripts/bump-version.sh <major|minor|patch>`, which edits both and commits. Every user-visible change ends with a version bump, a `make deb`, and the artifact path and version reported (DEC-25). The `.deb` depends on `libwebkit2gtk-4.1-0` and `gstreamer1.0-plugins-base` (to play narration) and bundles Pyodide, `sql.js` and the Piper resource directory; Piper's voice model is downloaded on first narration rather than bundled, to keep the package under 80 MB.
 
 ## Style & Feel
 
@@ -731,6 +731,8 @@ Worth having, designed for but not in v1; each fits the base contract without ch
 | DEC-40 | Defer label_diagram, guided_problem, audio_response; exclude Socratic dialogue | Include all in v1 | agent-decided | Scope & Budget » Deferred activity types |
 | DEC-41 | Deny non-app navigations with a URL allowlist in Tauri's on_navigation hook | Per-frame rules (wry passes the hook no frame identity); relying on CSP (does not cover navigation) | agent-decided | Platform & Stack » Lab runtimes and sandboxing |
 | DEC-42 | A media row is linked to its lesson block by `(lesson_id, block_index)` with the request left in `content_json`; the webview gets a file's bytes from the `read_media` command | Rewriting blocks to hold media ids (saved lessons would no longer match the block schema); Tauri's asset protocol (opens a file URL scope to the webview) | agent-decided | Platform & Stack » Local data store |
+| DEC-43 | Ship Piper as a resource directory (`/usr/lib/feynman/piper/`) run with `tokio::process`; user-decided (#28, 2026-12-09) | Tauri's `externalBin` (installs single files into `/usr/bin`, clashing with Debian's `piper` package); `tauri-plugin-shell` | user-decided | Platform & Stack » Media pipeline |
+| DEC-44 | Encode narration with a static libopus built from the bundled source, at 24 kHz through a hand-written linear resampler; user-decided (#28, 2026-12-09) | The system's libopus | user-decided | Platform & Stack » Media pipeline |
 
 ## Risks
 

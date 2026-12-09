@@ -2,6 +2,7 @@ import "katex/dist/katex.min.css"; // Vite bundles the fonts with it, so maths w
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { regradePendingAttempts } from "./activities/core/regradePending";
 import { installLessonValidator } from "./ipc/gen";
 
 // Outside any screen: a generation keeps running while the user navigates.
@@ -21,6 +22,11 @@ async function selftestPage(): Promise<ReactNode> {
   const { LabSelftest } = await import("./labs/selftest/LabSelftest");
   return <LabSelftest canary={selftest.canary} />;
 }
+
+// Teach-back responses stored offline are graded on the first launch with a connection.
+regradePendingAttempts().catch((error: unknown) => {
+  console.error("pending attempts could not be re-graded", error);
+});
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");

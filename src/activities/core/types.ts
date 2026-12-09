@@ -102,6 +102,23 @@ export interface ActivityViewProps<C, R> {
   onChange(next: R): void; // must only be called with a response that passes responseSchema
 }
 
+/** Props of a plugin's own self-grading area, shown by ActivityCard after Disagree. */
+export interface SelfGradeViewProps<C, R> {
+  content: C;
+  response: R; // the learner's marks so far, as seeded by `start` and changed by `onChange`
+  result: GradeResult; // the grade being disputed
+  onChange: (next: R) => void;
+}
+
+/** An optional replacement for the generic three-way choice after Disagree. */
+export interface SelfGradeSupport<C, R> {
+  View: ComponentType<SelfGradeViewProps<C, R>>;
+  /** The marks to begin with, from the answer and the grade being disputed. */
+  start(content: C, response: R, result: GradeResult): R;
+  /** The learner's grade, or undefined while the marks are incomplete. */
+  score(content: C, response: R): { rawScore: number; items?: ItemResult[]; feedback: RichText } | undefined;
+}
+
 /** The plugin contract. */
 export interface ActivityPlugin<C extends ActivityContentBase<string>, R> {
   type: C["type"];
@@ -121,5 +138,6 @@ export interface ActivityPlugin<C extends ActivityContentBase<string>, R> {
   canSubmit(content: C, response: R): boolean;
   grade(content: C, response: R, hintsUsed: number, ctx: GradeContext): Promise<GradeResult>;
   View: ComponentType<ActivityViewProps<C, R>>;
+  selfGrade?: SelfGradeSupport<C, R>; // when set, ActivityCard shows this after Disagree instead of the generic choice
   migrate?(stored: unknown, fromVersion: number): C;
 }
