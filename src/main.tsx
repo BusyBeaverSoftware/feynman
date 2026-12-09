@@ -1,3 +1,4 @@
+import "katex/dist/katex.min.css"; // Vite bundles the fonts with it, so maths works offline
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

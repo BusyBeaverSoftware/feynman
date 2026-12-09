@@ -1,5 +1,5 @@
 // The renderer for every RichText field (spec: Platform & Stack » Process architecture and repository layout).
-import "katex/dist/katex.min.css"; // Vite bundles the fonts with it, so maths works offline
+// KaTeX's stylesheet is imported in main.tsx: this module is also loaded by Node (`npm run gen:schemas`).
 import MarkdownIt from "markdown-it";
 import type { RichText } from "../activities/core/types";
 import { mathPlugin } from "./math";

@@ -209,6 +209,17 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **The cost total counts finished responses only.** A response whose stream breaks reports no final usage, so what it cost is not in the total.
 - **No .deb rebuild or version bump.** The app is unchanged.
 
+## #38b simulation-lab view and registration (2026-12-08)
+
+- **A `sim-step` of 0 ticks follows every load.** It draws the first picture, and shows a module that fails to load or `init` before the learner presses Play.
+- **"Try again" reloads the simulation.** The Worker remembers what passed until it is loaded again, so the old tasks would otherwise tick themselves off. Slider values are kept.
+- **Grading or a failure pauses it**, and it stays paused. Reset does not pause a running simulation.
+- **Ticks owed past the cap of 5 are dropped**, so a slow machine runs the simulation slower rather than in bursts.
+- **A slider value is rounded to the step's decimal places, or the value's own if it has more**, so an `initial` off the step's grid still moves by exactly `step`.
+- **Wording:** "Drawing isn't available here" (from the issue), "The simulation failed: <message>", "The simulation stopped responding." for a timeout, "P plays or pauses; R resets.", and "Done" / "Not done" beside each task.
+- **Depth 5 gets `simulation_lab` too.** The issue names depths 3–4; depth 5 shares `LESSON_TYPES` with them.
+- **`npm run gen:schemas` maps `virtual:lab-sandbox` to an empty stub** (`scripts/tsconfig.gen.json`). The registry now imports a view that reaches `labs/iframe.ts`, and `tsx` has no Vite to build that module.
+- **No .deb rebuild or version bump.** No screen shows an activity or starts a generation yet (#8).
 ## #73 Home screen and left rail (2026-12-08)
 
 - **PLACEHOLDER: Home starts at depth 3 (Lesson).** The issue sets it as a stand-in; the choice is not remembered between visits.
@@ -223,3 +234,31 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **H needs focus inside the activity's card.** A block reached with J is outside it, so Tab into the activity first. As J and K do, H does nothing on a radio button or checkbox.
 - **No shortcut acts from inside the help overlay,** which is modal: Tab stays on Close, and Escape or Close dismisses it.
 - **The overlay has only the layout it needs to cover the window.** Theme and focus-ring styling are #11.
+
+## #24 lesson media, part 1: the foundation (#102) (2026-12-08)
+
+- **A media row is linked to its block by `(lesson_id, block_index)`, and `content_json` keeps the request** (DEC-42). Saved lessons still match the block schema. Rows saved before this have no link and get no data migration (pre-1.0).
+- **`read_media` returns the file's bytes, not an asset-protocol URL** (DEC-42). It serves only a `ready` row whose path resolves, after `..` and symlinks, to inside `media/<courseId>/`.
+- **An image row still `pending` at startup is failed as `network`,** so it can be retried. Until something resolves media (#24c), a new or retried row stays `pending` until the next start.
+- **`media://updated` carries the whole `Media` row.** Nothing emits it yet.
+- **The Planner's numbered assumptions (1, 2, 8 and 10, in its comment on #24) are not copied here:** the coder of #102 could not read that comment. The points above come from the text of #102.
+
+## #24 image search (#103, 2026-12-08)
+
+- **PLACEHOLDER: each source is asked for 10 results** (`gsrlimit=10` on Commons, `page_size=10` on Openverse).
+- **`store_url` is the file to download when it is not `thumb_url`.** Commons gives one 1024 px rendition, so it is `None`; Openverse gives its thumbnail and the original.
+- **A Commons failure is returned at once,** without trying Openverse. A 200 response that is not JSON counts as `MediaError::Network`.
+- **Duplicates are found by the file's URL,** treating a resized Commons URL as its original, because Openverse indexes Commons and lists originals.
+
+## #18 depth-4/5 course plans (2026-12-08)
+
+The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were taken while building part 1 (#99).
+
+- **Plan rules are checked in Rust** (`gen/plan.rs::check_plan`). The structured-output schema allows only `minItems` 0 or 1, so counts and key references cannot go in it.
+- **A plan that is still invalid after one repair call fails.** Nothing in a plan can be dropped the way a lesson's block can.
+- **An unknown objective key in a course lesson is a warning**, not an error. Applies where lessons are saved (part 2); nothing in part 1 checks it.
+- **A depth-5 plan without a `project` is accepted.** The spec's interface has it optional; the prompt asks for it.
+- **`generate_lesson` also takes `on_phase`**, which the issue's signature leaves out: only it knows when validation starts.
+- **A plan call reports the `Writing` and `Validating` phases.** The caller knows it is planning, so there is no new `Phase` variant.
+- **KaTeX's stylesheet is imported in `main.tsx`**, not `Markdown.tsx`: `npm run gen:schemas` loads the latter in Node, which cannot load CSS.
+- **No .deb rebuild or version bump.** Nothing a user sees changed.

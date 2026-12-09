@@ -89,17 +89,23 @@ pub fn touch_course_opened(conn: &Connection, id: &str) -> Result<(), DbError> {
     expect_row(changed, id)
 }
 
+/// The canonical form of a course id, for use as a directory name. Anything but a ULID is
+/// `Invalid`, so the result never leads out of the directory it is joined to.
+pub(crate) fn canonical_course_id(id: &str) -> Result<String, DbError> {
+    // The comparison matters: the decoder drops overflow bits, so an out-of-range id would
+    // otherwise turn into a different, valid one.
+    Ulid::from_string(id)
+        .ok()
+        .map(|ulid| ulid.to_string())
+        .filter(|canonical| canonical.eq_ignore_ascii_case(id))
+        .ok_or_else(|| DbError::Invalid("the course id is not a ULID".to_owned()))
+}
+
 /// Deletes a course's rows (by cascade) and its `media/<id>/` directory. Deleting a course
 /// that is already gone succeeds, so a failed directory removal can be retried.
 pub fn delete_course(conn: &Connection, data_dir: &Path, id: &str) -> Result<(), DbError> {
     // The id becomes part of a path that is removed recursively, so check it before anything.
-    // The comparison matters: the decoder drops overflow bits, so an out-of-range id would
-    // otherwise turn into a different, valid one.
-    let id = Ulid::from_string(id)
-        .ok()
-        .map(|ulid| ulid.to_string())
-        .filter(|canonical| canonical.eq_ignore_ascii_case(id))
-        .ok_or_else(|| DbError::Invalid("the course id is not a ULID".to_owned()))?;
+    let id = canonical_course_id(id)?;
 
     let transaction = conn.unchecked_transaction()?;
     transaction.execute("DELETE FROM courses WHERE id = ?1", [&id])?;
