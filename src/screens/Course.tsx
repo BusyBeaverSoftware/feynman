@@ -1,5 +1,5 @@
 // The lesson reader (spec: Product Type » Screens and navigation). It follows a lesson that is still being
-// generated, and saves and restores attempts.
+// generated, saves and restores attempts, and updates mastery.
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ActivityCard } from "../activities/core/ActivityCard";
@@ -11,6 +11,7 @@ import type {
   GradeResult,
 } from "../activities/core/types";
 import { UnknownActivity } from "../activities/core/UnknownActivity";
+import { getPlugin } from "../activities/registry";
 import {
   getCourse,
   getLesson,
@@ -25,8 +26,10 @@ import { onProgress, type GenerationProgress } from "../ipc/gen";
 import { createGradeContext } from "../ipc/grading";
 import { setCourseReviewEnabled } from "../ipc/review";
 import type { Activity, Attempt, Course as CourseRow, Lesson } from "../ipc/types";
+import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
 import { LessonView } from "../lesson/LessonView";
 import { lessonSchemaForDepth, type Lesson as LessonContent } from "../lesson/schema";
+import { isGraded, recordMasteryEvidence } from "../progress/mastery";
 import { seedFromAttempts, seedReviewCards } from "../review/seed";
 
 interface SavedActivity {
@@ -135,7 +138,13 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     };
   }, [courseId, lessonId]);
 
-  async function save(envelope: AttemptEnvelope<unknown>, result: GradeResult) {
+  /** Saves the attempt, then counts it in its assessment's take and towards its objectives' mastery. */
+  async function save(
+    objectiveKeys: string[],
+    envelope: AttemptEnvelope<unknown>,
+    result: GradeResult,
+    take?: ActivityTake,
+  ) {
     setSaveFailure(undefined);
     try {
       await saveAttempt({
@@ -150,12 +159,41 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
         outcome: result.outcome,
       });
     } catch (error) {
-      setSaveFailure(errorMessage(error));
+      setSaveFailure(`Your answer could not be saved: ${errorMessage(error)}`);
       return;
     }
+    // Only a stored answer counts, so the score matches the one a reopened lesson shows.
+    take?.onAttempt(result);
+    // Review cards come first, so a failed mastery update never skips them.
     await addToReview(async (current) => {
       await seedReviewCards(current, envelope.activityId, result);
     });
+    if (isGraded(result.outcome)) {
+      try {
+        await recordMasteryEvidence(courseId, objectiveKeys, result.score);
+      } catch (error) {
+        setSaveFailure(`Your progress could not be updated: ${errorMessage(error)}`);
+      }
+    }
+  }
+
+  /** Undefined for an item that renders as unsupported: it has no row, or its content does not parse. */
+  function assessmentItem(
+    activity: ActivityContentBase<string>,
+    activities: Map<string, SavedActivity>,
+  ): AssessmentItem | undefined {
+    const saved = activities.get(activity.key);
+    if (!saved) return undefined;
+    const content = saved.row.contentJson as ActivityContentBase<string>;
+    const parsed = getPlugin(content.type)?.contentSchema.safeParse(content);
+    if (!parsed?.success) return undefined;
+    const last = saved.attempts.at(-1);
+    return {
+      activityId: saved.row.id,
+      points: parsed.data.points,
+      // outcome is the one this app wrote.
+      lastAttempt: last && { score: last.score, outcome: last.outcome as GradeResult["outcome"] },
+    };
   }
 
   /** Runs a step that adds review cards, reporting its failure apart from the answer's. */
@@ -193,7 +231,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
         outcome: result.outcome,
       });
     } catch (error) {
-      setSaveFailure(errorMessage(error));
+      setSaveFailure(`Your answer could not be saved: ${errorMessage(error)}`);
     }
   }
 
@@ -201,24 +239,27 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     activity: ActivityContentBase<string>,
     activities: Map<string, SavedActivity>,
     gradeContext: GradeContext,
+    take?: ActivityTake,
   ) {
     const saved = activities.get(activity.key);
     if (!saved) return <UnknownActivity prompt={activity.prompt} explanation={activity.explanation} />;
     const { row, attempts } = saved;
-    const last = attempts.at(-1);
+    // A retaken card starts in answering mode.
+    const last = take === undefined || take.take === 0 ? attempts.at(-1) : undefined;
+    // The backend saved the validated activity; the card parses it again with the plugin's schema.
+    const content = row.contentJson as ActivityContentBase<string>;
     return (
       <ActivityCard
         activityId={row.id}
-        // The backend saved the validated activity; the card parses it again with the plugin's schema.
-        content={row.contentJson as ActivityContentBase<string>}
-        priorAttemptCount={attempts.length}
+        content={content}
+        priorAttemptCount={attempts.length + (take?.attemptsThisSession ?? 0)}
         lastAttempt={
           // resultJson is the GradeResult this app wrote.
           last && { response: last.responseJson, result: last.resultJson as GradeResult, hintsUsed: last.hintsUsed }
         }
         gradeContext={gradeContext}
         askConfidence={false} // PLACEHOLDER: the spec names no setting for the confidence prompt
-        onAttempt={save}
+        onAttempt={(envelope, result) => save(content.objectiveKeys, envelope, result, take)}
         onOverride={(attemptNumber, result) => saveOverride(row.id, attemptNumber, result)}
       />
     );
@@ -252,11 +293,12 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
               </label>
             </header>
           )}
-          {saveFailure !== undefined && <p role="alert">Your answer could not be saved: {saveFailure}</p>}
+          {saveFailure !== undefined && <p role="alert">{saveFailure}</p>}
           {reviewFailure !== undefined && <p role="alert">Add to review failed: {reviewFailure}</p>}
           <LessonView
             lesson={shown.content}
-            renderActivity={(activity) => renderActivity(activity, shown.activities, shown.gradeContext)}
+            renderActivity={(activity, take) => renderActivity(activity, shown.activities, shown.gradeContext, take)}
+            assessmentItem={(activity) => assessmentItem(activity, shown.activities)}
           />
         </>
       )}

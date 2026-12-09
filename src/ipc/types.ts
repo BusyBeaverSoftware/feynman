@@ -61,6 +61,14 @@ export interface Attempt extends NewAttempt {
   attemptNumber: number;
 }
 
+export interface ObjectiveMastery {
+  courseId: string;
+  objectiveKey: string;
+  mastery: number;
+  evidenceCount: number;
+  updatedAt: string;
+}
+
 /** The graded part of an attempt, as written again by an override or a re-grade. */
 export interface AttemptResult {
   resultJson: unknown;
