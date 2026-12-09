@@ -65,7 +65,8 @@
                       "ordering",
                       "teach_back",
                       "free_response",
-                      "simulation_lab"
+                      "simulation_lab",
+                      "project"
                     ]
                   }
                 },

@@ -54,15 +54,14 @@ describe("checked-in schemas", () => {
     expect(schemaDrift(files, SCHEMAS_DIR)).toEqual([]);
   });
 
-  // `project` is in no depth's allowedActivityTypes until #130 places it in depth 5.
-  const placed = ACTIVITY_PLUGINS.map((plugin) => plugin.type)
-    .filter((type) => type !== "project")
-    .sort();
+  // `project` is allowed in depth 5 only.
+  const all = ACTIVITY_PLUGINS.map((plugin) => plugin.type).sort();
+  const placed = all.filter((type) => type !== "project");
   it.each([
     ["lesson.d2.json", ["fill_blank", "flashcards", "mcq", "short_answer"]],
     ["lesson.d3.json", placed],
     ["lesson.d4.json", placed],
-    ["lesson.d5.json", placed],
+    ["lesson.d5.json", all],
   ])("%s is allow-listed and lists its depth's activity types", (fileName, types) => {
     const schema = readSchema(fileName);
     expect(findDisallowedKeywords(schema)).toEqual([]);

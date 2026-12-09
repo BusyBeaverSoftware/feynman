@@ -38,6 +38,8 @@ const LESSON_TYPES = [
   "free_response",
   "simulation_lab",
 ];
+/** Only depth 5 has a project: the capstone, placed in the course's last lesson. */
+const THOROUGH_TYPES = [...LESSON_TYPES, "project"];
 
 /** Depths 1 to 3 are not planned as courses. */
 const noPlan = {
@@ -120,6 +122,7 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
     ...miniCourse,
     depth: 5,
     name: "Thorough course",
+    allowedActivityTypes: THOROUGH_TYPES,
     structure: "3–6 modules of 3–5 lessons (9–30 lessons)",
     adaptive: true,
     modules: [3, 6],

@@ -1286,6 +1286,130 @@
                       "tasks"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "project"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 5, maximum 50)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 14400)"
+                      },
+                      "brief": {
+                        "type": "string"
+                      },
+                      "deliverables": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                            },
+                            "description": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": ["text", "code", "file"]
+                            }
+                          },
+                          "required": ["key", "description", "kind"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "rubric": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                            },
+                            "criterion": {
+                              "type": "string"
+                            },
+                            "points": {
+                              "type": "integer",
+                              "description": "(constraints: minimum 1)"
+                            }
+                          },
+                          "required": ["key", "criterion", "points"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "milestones": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "brief",
+                      "deliverables",
+                      "rubric",
+                      "milestones"
+                    ],
+                    "additionalProperties": false
                   }
                 ]
               }
@@ -2417,6 +2541,130 @@
                         "params",
                         "dt",
                         "tasks"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "project"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 5, maximum 50)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 14400)"
+                        },
+                        "brief": {
+                          "type": "string"
+                        },
+                        "deliverables": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": ["text", "code", "file"]
+                              }
+                            },
+                            "required": ["key", "description", "kind"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rubric": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                              },
+                              "criterion": {
+                                "type": "string"
+                              },
+                              "points": {
+                                "type": "integer",
+                                "description": "(constraints: minimum 1)"
+                              }
+                            },
+                            "required": ["key", "criterion", "points"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "milestones": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "brief",
+                        "deliverables",
+                        "rubric",
+                        "milestones"
                       ],
                       "additionalProperties": false
                     }
