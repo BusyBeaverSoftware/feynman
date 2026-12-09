@@ -781,6 +781,8 @@ describe("narration", () => {
   it("shows no narration bar for a lesson without narration", async () => {
     renderReader();
     await screen.findByRole("heading", { level: 1 });
+    // Space keeps its default (scrolling) when there is nothing to narrate.
+    expect(fireEvent.keyDown(document.body, { key: " " })).toBe(true);
     expect(screen.queryByRole("button", { name: /narration/i })).toBeNull();
   });
 });

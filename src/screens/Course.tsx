@@ -153,7 +153,11 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
 
   const media = useLessonMedia(shown?.kind === "ready" ? shown.lessonId : undefined);
   const narration = useNarration(media);
-  useShortcut("narration", narration.toggle);
+  useShortcut(
+    "narration",
+    narration.toggle,
+    narration.rows.some((row) => row.status !== "failed"),
+  );
 
   /** Saves the attempt, then counts it in its assessment's take and towards its objectives' mastery. */
   async function save(

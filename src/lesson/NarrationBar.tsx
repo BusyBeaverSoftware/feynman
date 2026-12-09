@@ -13,7 +13,7 @@ interface NarrationBarProps {
 }
 
 export function NarrationBar({ lessonId, narration }: NarrationBarProps) {
-  const { rows, playing, position, waiting, playFailed, toggle } = narration;
+  const { rows, playing, activeBlockIndex, position, waiting, playFailed, toggle } = narration;
   // Unknown until the settings load, which keeps Generate from flashing up for a lesson that is generating itself.
   const [autoNarrate, setAutoNarrate] = useState(true);
   const [requested, setRequested] = useState(false);
@@ -38,7 +38,7 @@ export function NarrationBar({ lessonId, narration }: NarrationBarProps) {
   const failed = rows.filter((row) => row.status === "failed");
   const pending = rows.filter((row) => row.status === "pending");
   const playable = rows.some((row) => row.status !== "failed");
-  const reading = playing && rows.at(position)?.status === "ready";
+  const reading = (playing || activeBlockIndex !== undefined) && rows.at(position)?.status === "ready";
 
   let status = "";
   if (playFailed || actionFailed) status = t.playFailed;
