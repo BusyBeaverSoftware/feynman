@@ -1,0 +1,23 @@
+{
+  "type": "project",
+  "key": "build-a-budget",
+  "prompt": "Build a monthly budget.",
+  "objectiveKeys": ["plan-budget"],
+  "difficulty": 4,
+  "bloom": "create",
+  "points": 20,
+  "hints": ["Start from your fixed costs."],
+  "explanation": "A budget lists income and costs and checks that they balance.",
+  "estimatedSeconds": 3600,
+  "brief": "Design a monthly budget for a household of two, using what the course taught about fixed and variable costs.",
+  "deliverables": [
+    { "key": "plan", "description": "A written budget plan", "kind": "text" },
+    { "key": "calc", "description": "A script that totals the budget", "kind": "code" }
+  ],
+  "rubric": [
+    { "key": "income", "criterion": "Lists every source of income.", "points": 5 },
+    { "key": "fixed", "criterion": "Separates fixed from variable costs.", "points": 8 },
+    { "key": "balance", "criterion": "Shows that income covers costs.", "points": 7 }
+  ],
+  "milestones": ["List your income", "List your costs", "Check the balance"]
+}

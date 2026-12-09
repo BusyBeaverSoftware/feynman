@@ -1,6 +1,6 @@
 // Free-response grading (spec: Scope & Budget » Activity: free response).
 import { countWords } from "../../depth/levels";
-import { applyHintPenalty, outcomeFor } from "../core/scoring";
+import { applyHintPenalty, outcomeFor, rubricScore } from "../core/scoring";
 import type { AiGradeResponse, GradeContext, GradeResult, ItemResult, SelfGradeSupport } from "../core/types";
 import type { FreeResponseContent, FreeResponseResponse, MarkLevel } from "./schema";
 
@@ -17,12 +17,7 @@ const PENDING_FEEDBACK =
 
 /** Σ(points × level weight) / Σpoints, at most 0.5 while a required criterion is not met. A missing level is not met. */
 export function scoreLevels(rubric: Rubric, levels: Partial<Record<string, Level>>): number {
-  const total = rubric.reduce((sum, criterion) => sum + criterion.points, 0);
-  const earned = rubric.reduce(
-    (sum, criterion) => sum + criterion.points * LEVEL_WEIGHTS[levels[criterion.key] ?? "not-met"],
-    0,
-  );
-  const raw = earned / total;
+  const raw = rubricScore(rubric, levels);
   const failedRequired = rubric.some(
     (criterion) => criterion.required && (levels[criterion.key] ?? "not-met") === "not-met",
   );

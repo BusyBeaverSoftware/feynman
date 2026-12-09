@@ -324,3 +324,13 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **Space, 1–4 and S are the screen's own keys,** one listener in `Review.tsx`, not rows of `shortcuts.ts` (like the keys inside an activity). They skip typing targets and any modifier. Ctrl+R is the only new row (`open-review`).
 - **After revealing, focus moves to the back of the card** (not a rating button), so a second Space cannot rate. After a rating or a suspend, focus goes to the next card's Show answer button.
 - **A failed due count on Home hides the link** instead of showing an error; Review stays in the rail.
+
+## #42a project plugin (2026-12-09)
+
+- **A code deliverable is a plain monospace `<textarea>`** with an optional "Language" text input (user decision on #42). #37 (code lab) replaces it with the shared CodeMirror editor.
+- **No self-grade checklist for projects.** The plugin has no `selfGrade`, so after Disagree `ActivityCard` shows its generic three-way choice.
+- **Pending message:** "Couldn't reach the grader. Your project will be graded the next time Feynman starts online." The result is `pending` with `canDispute`, and `regradePending` re-grades it; there is no "Mark it myself" offer.
+- **Scoring is uncapped:** `rubricScore` in `core/scoring.ts` is Σ(points × weight) / Σpoints; free response keeps its own 0.5 cap on top of it.
+- **File deliverables are stubbed:** the grader request says "(file deliverables are not supported yet)", the View says "File upload is not available yet." and `canSubmit` ignores them, until #129.
+- **The milestone checklist is React state only,** so it resets when the card remounts.
+- `project` is in no depth's `allowedActivityTypes` until #130.
