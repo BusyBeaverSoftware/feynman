@@ -46,6 +46,8 @@ pub fn run() {
             cost::estimate_cost,
             cost::month_to_date_spend,
             db::commands::list_recent_courses,
+            db::commands::list_courses,
+            db::commands::set_course_archived,
             db::commands::get_course,
             db::commands::touch_course_opened,
             db::commands::delete_course,
