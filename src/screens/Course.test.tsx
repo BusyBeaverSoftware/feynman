@@ -351,7 +351,7 @@ describe("Course keyboard shortcuts", () => {
     renderReader();
     await title();
     const shown = blocks();
-    expect(shown).toHaveLength(d2.blocks.filter(({ kind }) => !["diagram", "image", "video"].includes(kind)).length);
+    expect(shown).toHaveLength(d2.blocks.filter(({ kind }) => !["image", "video"].includes(kind)).length);
     for (const block of shown) expect(block).not.toBeEmptyDOMElement();
 
     press("j");
