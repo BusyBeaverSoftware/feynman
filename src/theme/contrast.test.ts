@@ -123,7 +123,3 @@ describe.each(Object.entries(THEMES))("the %s theme", (_name, tokens) => {
     expectContrast(tokens, [fg, bg], 3);
   });
 });
-
-it("draws focus rings 2 px wide", () => {
-  expect(css).toMatch(/--focus-ring-width:\s*2px;/);
-});

@@ -25,6 +25,9 @@ import { createGradeContext } from "../ipc/grading";
 import type { Activity, Attempt, Lesson } from "../ipc/types";
 import { LessonView } from "../lesson/LessonView";
 import { lessonSchemaForDepth, type Lesson as LessonContent } from "../lesson/schema";
+import { en } from "../strings/en";
+
+const t = en.course;
 
 interface SavedActivity {
   row: Activity;
@@ -101,7 +104,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       });
       const lessons = await listLessons(courseId);
       const lesson = lessonId === undefined ? lessons[0] : lessons.find(({ id }) => id === lessonId);
-      if (!lesson) throw new Error("the course has no such lesson");
+      if (!lesson) throw new Error(t.noSuchLesson);
       target = { lessonId: lesson.id, depth: course.depth as DepthLevel };
       await show(lesson, target.depth);
     }
@@ -167,20 +170,21 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
 
   return (
     <main>
-      {loadFailure !== undefined && <p role="alert">The course could not be opened: {loadFailure}</p>}
-      {loadFailure === undefined && shown === undefined && <p role="status">Opening the course…</p>}
+      {loadFailure !== undefined && <p role="alert">{t.openFailed(loadFailure)}</p>}
+      {loadFailure === undefined && shown === undefined && <p role="status">{t.opening}</p>}
       {shown?.kind === "generating" && (
-        <p role="status">
-          {progress ? `Generating the lesson: ${progress.phase} (${String(progress.pct)}%)` : "Generating the lesson…"}
-        </p>
+        <p role="status">{progress ? t.generatingPhase(progress.phase, progress.pct) : t.generating}</p>
       )}
       {shown?.kind === "failed" && (
-        <p role="alert">The lesson could not be generated.{progress?.phase === "failed" && ` ${progress.message}`}</p>
+        <p role="alert">
+          {t.generationFailed}
+          {progress?.phase === "failed" && ` ${progress.message}`}
+        </p>
       )}
-      {shown?.kind === "unreadable" && <p role="alert">This lesson cannot be shown</p>}
+      {shown?.kind === "unreadable" && <p role="alert">{t.unreadable}</p>}
       {shown?.kind === "ready" && (
         <>
-          {saveFailure !== undefined && <p role="alert">Your answer could not be saved: {saveFailure}</p>}
+          {saveFailure !== undefined && <p role="alert">{t.saveFailed(saveFailure)}</p>}
           <LessonView
             lesson={shown.content}
             renderActivity={(activity) => renderActivity(activity, shown.activities, shown.gradeContext)}

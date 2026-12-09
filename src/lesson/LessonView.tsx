@@ -30,8 +30,8 @@ function renderBlock(block: Block, renderActivity: RenderActivity): ReactNode {
 
 export function LessonView({ lesson, renderActivity }: { lesson: Lesson; renderActivity: RenderActivity }) {
   return (
-    // The measure of the reading column (spec: Style & Feel » Feel and comparables).
-    <article style={{ maxWidth: "72ch" }}>
+    // .lesson keeps the reading measure (spec: Style & Feel » Feel and comparables).
+    <article className="lesson">
       <h1>{lesson.title}</h1>
       {lesson.blocks.map((block, index) => (
         // Blocks have no id, and a saved lesson's blocks never move.

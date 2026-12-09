@@ -2,6 +2,21 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { installLessonValidator } from "./ipc/gen";
+import { getSettings } from "./ipc/settings";
+import { installTheme, setThemePreference } from "./theme/theme";
+import "./theme/tokens.css";
+import "./theme/base.css";
+
+// Before the first render, so the window never paints in the wrong theme; the saved choice follows.
+installTheme();
+getSettings().then(
+  (settings) => {
+    setThemePreference(settings["ui.theme"]);
+  },
+  (error: unknown) => {
+    console.error("the theme setting could not be read", error);
+  },
+);
 
 // Outside any screen: a generation keeps running while the user navigates.
 installLessonValidator().catch((error: unknown) => {
