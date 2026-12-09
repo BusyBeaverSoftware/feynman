@@ -168,6 +168,7 @@ mod tests {
     use crate::ai::recorded::RecordedClient;
     use crate::db::repo_media::tests::lesson;
     use crate::db::test_support::TempDir;
+    use crate::media::imagegen::FakeGenerator;
     use crate::media::resolve::{self, ImageResolver};
 
     /// A database in `dir` with one pending image row: the course id and the row id.
@@ -369,6 +370,7 @@ mod tests {
             db: db.clone(),
             ai: Arc::new(RecordedClient::new([resolve::tests::answer(&json!(0))])),
             http: resolve::tests::http(&server),
+            imagegen: Arc::new(FakeGenerator::unconfigured()),
             emit: Arc::new(move |update| sender.send(update).expect("received")),
         };
 

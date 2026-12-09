@@ -20,6 +20,7 @@ use crate::ai::{Ai, AiClient, AiRequest, Effort, Role};
 use crate::db::commands::with_conn;
 use crate::db::{repo_courses, repo_generation_log, repo_lessons, Db, DbError};
 use crate::media::http::MediaHttp;
+use crate::media::imagegen::{ImageGen, ImageGenerator};
 use crate::media::narrate::NarrationQueue;
 use crate::media::resolve;
 use crate::settings;
@@ -37,6 +38,7 @@ pub struct Context {
     pub validator: Arc<dyn LessonValidator>,
     pub emit: Arc<Emit>,
     pub http: MediaHttp,
+    pub imagegen: Arc<dyn ImageGenerator>,
     pub emit_media: Arc<resolve::Emit<'static>>,
 }
 
@@ -48,6 +50,7 @@ impl Context {
         let queue = app.state::<NarrationQueue>().inner().clone();
         let narrate_db = db.clone();
         let http = app.state::<MediaHttp>().inner().clone();
+        let imagegen = Arc::clone(&app.state::<ImageGen>().inner().0);
         let emit_media = resolve::emitter(app.clone());
         let emit = move |progress: Progress| {
             let done = (progress.phase == ProgressPhase::Done)
@@ -71,6 +74,7 @@ impl Context {
             validator,
             emit: Arc::new(emit),
             http,
+            imagegen,
             emit_media: Arc::new(emit_media),
         }
     }
@@ -308,12 +312,13 @@ fn spawn_images(context: &Context, lesson_id: &str) {
         db,
         client,
         http,
+        imagegen,
         emit_media,
         ..
     } = context.clone();
     let lesson_id = lesson_id.to_owned();
     tauri::async_runtime::spawn(async move {
-        resolve::resolve_lesson_images(&db, &*client, &http, &lesson_id, &*emit_media).await;
+        resolve::resolve_lesson_images(&db, &*client, &http, &*imagegen, &lesson_id, &*emit_media).await;
     });
 }
 
@@ -614,6 +619,7 @@ mod tests {
     use crate::db::{repo_activities, repo_media};
     use crate::gen::orchestrator::create_generation;
     use crate::gen::{GenError, LessonCheck};
+    use crate::media::imagegen::FakeGenerator;
     use crate::media::resolve::tests as media;
     use wiremock::matchers::any;
     use wiremock::{Mock, MockServer, Request, ResponseTemplate};
@@ -679,6 +685,7 @@ mod tests {
                 validator: Arc::new(Accepting),
                 emit: Arc::new(move |progress| seen.lock().expect("lock").push(progress)),
                 http: MediaHttp::new(),
+                imagegen: Arc::new(FakeGenerator::unconfigured()),
                 emit_media: Arc::new(|_| {}),
             };
             Self {

@@ -32,15 +32,19 @@ pub fn run() {
             app.manage(db.clone());
             let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
             app.manage(secrets::Secrets(Arc::clone(&store)));
-            let http = Arc::new(ai::client::HttpClient::new(store));
+            let http = Arc::new(ai::client::HttpClient::new(Arc::clone(&store)));
             let client: Arc<dyn ai::AiClient> = Arc::new(cost::MeteredClient::new(http, db.clone()));
             app.manage(ai::Ai(Arc::clone(&client)));
             let media_http = media::http::MediaHttp::new();
             app.manage(media_http.clone());
+            let imagegen: Arc<dyn media::imagegen::ImageGenerator> =
+                Arc::new(media::imagegen::OpenAiImages::new(Arc::clone(&store)));
+            app.manage(media::imagegen::ImageGen(Arc::clone(&imagegen)));
             let images = media::resolve::ImageResolver {
                 db: db.clone(),
                 ai: client,
                 http: media_http,
+                imagegen,
                 emit: Arc::new(media::resolve::emitter(app.handle().clone())),
             };
             // Piper may be missing: the app still starts, and each narration row then fails.
