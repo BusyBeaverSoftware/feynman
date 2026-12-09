@@ -18,6 +18,11 @@ export function retryMedia(mediaId: string): Promise<void> {
   return invoke("retry_media", { mediaId });
 }
 
+/** Queues the lesson's pending narration, which waits for this when auto-narrate is off. */
+export function narrateLesson(lessonId: string): Promise<void> {
+  return invoke("narrate_lesson", { lessonId });
+}
+
 /** Calls back with a row each time the backend reports that it changed. */
 export function onMediaUpdated(callback: (media: Media) => void): Promise<UnlistenFn> {
   return listen<Media>("media://updated", (event) => {
