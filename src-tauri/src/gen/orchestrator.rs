@@ -14,7 +14,7 @@ use super::{LessonValidator, LogEntry, Phase};
 use crate::ai::prompts::activity_schema_version;
 use crate::ai::{Ai, AiClient, Role};
 use crate::db::commands::with_conn;
-use crate::db::{repo_activities, repo_courses, repo_generation_log, repo_lessons, Db, DbError};
+use crate::db::{repo_activities, repo_courses, repo_generation_log, repo_lessons, repo_media, Db, DbError};
 use crate::settings;
 
 const EVENT: &str = "gen://progress";
@@ -82,6 +82,15 @@ fn activities(lesson: &Value) -> Vec<(&Value, Option<String>)> {
     found
 }
 
+/// Each image block's index and request.
+fn image_requests(lesson: &Value) -> impl Iterator<Item = (i64, &Value)> {
+    let blocks = lesson["blocks"].as_array().into_iter().flatten();
+    (0..)
+        .zip(blocks)
+        .filter(|(_, block)| block["kind"] == "image")
+        .map(|(index, block)| (index, &block["request"]))
+}
+
 /// Saves a generated lesson, all of it or nothing.
 fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, lesson: &Value) -> Result<(), DbError> {
     let transaction = conn.unchecked_transaction()?;
@@ -89,6 +98,9 @@ fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, lesson: &Val
     repo_lessons::set_lesson_status(&transaction, lesson_id, "ready")?;
     repo_courses::set_course_title_and_plan(&transaction, course_id, text(lesson, "title")?, None)?;
     repo_courses::set_course_status(&transaction, course_id, "ready")?;
+    for (index, request) in image_requests(lesson) {
+        repo_media::insert_pending(&transaction, course_id, lesson_id, index, "image", request)?;
+    }
     for (position, (activity, assessment_key)) in (0..).zip(activities(lesson)) {
         let kind = text(activity, "type")?;
         let version =
@@ -303,6 +315,10 @@ mod tests {
             repo_activities::list_activities(&self.db.conn().expect("lock"), &self.lesson_id).expect("listed")
         }
 
+        fn media(&self) -> Vec<repo_media::Media> {
+            repo_media::list_for_lesson(&self.db.conn().expect("lock"), &self.lesson_id).expect("listed")
+        }
+
         fn logs(&self) -> Vec<Log> {
             repo_generation_log::list_logs(&self.db.conn().expect("lock"), &self.course_id).expect("logs")
         }
@@ -432,6 +448,49 @@ mod tests {
         assert_eq!(saved, expected);
     }
 
+    /// The depth-2 fixture with image blocks put at indexes 1 and 3.
+    fn with_two_images() -> Value {
+        let mut lesson = fixture(D2);
+        let blocks = lesson["blocks"].as_array_mut().expect("blocks");
+        blocks.retain(|block| block["kind"] != "image");
+        for (index, query) in [(1, "a prism"), (3, "a pixel grid")] {
+            let request = json!({ "query": query, "alt": query, "purpose": "factual", "allowGenerated": false });
+            blocks.insert(index, json!({ "kind": "image", "request": request }));
+        }
+        lesson
+    }
+
+    #[tokio::test]
+    async fn each_image_block_gets_a_pending_media_row_and_keeps_its_request() {
+        let lesson = with_two_images();
+        let client = RecordedClient::new([answer(&lesson)]);
+
+        let ran = run(memory_db(), &client, &Accepting, 2).await;
+
+        assert_eq!(ran.lesson().content_json, Some(lesson.clone()));
+        let media = ran.media();
+        let rows: Vec<(&str, &str, &str, Option<i64>, &Value)> = media
+            .iter()
+            .map(|m| {
+                (
+                    m.course_id.as_str(),
+                    m.kind.as_str(),
+                    m.status.as_str(),
+                    m.block_index,
+                    &m.request_json,
+                )
+            })
+            .collect();
+        let course = ran.course_id.as_str();
+        assert_eq!(
+            rows,
+            [
+                (course, "image", "pending", Some(1), &lesson["blocks"][1]["request"]),
+                (course, "image", "pending", Some(3), &lesson["blocks"][3]["request"]),
+            ]
+        );
+    }
+
     #[tokio::test]
     async fn the_planner_model_from_the_settings_and_the_depths_schema_are_used() {
         for (depth, lesson, schema) in [
@@ -515,9 +574,14 @@ mod tests {
 
     #[tokio::test]
     async fn a_lesson_that_cannot_be_saved_leaves_nothing_half_written() {
-        let mut lesson = fixture(D2);
-        let key = lesson["blocks"][ACTIVITY]["activity"]["key"].clone();
-        lesson["blocks"][6]["activity"]["key"] = key; // `activities` has UNIQUE (lesson_id, key)
+        let mut lesson = with_two_images();
+        let keyed: Vec<usize> = (0..)
+            .zip(lesson["blocks"].as_array().expect("blocks"))
+            .filter(|(_, block)| block["kind"] == "activity")
+            .map(|(index, _)| index)
+            .collect();
+        let key = lesson["blocks"][keyed[0]]["activity"]["key"].clone();
+        lesson["blocks"][keyed[1]]["activity"]["key"] = key; // `activities` has UNIQUE (lesson_id, key)
         let client = RecordedClient::new([answer(&lesson)]);
 
         let ran = run(memory_db(), &client, &Accepting, 2).await;
@@ -526,6 +590,7 @@ mod tests {
         assert!(reason.starts_with("database: "), "{reason}");
         ran.assert_failed(&reason);
         assert_eq!(ran.course().title, None);
+        assert!(ran.media().is_empty());
     }
 
     /// Deletes every course while the lesson is being checked.
