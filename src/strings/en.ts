@@ -14,6 +14,18 @@ export const en = {
     settings: "Settings",
   },
 
+  narration: {
+    play: "Play narration (Space)",
+    pause: "Pause narration (Space)",
+    reading: (index: number, total: number) => `Reading block ${String(index)} of ${String(total)}`,
+    preparing: "Preparing narration…",
+    failed: (count: number) => `Narration for ${String(count)} ${count === 1 ? "block" : "blocks"} failed`,
+    playFailed: "The narration could not be played",
+    retry: "Retry",
+    generate: "Generate narration",
+    label: "Narration",
+  },
+
   outcome: {
     correct: "Correct",
     partial: "Partly correct",

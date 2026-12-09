@@ -1,5 +1,5 @@
 // The reader column: a lesson's blocks, in order.
-import { useRef, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { useShortcut } from "../keyboard/useShortcut";
 import { AssessmentBlock, type RenderActivity } from "./AssessmentBlock";
 import { CalloutBlock } from "./CalloutBlock";
@@ -12,9 +12,14 @@ interface LessonViewProps {
   lesson: Lesson;
   renderActivity: RenderActivity;
   assessmentItem: ComponentProps<typeof AssessmentBlock>["assessmentItem"];
+  /** The block being narrated: marked, and kept in view without taking focus. */
+  activeBlockIndex?: number;
 }
 
-function renderBlock(block: Block, { renderActivity, assessmentItem }: Omit<LessonViewProps, "lesson">): ReactNode {
+function renderBlock(
+  block: Block,
+  { renderActivity, assessmentItem }: Omit<LessonViewProps, "lesson" | "activeBlockIndex">,
+): ReactNode {
   switch (block.kind) {
     case "text":
       return <TextBlock block={block} />;
@@ -34,8 +39,17 @@ function renderBlock(block: Block, { renderActivity, assessmentItem }: Omit<Less
   }
 }
 
-export function LessonView({ lesson, ...activities }: LessonViewProps) {
+export function LessonView({ lesson, activeBlockIndex, ...activities }: LessonViewProps) {
   const article = useRef<HTMLElement>(null);
+
+  // The reading moves the view, never the focus.
+  useEffect(() => {
+    if (activeBlockIndex === undefined) return;
+    const block = article.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    // jsdom has no scrollIntoView.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    block?.scrollIntoView?.({ block: "nearest" });
+  }, [activeBlockIndex]);
 
   /** Focuses the block `step` away from the one holding focus, or the first block when none does. */
   function moveFocus(step: 1 | -1) {
@@ -65,7 +79,13 @@ export function LessonView({ lesson, ...activities }: LessonViewProps) {
         if (rendered === null) return null;
         return (
           // Blocks have no id, and a saved lesson's blocks never move.
-          <div key={index} data-block tabIndex={-1}>
+          <div
+            key={index}
+            data-block
+            tabIndex={-1}
+            aria-current={index === activeBlockIndex ? "true" : undefined}
+            style={index === activeBlockIndex ? { borderLeft: "4px solid currentColor" } : undefined}
+          >
             {rendered}
           </div>
         );
