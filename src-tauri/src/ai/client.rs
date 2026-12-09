@@ -213,6 +213,7 @@ mod tests {
             effort: role.default_effort(),
             system: "You teach.".to_owned(),
             user: "Explain entropy.".to_owned(),
+            images: vec![],
             schema: None,
         }
     }

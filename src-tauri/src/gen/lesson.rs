@@ -195,6 +195,7 @@ pub async fn generate_lesson_d23(
         effort: Role::Planner.default_effort(),
         system: lesson_system(depth),
         user: query.to_owned(),
+        images: vec![],
         schema: None, // `generate_lesson` sets the depth's schema
     };
     generate_lesson(client, validator, request, depth, on_phase).await
@@ -399,6 +400,7 @@ mod tests {
                 effort: Effort::High,
                 system: lesson_system(2),
                 user: QUERY.to_owned(),
+                images: vec![],
                 schema: Some(fixture(SCHEMA_D2)),
             }]
         );
@@ -442,6 +444,7 @@ mod tests {
                 effort: Role::Writer.default_effort(),
                 system: course_lesson_system(depth),
                 user: QUERY.to_owned(),
+                images: vec![],
                 schema: None,
             };
 
@@ -453,6 +456,7 @@ mod tests {
             assert_eq!(
                 client.requests(),
                 [AiRequest {
+                    images: vec![],
                     schema: Some(fixture(schema)),
                     ..request
                 }]

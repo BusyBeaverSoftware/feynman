@@ -225,6 +225,7 @@ pub async fn generate_plan(
         effort: Role::Planner.default_effort(),
         system: plan_system(depth),
         user: query.to_owned(),
+        images: vec![],
         schema: Some(schema),
     };
 
@@ -398,6 +399,7 @@ mod tests {
                 effort: Effort::High,
                 system: plan_system(5),
                 user: QUERY.to_owned(),
+                images: vec![],
                 schema: Some(fixture(SCHEMA_D5)),
             }]
         );
