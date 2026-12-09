@@ -56,6 +56,7 @@
         "matching",
         "ordering",
         "teach_back",
+        "free_response",
         "simulation_lab"
       ],
       "inlineActivities": [3, 6],
@@ -85,6 +86,7 @@
         "matching",
         "ordering",
         "teach_back",
+        "free_response",
         "simulation_lab"
       ],
       "inlineActivities": [2, 5],
@@ -114,6 +116,7 @@
         "matching",
         "ordering",
         "teach_back",
+        "free_response",
         "simulation_lab"
       ],
       "inlineActivities": [2, 5],
@@ -187,6 +190,13 @@
       "schemaVersion": 1,
       "minDepth": 3,
       "generationGuide": "Use teach_back for a core concept worth explaining in plain words: the learner explains it to a newcomer, which exposes gaps in understanding.\n- concept names what to explain. The prompt asks the learner to explain it and names the audience, without giving away the ideas to cover.\n- audience is concrete, such as \"a curious 12-year-old\" or \"a colleague from another field\".\n- mustCover lists 2 to 5 different key ideas a complete explanation includes, each a short claim that can be checked, such as \"heavier objects do not fall faster\".\n- forbiddenJargon lists 0 to 8 different technical terms the lesson used, which the learner must avoid or define. Do not list words the explanation cannot do without in plain language.\n- wordRange is [min, max] words with min smaller than max, such as [80, 250]."
+    },
+    {
+      "type": "free_response",
+      "displayName": "Free response",
+      "schemaVersion": 1,
+      "minDepth": 3,
+      "generationGuide": "Use free_response to test understanding in the learner's own words: a short written answer of a few sentences to a few paragraphs.\n- The prompt asks one clear question that has no single exact answer.\n- modelAnswer is a strong answer the learner compares theirs with.\n- rubric lists 2 to 6 criteria with different keys. Each is one checkable claim about a good answer. points are whole numbers that add up to the activity's points. Mark required: true for the one or two ideas an answer cannot do without; at least one is required.\n- wordRange is [min, max] words with min smaller than max, such as [50, 200]; the answer's length is only advised, never enforced.\n- grading is \"ai\" for most activities. Use \"self\" for private reflection or when the answer is easy to check against the model answer; the learner then marks each criterion."
     },
     {
       "type": "simulation_lab",

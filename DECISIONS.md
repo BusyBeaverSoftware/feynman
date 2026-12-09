@@ -262,3 +262,14 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **A plan call reports the `Writing` and `Validating` phases.** The caller knows it is planning, so there is no new `Phase` variant.
 - **KaTeX's stylesheet is imported in `main.tsx`**, not `Markdown.tsx`: `npm run gen:schemas` loads the latter in Node, which cannot load CSS.
 - **No .deb rebuild or version bump.** Nothing a user sees changed.
+
+## #40 free-response plugin (2026-12-08)
+
+- **`selfGrade` hook on `ActivityPlugin`.** `ActivityCard` keeps the generic three-way Disagree choice unless the plugin supplies `selfGrade { View, start, score }`. The card holds the plugin's marks as `unknown`, seeded by `start` when Disagree opens and cleared by Try again. `Use my grade` stays disabled while `score` returns `undefined`. The override is built field by field, as before, so it never carries `graderModel`, `canDispute` or `misconceptions`.
+- **Disagree reads "Mark it myself" for a `pending` result.** Re-grading `pending` results on the next online launch stays with #61.
+- **Scoring.** met = 1, partial = 0.5, not-met = 0, weighted by points. The raw score is capped at 0.5 while any required criterion is not met. A criterion the grader leaves out counts as not met.
+- **Self mode.** The learner presses **Mark against the model answer**, which locks the answer, shows the model answer and the rubric checklist. Check is enabled once every criterion is marked. The grade's grader is `self` and it is not disputable.
+- **Rubric size 2..6 is checked in `validate`**, like teach-back's idea count, because the structured-output allow-list takes only `minItems` 0 or 1.
+- **PLACEHOLDER: `wordRange` maximum of 1000 words.** The spec sets no cap on a free response; 1000 is a guess to keep generated ranges sane. Confirm or replace.
+- **Word-count warning** appears only once something is typed, and never blocks submitting.
+- `free_response` is in `LESSON_TYPES` only, not `EXPLAINER_TYPES` (`minDepth` 3).
