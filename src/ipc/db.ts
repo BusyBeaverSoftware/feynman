@@ -2,7 +2,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Activity, Attempt, Course, Lesson, NewAttempt } from "./types";
 
-/** Most recently opened (or created) first. */
+/** Every course, archived ones included, most recently opened (or created) first. */
+export function listCourses(): Promise<Course[]> {
+  return invoke("list_courses");
+}
+
+/** Archives a `ready` course, or restores an archived one to `ready`. */
+export function setCourseArchived(id: string, archived: boolean): Promise<void> {
+  return invoke("set_course_archived", { id, archived });
+}
+
+/** Most recently opened (or created) first, without archived courses. */
 export function listRecentCourses(limit: number): Promise<Course[]> {
   return invoke("list_recent_courses", { limit });
 }

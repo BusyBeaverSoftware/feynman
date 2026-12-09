@@ -28,6 +28,8 @@ describe("database IPC", () => {
     await db.listActivities("lesson");
     await db.saveAttempt(attempt);
     await db.listAttempts("activity");
+    await db.listCourses();
+    await db.setCourseArchived("course", true);
 
     expect(vi.mocked(invoke).mock.calls).toEqual([
       ["list_recent_courses", { limit: 5 }],
@@ -39,6 +41,8 @@ describe("database IPC", () => {
       ["list_activities", { lessonId: "lesson" }],
       ["save_attempt", { attempt }],
       ["list_attempts", { activityId: "activity" }],
+      ["list_courses"],
+      ["set_course_archived", { id: "course", archived: true }],
     ]);
   });
 });

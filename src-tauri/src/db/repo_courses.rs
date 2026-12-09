@@ -52,14 +52,44 @@ pub fn get_course(conn: &Connection, id: &str) -> Result<Course, DbError> {
     query_by_id(conn, "SELECT * FROM courses WHERE id = ?1", id, from_row)
 }
 
-/// Most recently used first: last opened, or created if never opened.
+/// Most recently used first: last opened, or created if never opened. Archived courses are left out.
 pub fn list_recent_courses(conn: &Connection, limit: u32) -> Result<Vec<Course>, DbError> {
     query_all(
         conn,
-        "SELECT * FROM courses ORDER BY COALESCE(last_opened_at, created_at) DESC LIMIT ?1",
+        "SELECT * FROM courses WHERE status != 'archived'
+         ORDER BY COALESCE(last_opened_at, created_at) DESC LIMIT ?1",
         [limit],
         from_row,
     )
+}
+
+/// Every course, archived ones included, in the same order as `list_recent_courses`.
+pub fn list_courses(conn: &Connection) -> Result<Vec<Course>, DbError> {
+    query_all(
+        conn,
+        "SELECT * FROM courses ORDER BY COALESCE(last_opened_at, created_at) DESC",
+        [],
+        from_row,
+    )
+}
+
+/// Archives a `ready` course, or makes an archived one `ready` again. Only `ready` courses can be
+/// archived, so restoring never has to guess the earlier status.
+pub fn set_course_archived(conn: &Connection, id: &str, archived: bool) -> Result<(), DbError> {
+    let (from, to, refusal) = if archived {
+        ("ready", "archived", "only a ready course can be archived")
+    } else {
+        ("archived", "ready", "only an archived course can be restored")
+    };
+    let changed = conn.execute(
+        "UPDATE courses SET status = ?3 WHERE id = ?1 AND status = ?2",
+        [id, from, to],
+    )?;
+    if changed == 0 {
+        get_course(conn, id)?; // `NotFound` for an unknown id
+        return Err(DbError::Invalid(refusal.to_owned()));
+    }
+    Ok(())
 }
 
 pub fn set_course_status(conn: &Connection, id: &str, status: &str) -> Result<(), DbError> {
@@ -168,6 +198,8 @@ mod tests {
             set_course_status(&conn, &id, "ready"),
             set_course_title_and_plan(&conn, &id, "t", None),
             touch_course_opened(&conn, &id),
+            set_course_archived(&conn, &id, true),
+            set_course_archived(&conn, &id, false),
         ] {
             assert!(matches!(result, Err(DbError::NotFound(missing)) if missing == id));
         }
@@ -181,10 +213,8 @@ mod tests {
         assert!(matches!(create_course(&conn, "q", 6), Err(DbError::Sqlite(_))));
     }
 
-    #[test]
-    fn recent_courses_are_ordered_by_last_opened_or_created() {
-        let db = memory_db();
-        let conn = db.conn().expect("lock");
+    /// Three `ready` courses whose recency order is `reopened`, `new`, `old`.
+    fn seed_dated(conn: &Connection) {
         for (id, created, opened) in [
             ("old", "2026-01-01T00:00:00.000Z", None),
             ("reopened", "2025-01-01T00:00:00.000Z", Some("2026-03-01T00:00:00.000Z")),
@@ -197,13 +227,68 @@ mod tests {
             )
             .expect("inserted");
         }
-        let ids = |limit| -> Vec<String> {
-            let courses = list_recent_courses(&conn, limit).expect("listed");
-            courses.into_iter().map(|course| course.id).collect()
-        };
+    }
 
-        assert_eq!(ids(10), ["reopened", "new", "old"]);
-        assert_eq!(ids(2), ["reopened", "new"]);
+    fn ids(courses: Result<Vec<Course>, DbError>) -> Vec<String> {
+        courses.expect("listed").into_iter().map(|course| course.id).collect()
+    }
+
+    #[test]
+    fn recent_courses_are_ordered_by_last_opened_or_created() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        seed_dated(&conn);
+
+        assert_eq!(ids(list_recent_courses(&conn, 10)), ["reopened", "new", "old"]);
+        assert_eq!(ids(list_recent_courses(&conn, 2)), ["reopened", "new"]);
+    }
+
+    #[test]
+    fn an_archived_course_is_left_out_of_the_recent_list_but_not_the_full_one() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        seed_dated(&conn);
+
+        set_course_archived(&conn, "reopened", true).expect("archived");
+
+        // The limit counts only the courses that are shown.
+        assert_eq!(ids(list_recent_courses(&conn, 2)), ["new", "old"]);
+        assert_eq!(ids(list_courses(&conn)), ["reopened", "new", "old"]);
+        assert_eq!(get_course(&conn, "reopened").expect("read").status, "archived");
+    }
+
+    #[test]
+    fn restoring_an_archived_course_makes_it_ready_again() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        seed_dated(&conn);
+        set_course_archived(&conn, "new", true).expect("archived");
+
+        set_course_archived(&conn, "new", false).expect("restored");
+
+        assert_eq!(get_course(&conn, "new").expect("read").status, "ready");
+        assert_eq!(ids(list_recent_courses(&conn, 10)), ["reopened", "new", "old"]);
+    }
+
+    #[test]
+    fn only_a_ready_course_is_archived_and_only_an_archived_one_restored() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let id = create_course(&conn, "q", 2).expect("created").id;
+
+        for (status, archived) in [
+            ("planning", true),
+            ("failed", true),
+            ("planning", false),
+            ("failed", false),
+        ] {
+            set_course_status(&conn, &id, status).expect("status");
+
+            let result = set_course_archived(&conn, &id, archived);
+
+            assert!(matches!(result, Err(DbError::Invalid(_))), "{status} {archived}");
+            assert_eq!(get_course(&conn, &id).expect("read").status, status);
+        }
     }
 
     /// A course with a lesson, activity, attempt, media row and media file.
