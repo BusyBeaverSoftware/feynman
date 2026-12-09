@@ -10,20 +10,33 @@ use super::{AiClient, AiError, AiRequest, BoxFuture, MessageResult};
 
 /// The SSE text of a whole response: one text block holding `text`, then `stop_reason`.
 pub fn sse_text_response(text: &str, stop_reason: &str) -> String {
-    [
+    sse_text_chunks(&[text], stop_reason)
+}
+
+/// The SSE text of a response whose one text block arrives in `chunks`, one delta each, then
+/// `stop_reason`.
+pub fn sse_text_chunks(chunks: &[&str], stop_reason: &str) -> String {
+    let start = [
         json!({"type": "message_start", "message": {"model": "claude-opus-5-5", "usage": {"input_tokens": 1, "output_tokens": 1}}}),
         json!({"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}),
-        json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}}),
+    ];
+    let deltas = chunks
+        .iter()
+        .map(|text| json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}}));
+    let end = [
         json!({"type": "content_block_stop", "index": 0}),
         json!({"type": "message_delta", "delta": {"stop_reason": stop_reason}, "usage": {"output_tokens": 1}}),
         json!({"type": "message_stop"}),
-    ]
-    .iter()
-    .map(|data| {
-        let event = data["type"].as_str().expect("every event above has a type");
-        format!("event: {event}\ndata: {data}\n\n")
-    })
-    .collect()
+    ];
+    start
+        .into_iter()
+        .chain(deltas)
+        .chain(end)
+        .map(|data| {
+            let event = data["type"].as_str().expect("every event above has a type");
+            format!("event: {event}\ndata: {data}\n\n")
+        })
+        .collect()
 }
 
 /// Answers each request with the next queued SSE text and remembers what was asked.
@@ -117,6 +130,21 @@ mod tests {
 
         assert_eq!(result.text, text);
         assert_eq!(result.stop_reason, StopReason::MaxTokens);
+    }
+
+    #[tokio::test]
+    async fn a_chunked_response_calls_on_text_once_per_chunk_in_order() {
+        let client = RecordedClient::new([sse_text_chunks(&["one ", "two ", "three"], "end_turn")]);
+        let pieces = Mutex::new(Vec::new());
+
+        let result = client
+            .send(request("one"), &|piece: &str| lock(&pieces).push(piece.to_owned()))
+            .await
+            .expect("replayed");
+
+        assert_eq!(*lock(&pieces), ["one ", "two ", "three"]);
+        assert_eq!(result.text, "one two three");
+        assert_eq!(result.stop_reason, StopReason::EndTurn);
     }
 
     #[tokio::test]

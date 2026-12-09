@@ -10,6 +10,7 @@ const COURSE_PLAN: &str = include_str!("course-plan.md");
 const GRADER: &str = include_str!("grader.md");
 const IMAGE_PICK: &str = include_str!("image_pick.md");
 const LESSON: &str = include_str!("lesson.md");
+const QUICK: &str = include_str!("quick.md");
 const MANIFEST: &str = include_str!("../../../../schemas/generation-manifest.json");
 
 /// The parts of `schemas/generation-manifest.json` the prompts state and the plan check reads.
@@ -27,7 +28,7 @@ pub(crate) struct Level {
     pub(crate) allowed_activity_types: Vec<String>,
     inline_activities: [u32; 2],
     assessment_items: [u32; 2],
-    word_range: [u32; 2],
+    pub(crate) word_range: [u32; 2],
     worked_examples: [u32; 2],
     max_videos: u32,
     pub(crate) modules: [u32; 2],
@@ -82,6 +83,12 @@ pub fn grader_system() -> String {
 /// The system prompt of every call that picks an image.
 pub fn image_pick_system() -> String {
     IMAGE_PICK.to_owned()
+}
+
+/// The system prompt of a depth-1 quick answer.
+pub fn quick_system() -> String {
+    let [min, max] = manifest().depth_levels["1"].word_range;
+    QUICK.replace("{{word_range}}", &format!("{min} to {max}"))
 }
 
 /// The system prompt for a lesson of this depth.
@@ -167,6 +174,14 @@ mod tests {
             assert_eq!(lesson_system(depth).as_bytes(), lesson_system(depth).as_bytes());
         }
         assert_ne!(lesson_system(2), lesson_system(3));
+    }
+
+    #[test]
+    fn the_quick_prompt_is_byte_stable_and_states_the_word_range() {
+        assert_eq!(quick_system().as_bytes(), quick_system().as_bytes());
+        let prompt = quick_system();
+        assert!(prompt.contains("Write 50 to 250 words."), "{prompt}");
+        assert!(!prompt.contains("{{"));
     }
 
     #[test]

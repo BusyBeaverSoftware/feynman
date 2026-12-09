@@ -5,7 +5,7 @@ import type { DepthLevel } from "../activities/core/types";
 import { DEPTH_LEVELS } from "../depth/levels";
 import { estimateCost, monthToDateSpend } from "../ipc/cost";
 import { listRecentCourses } from "../ipc/db";
-import { startGeneration } from "../ipc/gen";
+import { GENERATABLE_DEPTHS, startGeneration } from "../ipc/gen";
 import { countDueCards } from "../ipc/review";
 import { hasSecret } from "../ipc/secrets";
 import { getSettings, type AppSettings } from "../ipc/settings";
@@ -13,11 +13,9 @@ import type { Course } from "../ipc/types";
 import { useShortcut } from "../keyboard/useShortcut";
 import { en } from "../strings/en";
 import { formatEstimate, formatUsd, needsConfirm } from "./cost";
+import { courseRoute } from "./courseRoute";
 
 const t = en.home;
-
-// The depths that can be generated so far; EPIC-04 adds the others.
-const ENABLED_DEPTHS: readonly DepthLevel[] = [2, 3];
 
 export function Home() {
   const navigate = useNavigate();
@@ -91,7 +89,7 @@ export function Home() {
     setError(undefined);
     try {
       const courseId = await startGeneration(query.trim(), depth);
-      await navigate(`/course/${courseId}`);
+      await navigate(courseRoute(courseId, depth));
     } catch (reason) {
       setError(String(reason));
       setBusy(false);
@@ -99,7 +97,7 @@ export function Home() {
   }
 
   function selectDepth(level: DepthLevel) {
-    if (!ENABLED_DEPTHS.includes(level) || level === depth) return;
+    if (!GENERATABLE_DEPTHS.includes(level) || level === depth) return;
     setDepth(level);
     setConfirming(false);
   }
@@ -173,7 +171,7 @@ export function Home() {
           <legend>{t.depthLegend}</legend>
           {Object.values(DEPTH_LEVELS).map((level) => {
             const id = `depth-${String(level.depth)}`;
-            const enabled = ENABLED_DEPTHS.includes(level.depth);
+            const enabled = GENERATABLE_DEPTHS.includes(level.depth);
             const cost = estimates?.[level.depth - 1];
             return (
               <p key={level.depth}>
@@ -235,7 +233,7 @@ export function Home() {
           <ul>
             {recent.map((course) => (
               <li key={course.id}>
-                <Link to={`/course/${course.id}`}>{course.title ?? course.query}</Link>{" "}
+                <Link to={courseRoute(course.id, course.depth as DepthLevel)}>{course.title ?? course.query}</Link>{" "}
                 <span>
                   {DEPTH_LEVELS[course.depth as DepthLevel].name} · {course.status}
                 </span>

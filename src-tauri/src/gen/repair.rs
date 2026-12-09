@@ -38,7 +38,7 @@ pub async fn repair_once(
         user: repair_prompt(&request.user, invalid, errors, what),
         ..request.clone()
     };
-    let response = send(client, repair).await?;
+    let response = send(client, repair, &|_| {}).await?;
     let entry = LogEntry {
         level: "warn",
         message: "repair call".to_owned(),

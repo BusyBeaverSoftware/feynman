@@ -95,6 +95,19 @@ export const en = {
     progressFailed: (cause: string) => reason("Your progress could not be updated", cause),
   },
 
+  quickAnswer: {
+    opening: "Opening the answer…",
+    writing: "Writing the answer…",
+    openFailed: (cause: string) => reason("The answer could not be opened", cause),
+    failed: (cause: string) => `Feynman couldn't generate this: ${cause}`,
+    failedNoReason: "the answer was not written",
+    unreadable: "This answer cannot be shown",
+    deeperHeading: "Go deeper",
+    deeper: (name: string) => `Go deeper: ${name}`,
+    comingLater: " (coming later)",
+    deeperFailed: (cause: string) => reason("Could not start the deeper course", cause),
+  },
+
   review: {
     title: "Review",
     ratings: { again: "Again", hard: "Hard", good: "Good", easy: "Easy" },

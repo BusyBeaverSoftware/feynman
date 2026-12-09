@@ -5,6 +5,7 @@ pub mod jit;
 pub mod lesson;
 pub mod orchestrator;
 pub mod plan;
+pub mod quick;
 pub mod repair;
 pub mod validate_ipc;
 

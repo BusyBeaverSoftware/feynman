@@ -369,6 +369,16 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - Both job kinds that save a lesson with image requests (`Job::Whole`, `Job::CourseLesson`) call `spawn_images` in `gen/jit.rs` after the lesson's `Done`. It is an untracked task: it is not in `Generations`, so `cancel_generation` neither aborts it nor reports a finished lesson as failed, and the next lesson's pre-fetch does not wait for it.
 - Cancelling a course therefore does not stop image lookups already started. Whether it should is a product decision for part 4.
 
+## #21 depth-1 quick answers (2026-12-09)
+
+1. **Depth 1 is the writer role at effort low, plain Markdown, no schema.** The prompt is `ai/prompts/quick.md`, filled with the word range of depth 1 from the manifest (50 to 250).
+2. **No repair call and no `validate_lesson` round trip.** A depth-1 lesson is built by the backend, not parsed from model JSON, so there is nothing to repair. A word count outside 50–250 is an `info` log entry, never a failure.
+3. **The diagram is rendered by `DiagramBlock`, through `LessonView`.** The first fence whose info string is `mermaid` is cut out of the text and saved as a `diagram` block after the single `text` block (`narrate: true`, caption empty). A second mermaid fence and fences of other languages stay in the text.
+4. **Failures:** a refusal fails like depths 2 and 3; `max_tokens` fails with "the answer was cut off"; an empty answer fails with "the answer was empty". A failed course shows "Feynman couldn't generate this: <reason>" in place of any partial text.
+5. **The title is the trimmed query and the summary its first 100 words of text,** so the course gets its title and `ready` status from `save_lesson` as at depths 2 and 3. No activities and no review cards are created.
+6. **Streamed text is the whole text so far** (`gen://quick-text`, `{ courseId, text }`) so a late subscriber or a dropped event never leaves a gap. All of them arrive before the `done` progress event.
+7. **The quick answer runs as a `Job::Quick` in `Generations`,** so `cancel_generation` stops it like any other generation.
+8. **Go deeper has four buttons (depths 2 to 5), disabled with "(coming later)" when not in `GENERATABLE_DEPTHS` (`[1, 2, 3]`)** and starts the same query at that depth with no cost dialog (#22 owns the dialog for Go deeper). A depth-1 course opened at `/course/:id` is not redirected.
 ## #42b project drafts (2026-12-09)
 
 - The issue named the migration `003_activity_drafts.sql`, but `003_progress_views.sql` already exists, so the table is created by `004_activity_drafts.sql`. The spec's SQL block lists it as 004 (003 is noted there as the Progress views).

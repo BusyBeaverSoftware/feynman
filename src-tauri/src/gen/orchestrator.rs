@@ -2,7 +2,7 @@
 //! course, calls the pipeline, saves what it returns and reports `gen://progress`. A lesson's images
 //! are resolved after it is reported done. Depth-4/5 courses continue in [`super::jit`].
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -11,6 +11,7 @@ use tauri::AppHandle;
 
 use super::jit::{Context, Generations};
 use super::lesson::{generate_lesson_d23, LessonOutcome};
+use super::quick::{generate_quick_answer, QuickOutcome};
 use super::validate_ipc::PendingValidations;
 use super::{LessonValidator, LogEntry, Phase};
 use crate::ai::prompts::activity_schema_version;
@@ -46,14 +47,25 @@ pub struct Progress {
     pub message: String,
 }
 
-/// Checks the request and creates its course row and, for depths 2 and 3, its lesson row. A depth-4
+/// The payload of `gen://quick-text`: the whole of a depth-1 answer written so far.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickText {
+    pub course_id: String,
+    pub text: String,
+}
+
+/// The event that carries [`QuickText`].
+pub const TEXT_EVENT: &str = "gen://quick-text";
+
+/// Checks the request and creates its course row and, for depths 1 to 3, its lesson row. A depth-4
 /// or depth-5 course gets its lessons from its plan. Returns the ids.
 pub(super) fn create_generation(
     conn: &Connection,
     query: &str,
     depth: u8,
 ) -> Result<(String, Option<String>), DbError> {
-    if !matches!(depth, 2..=5) {
+    if !matches!(depth, 1..=5) {
         return Err(DbError::Invalid(format!("depth {depth} cannot be generated yet")));
     }
     if query.is_empty() || query.chars().count() > MAX_QUERY_CHARS {
@@ -277,8 +289,58 @@ pub async fn run_generation(
     }
 }
 
-/// Creates a course for `query` and generates it in the background: the lesson of a depth-2/3 course,
-/// the plan of a depth-4/5 one. Returns the course id at once.
+/// Answers a depth-1 question into its already created lesson. The text is reported through
+/// `emit_text` as it streams in, each event holding all of it so far, and `done` comes after the
+/// last of them. Every way it can end is recorded in the database and reported through `emit`.
+pub async fn run_quick_answer(
+    db: &Db,
+    client: &dyn AiClient,
+    emit: &(dyn Fn(Progress) + Send + Sync),
+    emit_text: &(dyn Fn(QuickText) + Send + Sync),
+    course_id: &str,
+    lesson_id: &str,
+    query: &str,
+) {
+    let run = Run {
+        db,
+        emit,
+        course_id,
+        lesson_id: Some(lesson_id),
+    };
+    let model = with_conn(db, |conn| settings::model_for(conn, Role::Writer));
+    let model = match model {
+        Ok(model) => model,
+        Err(error) => return run.abort(&error),
+    };
+
+    run.progress(ProgressPhase::Writing, 10, "Writing the answer");
+    let written = Mutex::new(String::new());
+    let on_text = |piece: &str| {
+        let mut written = written.lock().unwrap_or_else(PoisonError::into_inner);
+        written.push_str(piece);
+        emit_text(QuickText {
+            course_id: course_id.to_owned(),
+            text: written.clone(),
+        });
+    };
+    match generate_quick_answer(client, &model, query, &on_text).await {
+        Ok(QuickOutcome::Ready { lesson, log }) => {
+            run.log(&log);
+            match with_conn(db, |conn| save_lesson(conn, course_id, lesson_id, &lesson)) {
+                Ok(()) => run.progress(ProgressPhase::Done, 100, "The answer is ready"),
+                Err(error) => run.abort(&error),
+            }
+        }
+        Ok(QuickOutcome::Failed { reason, log }) => {
+            run.log(&log);
+            run.fail(&reason);
+        }
+        Err(error) => run.abort(&error.to_string()),
+    }
+}
+
+/// Creates a course for `query` and generates it in the background: the lesson of a depth-1/2/3
+/// course, the plan of a depth-4/5 one. Returns the course id at once.
 #[tauri::command]
 pub async fn start_generation(
     app: AppHandle,
@@ -304,7 +366,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::ai::recorded::{sse_text_response, RecordedClient};
+    use crate::ai::recorded::{sse_text_chunks, sse_text_response, RecordedClient};
     use crate::ai::BoxFuture;
     use crate::db::repo_generation_log::Log;
     use crate::db::test_support::memory_db;
@@ -390,6 +452,34 @@ mod tests {
         }
     }
 
+    /// Runs a depth-1 answer. Returns what it did and each text event, in order.
+    async fn run_quick(client: &RecordedClient) -> (Ran, Vec<QuickText>) {
+        let db = memory_db();
+        let (course_id, lesson_id) = create_generation(&db.conn().expect("lock"), QUERY, 1).expect("created");
+        let lesson_id = lesson_id.expect("a lesson");
+        // One log so that the order of progress and text events can be told.
+        let log = Mutex::new(Vec::new());
+        let emit = |progress: Progress| log.lock().expect("lock").push(Err(progress));
+        let emit_text = |text: QuickText| log.lock().expect("lock").push(Ok(text));
+        run_quick_answer(&db, client, &emit, &emit_text, &course_id, &lesson_id, QUERY).await;
+        let log: Vec<Result<QuickText, Progress>> = log.into_inner().expect("log");
+        let done_at = log
+            .iter()
+            .position(|event| matches!(event, Err(p) if p.phase == ProgressPhase::Done));
+        if let Some(done_at) = done_at {
+            assert!(log[done_at..].iter().all(Result::is_err), "text after done");
+        }
+        let texts = log.iter().filter_map(|event| event.clone().ok()).collect();
+        let events = log.into_iter().filter_map(Result::err).collect();
+        let ran = Ran {
+            db,
+            course_id,
+            lesson_id,
+            events,
+        };
+        (ran, texts)
+    }
+
     fn fixture(text: &str) -> Value {
         serde_json::from_str(text).expect("fixture is JSON")
     }
@@ -454,6 +544,78 @@ mod tests {
         );
         assert_eq!(ran.events.iter().map(|e| e.pct).collect::<Vec<_>>(), [10, 80, 100]);
         assert!(ran.logs().iter().all(|log| log.level == "info"));
+    }
+
+    fn words(count: usize) -> String {
+        vec!["word"; count].join(" ")
+    }
+
+    #[tokio::test]
+    async fn a_quick_answer_is_saved_as_one_text_block_without_activities_or_cards() {
+        let text = words(60);
+        let client = RecordedClient::new([sse_text_response(&text, "end_turn")]);
+
+        let (ran, _) = run_quick(&client).await;
+
+        assert_eq!(ran.course().status, "ready");
+        assert_eq!(ran.course().title.as_deref(), Some(QUERY));
+        let lesson = ran.lesson();
+        assert_eq!(lesson.status, "ready");
+        let content = lesson.content_json.expect("content");
+        assert_eq!(
+            content["blocks"],
+            json!([{ "kind": "text", "markdown": text, "narrate": true }])
+        );
+        assert!(ran.activities().is_empty());
+        assert_eq!(count(&ran.db.conn().expect("lock"), "review_cards"), 0);
+        assert_eq!(client.requests()[0].role, Role::Writer);
+        assert_eq!(ran.phases(), [ProgressPhase::Writing, ProgressPhase::Done]);
+        assert!(ran.logs().iter().all(|log| log.level == "info"));
+    }
+
+    #[tokio::test]
+    async fn a_mermaid_fence_becomes_a_diagram_block_after_the_text() {
+        let answer = format!("{}\n\n```mermaid\ngraph TD\n  A --> B\n```\n", words(60));
+        let client = RecordedClient::new([sse_text_response(&answer, "end_turn")]);
+
+        let (ran, _) = run_quick(&client).await;
+
+        let content = ran.lesson().content_json.expect("content");
+        let kinds: Vec<&str> = content["blocks"]
+            .as_array()
+            .expect("blocks")
+            .iter()
+            .filter_map(|block| block["kind"].as_str())
+            .collect();
+        assert_eq!(kinds, ["text", "diagram"]);
+        assert_eq!(content["blocks"][1]["mermaid"], "graph TD\n  A --> B");
+        assert!(ran.activities().is_empty());
+    }
+
+    #[tokio::test]
+    async fn streamed_text_events_hold_the_whole_text_so_far_and_come_before_done() {
+        let client = RecordedClient::new([sse_text_chunks(&["Light ", "has ", "three colours."], "end_turn")]);
+
+        let (ran, texts) = run_quick(&client).await;
+
+        let seen: Vec<&str> = texts.iter().map(|text| text.text.as_str()).collect();
+        assert_eq!(seen, ["Light ", "Light has ", "Light has three colours."]);
+        assert!(texts.iter().all(|text| text.course_id == ran.course_id));
+        assert_eq!(
+            serde_json::to_value(&texts[0]).expect("serializable"),
+            json!({ "courseId": ran.course_id, "text": "Light " })
+        );
+        assert_eq!(ran.phases().last(), Some(&ProgressPhase::Done));
+    }
+
+    #[tokio::test]
+    async fn a_refused_quick_answer_fails_the_course_with_one_log_row() {
+        let client = RecordedClient::new([REFUSAL]);
+
+        let (ran, texts) = run_quick(&client).await;
+
+        ran.assert_failed("the model refused the request: cyber");
+        assert!(texts.is_empty());
     }
 
     #[tokio::test]
@@ -731,7 +893,7 @@ mod tests {
         let conn = db.conn().expect("lock");
         let too_long = "q".repeat(MAX_QUERY_CHARS + 1);
 
-        for (query, depth) in [(QUERY, 0), (QUERY, 1), (QUERY, 6), ("", 2), (&too_long, 2)] {
+        for (query, depth) in [(QUERY, 0), (QUERY, 6), ("", 2), (&too_long, 2)] {
             let result = create_generation(&conn, query, depth);
 
             assert!(matches!(result, Err(DbError::Invalid(_))), "{depth} {}", query.len());

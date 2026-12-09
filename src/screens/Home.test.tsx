@@ -14,7 +14,11 @@ import { Home } from "./Home";
 
 vi.mock("../ipc/cost");
 vi.mock("../ipc/db");
-vi.mock("../ipc/gen");
+// Only the commands are mocked: GENERATABLE_DEPTHS is data, and an automock would empty it.
+vi.mock("../ipc/gen", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ipc/gen")>()),
+  startGeneration: vi.fn(),
+}));
 vi.mock("../ipc/review");
 vi.mock("../ipc/secrets");
 vi.mock("../ipc/settings");
@@ -44,6 +48,10 @@ function Reader() {
   return <p>Reading {useParams().courseId}</p>;
 }
 
+function Answer() {
+  return <p>Answer {useParams().courseId}</p>;
+}
+
 /** Renders Home and waits for the keyring and the database to have answered. */
 async function renderHome() {
   render(
@@ -52,6 +60,7 @@ async function renderHome() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/course/:courseId" element={<Reader />} />
+          <Route path="/answer/:courseId" element={<Answer />} />
           <Route path="/settings" element={<p>Settings screen</p>} />
         </Routes>
       </MemoryRouter>
@@ -98,6 +107,16 @@ describe("Home", () => {
     expect(startGeneration).toHaveBeenCalledWith("why is the sky blue", 2);
   });
 
+  it("starts a quick answer at depth 1 and opens its answer screen", async () => {
+    await renderHome();
+    type("why is the sky blue");
+    fireEvent.click(depthRadio("Quick direct answer"));
+    fireEvent.click(learnButton());
+
+    expect(await screen.findByText("Answer course-9")).toBeInTheDocument();
+    expect(startGeneration).toHaveBeenCalledExactlyOnceWith("why is the sky blue", 1);
+  });
+
   it("starts only one generation while the first is pending", async () => {
     vi.mocked(startGeneration).mockReturnValue(new Promise(() => undefined));
     await renderHome();
@@ -123,7 +142,7 @@ describe("Home", () => {
     expect(startGeneration).not.toHaveBeenCalled();
   });
 
-  it("shows all five depths, with Lesson chosen and only depths 2 and 3 enabled", async () => {
+  it("shows all five depths, with Lesson chosen and only depths 1 to 3 enabled", async () => {
     await renderHome();
     const radios = within(screen.getByRole("group", { name: "Depth" })).getAllByRole("radio");
 
@@ -132,7 +151,7 @@ describe("Home", () => {
       const radio = depthRadio(level.name);
       expect(radio).toBe(radios[index]);
       const cost = ["< $0.01", "$0.06", "$0.20", "$0.60", "$3.50"][index] ?? "";
-      if (level.depth === 2 || level.depth === 3) {
+      if (level.depth <= 3) {
         expect(radio).toBeEnabled();
         expect(radio).toHaveAccessibleDescription(`${level.structure} · estimated ${cost}`);
       } else {
@@ -161,6 +180,7 @@ describe("Home", () => {
     vi.mocked(listRecentCourses).mockResolvedValue([
       course("b", { depth: 2, status: "planning", title: null }),
       course("a"),
+      course("q", { depth: 1 }),
     ]);
     await renderHome();
 
@@ -169,8 +189,11 @@ describe("Home", () => {
     expect(items.map((item) => item.textContent)).toEqual([
       "query of b Explainer · planning",
       "Title of a Lesson · ready",
+      "Title of q Quick direct answer · ready",
     ]);
     expect(screen.getByRole("link", { name: "query of b" })).toHaveAttribute("href", "/course/b");
+
+    expect(screen.getByRole("link", { name: "Title of q" })).toHaveAttribute("href", "/answer/q");
 
     fireEvent.click(screen.getByRole("link", { name: "Title of a" }));
     expect(await screen.findByText("Reading a")).toBeInTheDocument();
@@ -213,13 +236,15 @@ describe("Home", () => {
   it("selects an enabled depth with Alt and its number", async () => {
     await renderHome();
 
+    pressAlt(1);
+    expect(depthRadio("Quick direct answer")).toBeChecked();
     pressAlt(2);
     expect(depthRadio("Explainer")).toBeChecked();
     pressAlt(3);
     expect(depthRadio("Lesson")).toBeChecked();
   });
 
-  it.each([1, 4, 5])("ignores Alt+%i while that depth is disabled", async (digit) => {
+  it.each([4, 5])("ignores Alt+%i while that depth is disabled", async (digit) => {
     await renderHome();
     pressAlt(digit);
     expect(depthRadio("Lesson")).toBeChecked();

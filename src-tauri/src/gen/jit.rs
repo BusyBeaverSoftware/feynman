@@ -11,7 +11,9 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::lesson::{self, LessonOutcome};
-use super::orchestrator::{run_generation, save_lesson, Progress, ProgressPhase, Run};
+use super::orchestrator::{
+    run_generation, run_quick_answer, save_lesson, Progress, ProgressPhase, QuickText, Run, TEXT_EVENT,
+};
 use super::plan::{generate_plan, PlanOutcome};
 use super::validate_ipc::{IpcValidator, PendingValidations};
 use super::{LessonValidator, Phase};
@@ -29,6 +31,7 @@ const EVENT: &str = "gen://progress";
 const CANCELLED: &str = "Generation was cancelled";
 
 type Emit = dyn Fn(Progress) + Send + Sync;
+type EmitText = dyn Fn(QuickText) + Send + Sync;
 
 /// What a background generation works with.
 #[derive(Clone)]
@@ -37,6 +40,8 @@ pub struct Context {
     pub client: Arc<dyn AiClient>,
     pub validator: Arc<dyn LessonValidator>,
     pub emit: Arc<Emit>,
+    /// Reports the streaming text of a depth-1 answer.
+    pub emit_text: Arc<EmitText>,
     pub http: MediaHttp,
     pub imagegen: Arc<dyn ImageGenerator>,
     pub emit_media: Arc<resolve::Emit<'static>>,
@@ -52,6 +57,12 @@ impl Context {
         let http = app.state::<MediaHttp>().inner().clone();
         let imagegen = Arc::clone(&app.state::<ImageGen>().inner().0);
         let emit_media = resolve::emitter(app.clone());
+        let text_app = app.clone();
+        let emit_text = move |text: QuickText| {
+            if let Err(error) = text_app.emit(TEXT_EVENT, text) {
+                eprintln!("feynman: could not emit {TEXT_EVENT}: {error}");
+            }
+        };
         let emit = move |progress: Progress| {
             let done = (progress.phase == ProgressPhase::Done)
                 .then(|| progress.lesson_id.clone())
@@ -73,6 +84,7 @@ impl Context {
             client: Arc::clone(&ai.0),
             validator,
             emit: Arc::new(emit),
+            emit_text: Arc::new(emit_text),
             http,
             imagegen,
             emit_media: Arc::new(emit_media),
@@ -283,6 +295,8 @@ pub async fn run_course_lesson(
 
 /// One background generation.
 enum Job {
+    /// The only lesson of a depth-1 course.
+    Quick { lesson_id: String, query: String },
     /// The only lesson of a depth-2/3 course.
     Whole {
         lesson_id: String,
@@ -325,7 +339,9 @@ fn spawn_images(context: &Context, lesson_id: &str) {
 impl Job {
     fn lesson_id(&self) -> Option<&str> {
         match self {
-            Job::Whole { lesson_id, .. } | Job::CourseLesson { lesson_id } => Some(lesson_id),
+            Job::Quick { lesson_id, .. } | Job::Whole { lesson_id, .. } | Job::CourseLesson { lesson_id } => {
+                Some(lesson_id)
+            }
             Job::Plan { .. } => None,
         }
     }
@@ -336,9 +352,14 @@ impl Job {
             client,
             validator,
             emit,
+            emit_text,
             ..
         } = context;
         match self {
+            Job::Quick { lesson_id, query } => {
+                run_quick_answer(db, &**client, &**emit, &**emit_text, course_id, &lesson_id, &query).await;
+                Then::Nothing
+            }
             Job::Whole {
                 lesson_id,
                 query,
@@ -498,7 +519,7 @@ impl Generations {
         }
     }
 
-    /// Generates a course that was just created: its lesson at depth 2/3, its plan at depth 4/5.
+    /// Generates a course that was just created: its lesson at depth 1 to 3, its plan at depth 4/5.
     pub(super) fn start_course(
         &self,
         context: &Context,
@@ -512,10 +533,14 @@ impl Generations {
             Some(lesson_id) => {
                 // Before the task runs, so that cancelling it at once still finds it `generating`.
                 with_conn(&context.db, |conn| repo_lessons::claim_lesson(conn, &lesson_id))?;
-                Job::Whole {
-                    lesson_id,
-                    query,
-                    depth,
+                if depth == 1 {
+                    Job::Quick { lesson_id, query }
+                } else {
+                    Job::Whole {
+                        lesson_id,
+                        query,
+                        depth,
+                    }
                 }
             }
             None => Job::Plan { query, depth },
@@ -684,6 +709,7 @@ mod tests {
                 client,
                 validator: Arc::new(Accepting),
                 emit: Arc::new(move |progress| seen.lock().expect("lock").push(progress)),
+                emit_text: Arc::new(|_| {}),
                 http: MediaHttp::new(),
                 imagegen: Arc::new(FakeGenerator::unconfigured()),
                 emit_media: Arc::new(|_| {}),

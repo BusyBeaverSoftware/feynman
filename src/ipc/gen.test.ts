@@ -5,7 +5,7 @@ import { defaultSandboxFactory } from "../labs/iframe";
 import tooMany from "../lesson/fixtures/lesson.d2.too-many-activities.json";
 import lesson from "../lesson/fixtures/lesson.d2.json";
 import * as validate from "../lesson/validate";
-import { installLessonValidator, onProgress, startGeneration } from "./gen";
+import { installLessonValidator, onProgress, onQuickText, startGeneration } from "./gen";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -39,6 +39,17 @@ describe("generation IPC", () => {
 
     expect(listen).toHaveBeenCalledWith("gen://progress", expect.any(Function));
     expect(callback).toHaveBeenCalledWith(progress);
+  });
+
+  it("passes each quick-text event's payload to the callback", async () => {
+    const callback = vi.fn();
+    const text = { courseId: "c", text: "Light has" };
+
+    await onQuickText(callback);
+    emit(text);
+
+    expect(listen).toHaveBeenCalledWith("gen://quick-text", expect.any(Function));
+    expect(callback).toHaveBeenCalledWith(text);
   });
 
   it.each([
