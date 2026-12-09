@@ -4,11 +4,13 @@ import { App } from "./App";
 import { SHORTCUTS } from "./keyboard/shortcuts";
 import { getCourse, listCourses, listRecentCourses } from "./ipc/db";
 import { onProgress } from "./ipc/gen";
+import { countDueCards, listReviewSession } from "./ipc/review";
 import { hasSecret } from "./ipc/secrets";
 import { getSettings } from "./ipc/settings";
 
 vi.mock("./ipc/db");
 vi.mock("./ipc/gen");
+vi.mock("./ipc/review");
 vi.mock("./ipc/secrets");
 vi.mock("./ipc/settings");
 
@@ -18,6 +20,8 @@ describe("App shell", () => {
     vi.mocked(hasSecret).mockResolvedValue(true);
     vi.mocked(listRecentCourses).mockResolvedValue([]);
     vi.mocked(listCourses).mockResolvedValue([]);
+    vi.mocked(countDueCards).mockResolvedValue(0);
+    vi.mocked(listReviewSession).mockResolvedValue([]);
     // Left loading: this test is about the routes.
     vi.mocked(getSettings).mockReturnValue(new Promise(() => undefined));
   });
@@ -52,7 +56,7 @@ describe("App shell", () => {
     render(<App />);
     const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
 
-    expect(links).toEqual(["Home", "Library", "Settings"].map((name) => screen.getByRole("link", { name })));
+    expect(links).toEqual(["Home", "Library", "Review", "Settings"].map((name) => screen.getByRole("link", { name })));
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(links[1]).not.toHaveAttribute("aria-current");
     expect(links[2]).not.toHaveAttribute("aria-current");
@@ -76,6 +80,7 @@ describe("App shell", () => {
     const order = [
       screen.getByRole("link", { name: "Home" }),
       screen.getByRole("link", { name: "Library" }),
+      screen.getByRole("link", { name: "Review" }),
       screen.getByRole("link", { name: "Settings" }),
       screen.getByRole("textbox", { name: "What do you want to learn?" }),
       screen.getByRole("radio", { name: "Explainer" }),
@@ -140,5 +145,22 @@ describe("App shell", () => {
     await waitFor(() => {
       expect(queryBox()).toHaveFocus();
     });
+  });
+
+  it.each(["", "#/settings", "#/course/course-1"])("opens Review on Ctrl+R from %j, without a reload", async (hash) => {
+    vi.mocked(onProgress).mockResolvedValue(() => undefined);
+    vi.mocked(getCourse).mockReturnValue(new Promise(() => undefined));
+    window.location.hash = hash;
+    render(<App />);
+
+    // preventDefault is what keeps the webview from reloading.
+    expect(fireEvent.keyDown(document.body, { key: "r", ctrlKey: true })).toBe(false);
+    expect(await screen.findByText("Nothing is due for review.")).toBeInTheDocument();
+  });
+
+  it("has a Review entry in the rail", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("link", { name: /Review/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Review" })).toBeInTheDocument();
   });
 });

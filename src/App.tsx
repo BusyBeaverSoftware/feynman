@@ -5,12 +5,14 @@ import { useShortcut } from "./keyboard/useShortcut";
 import { Course } from "./screens/Course";
 import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
+import { Review } from "./screens/Review";
 import { Settings } from "./screens/Settings";
 
 // Only the screens that exist; Review and Progress add themselves.
 const RAIL_ENTRIES = [
   { to: "/", icon: "⌂", label: "Home" },
   { to: "/library", icon: "☰", label: "Library" },
+  { to: "/review", icon: "↻", label: "Review" },
   { to: "/settings", icon: "⚙", label: "Settings" },
 ];
 
@@ -24,6 +26,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/library" element={<Library />} />
+          <Route path="/review" element={<Review />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/course/:courseId/:lessonId?" element={<Course />} />
         </Routes>
@@ -43,6 +46,9 @@ function AppShortcuts() {
   });
   // The state is new on every press; Home focuses its query box when it changes.
   useShortcut("focus-query", () => void navigate("/", { state: { focusQuery: Date.now() } }));
+
+  // The press is prevented, which keeps the webview from reloading.
+  useShortcut("open-review", () => void navigate("/review"));
 
   return (
     helpOpen && (
