@@ -8,6 +8,7 @@ import { mcqPlugin } from "./mcq";
 import { orderingPlugin } from "./ordering";
 import { shortAnswerPlugin } from "./short_answer";
 import { simulationLabPlugin } from "./simulation_lab";
+import { teachBackPlugin } from "./teach_back";
 
 export type AnyActivityPlugin = ActivityPlugin<ActivityContentBase<string>, unknown>;
 
@@ -27,6 +28,7 @@ export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [
   definePlugin(categorizePlugin),
   definePlugin(matchingPlugin),
   definePlugin(orderingPlugin),
+  definePlugin(teachBackPlugin),
   definePlugin(simulationLabPlugin),
 ];
 

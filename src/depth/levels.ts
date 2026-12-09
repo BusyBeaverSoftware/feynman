@@ -28,6 +28,7 @@ const LESSON_TYPES = [
   "categorize",
   "matching",
   "ordering",
+  "teach_back",
   "simulation_lab",
 ];
 

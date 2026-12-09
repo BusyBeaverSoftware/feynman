@@ -25,6 +25,7 @@ describe("DEPTH_LEVELS", () => {
     "categorize",
     "matching",
     "ordering",
+    "teach_back",
     "simulation_lab",
   ];
 

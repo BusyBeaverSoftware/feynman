@@ -117,6 +117,46 @@ The first six bullets are rules that #37's generation guide must state.
 - **A self-grade is penalised for the hints used at Check**, not ones revealed afterwards.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
 
+## #75 cost metering and estimates (2026-12-08)
+
+- **Prices, USD per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-08** (`ai/pricing.rs`):
+
+  | Model | Input | Output | Cache read | Cache write (5 min) |
+  |---|---|---|---|---|
+  | `claude-opus-5-5` | 4 | 20 | 0.20 | 5 |
+  | `claude-sonnet-5-5` | 2 | 10 | 0.10 | 2.50 |
+  | `claude-haiku-5-5` | 0.10 | 0.50 | 0.01 | 0.125 |
+
+- **Haiku is priced at its tier for prompts up to 100,000 tokens.** Longer prompts cost 5 times as much; the grader's prompts are expected to be far shorter, and the issue's price shape has one tier.
+- **PLACEHOLDER: the per-depth token counts**, chosen to meet the spec's estimates with the default models, not measured. Input / output per call:
+
+  | Depth | Calls | Estimate |
+  |---|---|---|
+  | 1 | writer 1,000 / 900 | $0.011 |
+  | 2 | planner 2,500 / 2,500 | $0.06 |
+  | 3 | planner 5,000 / 9,000 | $0.20 |
+  | 4 | planner 3,000 / 4,000; 4 × writer 6,000 / 11,500 | $0.60 |
+  | 5 | planner 5,000 / 12,000; 20 × writer 10,000 / 12,000 | $3.06 |
+
+- **`estimate_cost` rejects a depth outside 1–5.** An estimate of $0 would skip the confirmation.
+- **No .deb rebuild or version bump.** Nothing a user sees changed; #22 adds the UI.
+## #41 teach-back plugin (2026-12-08)
+
+- **`GradeResult.misconceptions?` is added to the spec'd contract.** The spec stores misconceptions in `result_json`, which is the serialised `GradeResult`.
+- **A `pending` teach-back says "Saved. It will be graded the next time Feynman is online."** The spec gives no wording. A failed grader call says the same. Saving the attempt is #8 and re-grading it is #61, so until both land the words promise more than the app does.
+- **With no forbidden terms, the plainness criterion asks for plain words and defined technical terms**, since there is no list to give the grader.
+- **A jargon phrase is found even when the response breaks it across lines.** Any run of whitespace matches the spaces in a term.
+- **No .deb rebuild or version bump.** The app shell does not mount any activity yet.
+## #8 lesson reader and saved attempts (2026-12-08)
+
+- **No `readerGradeContext.ts`.** The issue's stub was for the time before #39. The reader uses `createGradeContext()`, so short-answer equivalence reaches the real grader, and disposes its lab host when left.
+- **PLACEHOLDER: the confidence prompt is off (`askConfidence = false`).** The spec names no settings key for it.
+- **`lastAttempt` also carries `hintsUsed`**, so that a self-grade of a restored attempt keeps its hint penalty (#39). Revealed hints are not restored: the learner can reveal them again.
+- **A learner's override is still not saved.** There is no command to change an attempt, so a reopened course shows the grade first saved.
+- **A save failure shows at the top of the reader** and clears when the next save starts.
+- **A failed lesson shows the reason only if its `failed` event was seen.** The lesson row does not keep it.
+- **No .deb rebuild or version bump.** Nothing in the UI leads to the reader until Home (#73).
+- **The plan file stays `status: todo`.** #73 had not merged, and the issue leaves the status to it.
 ## #38 simulation-lab runtime (2026-12-08)
 
 Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are for the View and registration, in #88.

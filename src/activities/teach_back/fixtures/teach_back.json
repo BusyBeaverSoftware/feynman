@@ -1,0 +1,21 @@
+{
+  "type": "teach_back",
+  "key": "explain-photosynthesis",
+  "prompt": "Explain photosynthesis to a curious 12-year-old.",
+  "objectiveKeys": ["explain-photosynthesis"],
+  "difficulty": 3,
+  "bloom": "understand",
+  "points": 10,
+  "hints": ["Start with what a plant takes in and what it gives out."],
+  "explanation": "Plants use light to turn water and carbon dioxide into sugar, releasing oxygen.",
+  "estimatedSeconds": 300,
+  "concept": "photosynthesis",
+  "audience": "a curious 12-year-old",
+  "mustCover": [
+    "light supplies the energy",
+    "water and carbon dioxide are the ingredients",
+    "the plant makes sugar and releases oxygen"
+  ],
+  "forbiddenJargon": ["chloroplast", "ATP", "light-dependent reaction"],
+  "wordRange": [80, 250]
+}
