@@ -270,6 +270,17 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **A reopened lesson shows a score whenever every item has a non-pending attempt,** even if Submit was never pressed. After a half-finished retake it mixes old and new attempts.
 - **Try again on an item after submitting updates the shown score** at once.
 - **The pass check allows for floating-point rounding** (`1e-9`), so a score exactly at the threshold passes.
+Taken with part 2 (#100). The first five are the Planner's assumptions 2 to 6 on #18.
+
+- **Lesson 1 starts as soon as the plan is saved,** counted as an opened lesson, so lesson 2 is pre-fetched after it.
+- **A pre-fetch does not chain.** Only an opened lesson pre-fetches the next one. Opening a lesson that is ready or generating makes sure the next one is pre-fetched.
+- **A pre-fetch only starts a `pending` lesson.** A `failed` one waits for Retry (#20), so failures do not keep costing money.
+- **Cancelling** puts a depth-4/5 lesson back to `pending`; a cancelled plan, or a cancelled depth-2/3 lesson with its course, is `failed`. Each writes a "cancelled" log row and sends a `failed` event with "Generation was cancelled".
+- **A failed depth-4/5 lesson fails only that lesson.** The course stays `ready`.
+- **A plan is saved only while its course is `planning`,** so a plan that arrives as it is cancelled cannot bring the course back.
+- **Cancelling a course with nothing in flight does nothing:** no log row and no event.
+- **The just-in-time code and the registry are in `gen/jit.rs`.**
+- **No .deb rebuild or version bump.** Home still offers only depths 2 and 3.
 
 ## #30 review cards and FSRS scheduling (2026-12-08)
 
