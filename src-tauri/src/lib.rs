@@ -11,7 +11,7 @@ pub mod settings;
 
 use std::sync::Arc;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 /// Starts the app. All persistent state lives under the identifier's app-data directory:
 /// `com.feynman.app.dev` for dev builds (tauri.conf.json) and `com.feynman.app` for the
@@ -27,7 +27,28 @@ pub fn run() {
             // Whatever was resolving these stopped with the last run.
             db::repo_media::fail_stale_pending(&*db.conn()?, "image")?;
             app.manage(db.clone());
-            app.manage(media::commands::Resolver(Arc::new(media::commands::NoResolver)));
+            // Piper may be missing: the app still starts, and each narration row then fails.
+            let resource_dir = app.path().resource_dir().ok();
+            let handle = app.handle().clone();
+            let queue = media::narrate::NarrationQueue::start(media::narrate::Narrator {
+                db: db.clone(),
+                engines: Arc::new(media::narrate::PiperFactory::locate(resource_dir.as_deref())),
+                voices_url: media::voice::VOICES_URL.to_owned(),
+                emit: Arc::new(move |row| {
+                    if let Err(error) = handle.emit(media::narrate::Narrator::EVENT, row) {
+                        eprintln!("feynman: could not emit {}: {error}", media::narrate::Narrator::EVENT);
+                    }
+                }),
+            });
+            if settings::load(&*db.conn()?)?.tts_auto_narrate {
+                queue.enqueue_pending(&db)?;
+            }
+            app.manage(queue.clone());
+            app.manage(media::commands::Resolver(Arc::new(media::narrate::KindResolver {
+                db: db.clone(),
+                queue,
+                other: Arc::new(media::commands::NoResolver),
+            })));
             let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
             app.manage(secrets::Secrets(Arc::clone(&store)));
             let http = Arc::new(ai::client::HttpClient::new(store));
@@ -65,6 +86,7 @@ pub fn run() {
             media::commands::list_lesson_media,
             media::commands::read_media,
             media::commands::retry_media,
+            media::commands::narrate_lesson,
             gen::orchestrator::start_generation,
             gen::jit::generate_lesson,
             gen::jit::cancel_generation,

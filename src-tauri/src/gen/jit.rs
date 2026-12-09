@@ -19,6 +19,7 @@ use crate::ai::prompts::course_lesson_system;
 use crate::ai::{Ai, AiClient, AiRequest, Effort, Role};
 use crate::db::commands::with_conn;
 use crate::db::{repo_courses, repo_generation_log, repo_lessons, Db, DbError};
+use crate::media::narrate::NarrationQueue;
 use crate::settings;
 
 const EVENT: &str = "gen://progress";
@@ -40,9 +41,22 @@ impl Context {
     pub(super) fn of(app: AppHandle, ai: &Ai, pending: &Arc<PendingValidations>) -> Self {
         let db = app.state::<Db>().inner().clone();
         let validator = Arc::new(IpcValidator::new(app.clone(), Arc::clone(pending)));
+        let queue = app.state::<NarrationQueue>().inner().clone();
+        let narrate_db = db.clone();
         let emit = move |progress: Progress| {
+            let done = (progress.phase == ProgressPhase::Done)
+                .then(|| progress.lesson_id.clone())
+                .flatten();
             if let Err(error) = app.emit(EVENT, progress) {
                 eprintln!("feynman: could not emit {EVENT}: {error}");
+            }
+            // After `done`, so that the lesson shows before any narration starts.
+            if let Some(lesson_id) = done {
+                match with_conn(&narrate_db, settings::load) {
+                    Ok(settings) if settings.tts_auto_narrate => queue.enqueue_lesson(&lesson_id),
+                    Ok(_) => {}
+                    Err(error) => eprintln!("feynman: could not read the narration setting: {error}"),
+                }
             }
         };
         Self {

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use rusqlite::Connection;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 use tauri::AppHandle;
 
 use super::jit::{Context, Generations};
@@ -17,6 +17,7 @@ use crate::ai::prompts::activity_schema_version;
 use crate::ai::{Ai, AiClient, Role};
 use crate::db::commands::with_conn;
 use crate::db::{repo_activities, repo_courses, repo_generation_log, repo_lessons, repo_media, Db, DbError};
+use crate::media::speakable::speakable;
 use crate::settings;
 
 /// The longest query, in characters: the limit of the Home box.
@@ -105,6 +106,19 @@ fn image_requests(lesson: &Value) -> impl Iterator<Item = (i64, &Value)> {
         .map(|(index, block)| (index, &block["request"]))
 }
 
+/// Each narrated text block's index and speakable text. A block with nothing left to say (only
+/// code, say) is skipped.
+fn narrations(lesson: &Value) -> impl Iterator<Item = (i64, String)> + '_ {
+    let blocks = lesson["blocks"].as_array().into_iter().flatten();
+    (0..).zip(blocks).filter_map(|(index, block)| {
+        if block["kind"] != "text" || block["narrate"] != true {
+            return None;
+        }
+        let spoken = speakable(block["markdown"].as_str()?);
+        (!spoken.is_empty()).then_some((index, spoken))
+    })
+}
+
 /// Saves a generated lesson, all of it or nothing. A depth-2 or depth-3 lesson is its whole course,
 /// so it also gives the course its title and status; a depth-4/5 course has those from its plan.
 pub(super) fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, lesson: &Value) -> Result<(), DbError> {
@@ -117,6 +131,11 @@ pub(super) fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, l
     }
     for (index, request) in image_requests(lesson) {
         repo_media::insert_pending(&transaction, course_id, lesson_id, index, "image", request)?;
+    }
+    let voice = settings::load(&transaction)?.tts_voice;
+    for (index, text) in narrations(lesson) {
+        let request = json!({ "text": text, "voice": voice });
+        repo_media::insert_pending(&transaction, course_id, lesson_id, index, "narration", &request)?;
     }
     for (position, (activity, assessment_key)) in (0..).zip(activities(lesson)) {
         let kind = text(activity, "type")?;
@@ -475,6 +494,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn each_narrated_text_block_with_something_to_say_gets_a_pending_narration_row() {
+        let mut lesson = fixture(D2);
+        let blocks = lesson["blocks"].as_array_mut().expect("blocks");
+        blocks.retain(|block| block["kind"] != "image");
+        let code = json!({ "kind": "text", "markdown": "```\nlet x = 1;\n```", "narrate": true });
+        let silent = json!({ "kind": "text", "markdown": "Not read out.", "narrate": false });
+        blocks.extend([code, silent]);
+        let client = RecordedClient::new([answer(&lesson)]);
+
+        let ran = run(memory_db(), &client, &Accepting, 2).await;
+
+        let media = ran.media();
+        let expected: Vec<(i64, String)> = (0..)
+            .zip(lesson["blocks"].as_array().expect("blocks"))
+            .filter(|(_, block)| block["kind"] == "text" && block["narrate"] == true)
+            .map(|(index, block)| (index, speakable(block["markdown"].as_str().expect("markdown"))))
+            .filter(|(_, text)| !text.is_empty())
+            .collect();
+        assert_eq!(expected.len(), 3);
+        let rows: Vec<(Option<i64>, &str, &str, &Value)> = media
+            .iter()
+            .map(|m| (m.block_index, m.kind.as_str(), m.status.as_str(), &m.request_json))
+            .collect();
+        let requests: Vec<Value> = expected
+            .iter()
+            .map(|(_, text)| json!({ "text": text, "voice": "en_US-lessac-medium" }))
+            .collect();
+        let want: Vec<(Option<i64>, &str, &str, &Value)> = expected
+            .iter()
+            .zip(&requests)
+            .map(|((index, _), request)| (Some(*index), "narration", "pending", request))
+            .collect();
+        assert_eq!(rows, want, "none for the code-only or the silent block");
+        assert!(media
+            .iter()
+            .all(|m| m.lesson_id.as_deref() == Some(ran.lesson_id.as_str())));
+    }
+
+    #[tokio::test]
     async fn each_image_block_gets_a_pending_media_row_and_keeps_its_request() {
         let lesson = with_two_images();
         let client = RecordedClient::new([answer(&lesson)]);
@@ -485,6 +543,7 @@ mod tests {
         let media = ran.media();
         let rows: Vec<(&str, &str, &str, Option<i64>, &Value)> = media
             .iter()
+            .filter(|m| m.kind == "image")
             .map(|m| {
                 (
                     m.course_id.as_str(),

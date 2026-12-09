@@ -309,6 +309,7 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **The build needs `autoconf`, `automake` and `libtool`, not `cmake`:** `audiopus` 0.2 builds libopus with autotools.
 - **The Piper archive has no licence file,** so the fetch script also downloads espeak-ng's `COPYING` (GPL-3.0) from its 1.52.0 tag, pinned by sha256.
 - **`encode_ogg_opus` takes the voice-rate PCM and resamples it itself,** because `OpusHead` records the voice's rate.
+- **Pending narration rows are queued again at startup** (when `tts.autoNarrate` is on), unlike image rows, which are failed as `network`: narration works offline once its voice is downloaded (#114).
 - **tokio also has the `macros` feature** (`join!`): Piper's input is written while its output is read.
 
 ## #77 Review screen (2026-12-09)
