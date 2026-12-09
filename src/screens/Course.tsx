@@ -30,6 +30,10 @@ import { setCourseReviewEnabled } from "../ipc/review";
 import type { Activity, Attempt, Course as CourseRow, Draft, Lesson } from "../ipc/types";
 import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
 import { LessonView } from "../lesson/LessonView";
+import { NarrationBar } from "../lesson/NarrationBar";
+import { useLessonMedia } from "../lesson/useLessonMedia";
+import { useNarration } from "../lesson/useNarration";
+import { useShortcut } from "../keyboard/useShortcut";
 import { lessonSchemaForDepth, type Lesson as LessonContent } from "../lesson/schema";
 import { isGraded, recordMasteryEvidence } from "../progress/mastery";
 import { seedFromAttempts, seedReviewCards } from "../review/seed";
@@ -47,7 +51,13 @@ type Shown =
   | { kind: "generating" }
   | { kind: "failed" }
   | { kind: "unreadable" }
-  | { kind: "ready"; content: LessonContent; activities: Map<string, SavedActivity>; gradeContext: GradeContext };
+  | {
+      kind: "ready";
+      lessonId: string;
+      content: LessonContent;
+      activities: Map<string, SavedActivity>;
+      gradeContext: GradeContext;
+    };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -71,7 +81,7 @@ async function readLesson(lesson: Lesson, depth: DepthLevel, gradeContext: Grade
     }),
   );
   const activities = new Map(saved.map((activity) => [activity.row.key, activity]));
-  return { kind: "ready", content: parsed.data, activities, gradeContext };
+  return { kind: "ready", lessonId: lesson.id, content: parsed.data, activities, gradeContext };
 }
 
 function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | undefined }) {
@@ -146,6 +156,14 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       gradeContext.labs.dispose();
     };
   }, [courseId, lessonId]);
+
+  const media = useLessonMedia(shown?.kind === "ready" ? shown.lessonId : undefined);
+  const narration = useNarration(media);
+  useShortcut(
+    "narration",
+    narration.toggle,
+    narration.rows.some((row) => row.status !== "failed"),
+  );
 
   /** Saves the attempt, then counts it in its assessment's take and towards its objectives' mastery. */
   async function save(
@@ -314,7 +332,9 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
             lesson={shown.content}
             renderActivity={(activity, take) => renderActivity(activity, shown.activities, shown.gradeContext, take)}
             assessmentItem={(activity) => assessmentItem(activity, shown.activities)}
+            activeBlockIndex={narration.activeBlockIndex}
           />
+          <NarrationBar lessonId={shown.lessonId} narration={narration} />
         </>
       )}
     </main>

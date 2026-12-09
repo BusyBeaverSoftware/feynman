@@ -17,6 +17,8 @@ import {
   updateAttemptResult,
 } from "../ipc/db";
 import { onProgress, type GenerationPhase, type GenerationProgress } from "../ipc/gen";
+import { listLessonMedia, onMediaUpdated, readMedia } from "../ipc/media";
+import { getSettings, type AppSettings } from "../ipc/settings";
 import { addReviewCards, setCourseReviewEnabled } from "../ipc/review";
 import type { Activity, Attempt, Course as CourseRow, Lesson, LessonStatus } from "../ipc/types";
 import d2 from "../lesson/fixtures/lesson.d2.json";
@@ -25,6 +27,8 @@ import { Course } from "./Course";
 vi.mock("../ipc/db");
 vi.mock("../ipc/gen");
 vi.mock("../ipc/review");
+vi.mock("../ipc/media");
+vi.mock("../ipc/settings");
 // jsdom cannot lay out SVG, so the fixture's diagram is not really drawn.
 vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), parse: vi.fn(), render: vi.fn() } }));
 
@@ -116,6 +120,9 @@ beforeEach(() => {
   vi.mocked(saveAttempt).mockResolvedValue(attempt(1, ["red"]));
   vi.mocked(listObjectiveMastery).mockResolvedValue([]);
   vi.mocked(setObjectiveMastery).mockResolvedValue();
+  vi.mocked(listLessonMedia).mockResolvedValue([]);
+  vi.mocked(onMediaUpdated).mockResolvedValue(vi.fn());
+  vi.mocked(getSettings).mockResolvedValue({ "tts.autoNarrate": true } as AppSettings);
   vi.mocked(onProgress).mockImplementation((callback) => {
     emit = callback;
     return Promise.resolve(unlisten);
@@ -749,5 +756,52 @@ describe("Course assessment", () => {
       expect(screen.queryByRole("timer")).not.toBeInTheDocument();
       expect(container.textContent).not.toMatch(timing);
     }
+  });
+});
+
+describe("narration", () => {
+  it("plays with Space, marking the block being read without moving focus", async () => {
+    vi.mocked(listLessonMedia).mockResolvedValue([
+      {
+        id: "media-1",
+        courseId: course.id,
+        lessonId: "lesson-1",
+        blockIndex: 0,
+        kind: "narration",
+        status: "ready",
+        requestJson: null,
+        localPath: null,
+        remoteUrl: null,
+        source: null,
+        license: null,
+        attribution: null,
+        sha256: null,
+        failure: null,
+        mime: "audio/ogg",
+      },
+    ]);
+    vi.mocked(readMedia).mockResolvedValue(new ArrayBuffer(4));
+    URL.createObjectURL = vi.fn(() => "blob:narration");
+    URL.revokeObjectURL = vi.fn();
+    const { container } = renderReader();
+    await screen.findByRole("button", { name: "Play narration (Space)" });
+    const focused = document.activeElement;
+
+    fireEvent.keyDown(document.body, { key: " " });
+
+    expect(await screen.findByText("Reading block 1 of 1")).toBeInTheDocument();
+    const current = container.querySelectorAll('[aria-current="true"]');
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveAttribute("data-block");
+    expect((current[0] as HTMLElement).style.borderLeft).toMatch(/^4px solid currentcolor$/i);
+    expect(document.activeElement).toBe(focused);
+  });
+
+  it("shows no narration bar for a lesson without narration", async () => {
+    renderReader();
+    await screen.findByRole("heading", { level: 1 });
+    // Space keeps its default (scrolling) when there is nothing to narrate.
+    expect(fireEvent.keyDown(document.body, { key: " " })).toBe(true);
+    expect(screen.queryByRole("button", { name: /narration/i })).toBeNull();
   });
 });

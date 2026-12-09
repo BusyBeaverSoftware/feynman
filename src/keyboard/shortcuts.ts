@@ -3,7 +3,15 @@
 import type { DepthLevel } from "../activities/core/types";
 
 export type ShortcutId =
-  "focus-query" | `depth-${DepthLevel}` | "submit" | "next-block" | "prev-block" | "hint" | "help" | "open-review";
+  | "focus-query"
+  | `depth-${DepthLevel}`
+  | "submit"
+  | "next-block"
+  | "prev-block"
+  | "hint"
+  | "help"
+  | "open-review"
+  | "narration";
 
 interface Combo {
   key?: string; // KeyboardEvent.key, matched without case
@@ -78,6 +86,13 @@ export const SHORTCUTS: readonly Shortcut[] = [
     description: "Open Review",
     where: "anywhere",
   },
+  {
+    id: "narration",
+    label: "Space",
+    combo: { key: " " },
+    description: "Play / pause narration",
+    where: "reader",
+  },
   { id: "help", label: "?", combo: { key: "?" }, description: "Shortcut help overlay", where: "anywhere" },
 ];
 
@@ -100,6 +115,14 @@ const TYPING_TARGETS = 'input, textarea, select, [contenteditable]:not([contente
 /** Whether keys pressed here belong to a control, so that a shortcut without Ctrl or Alt must leave them alone. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(TYPING_TARGETS) !== null;
+}
+
+const ACTIVATION_TARGETS =
+  'button, summary, a[href], [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="option"], [role="tab"], [role="slider"]';
+
+/** Whether Space pressed here activates a control, so that a shortcut on Space must leave it alone. */
+export function isActivationTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(ACTIVATION_TARGETS) !== null;
 }
 
 /** A normalised name for a combination, such as "ctrl+alt+Digit1": two rows with the same one would clash. */

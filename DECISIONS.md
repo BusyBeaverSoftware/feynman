@@ -374,3 +374,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - The issue named the migration `003_activity_drafts.sql`, but `003_progress_views.sql` already exists, so the table is created by `004_activity_drafts.sql`. The spec's SQL block lists it as 004 (003 is noted there as the Progress views).
 - Drafts are deleted only in Rust, inside `save_attempt`'s transaction (also for a `pending` attempt); the front end has no delete command.
 - `ActivityCard` restores a draft only if it parses with the plugin's `responseSchema`; the reader passes no draft to a retaken assessment card (`take.take > 0`).
+## #115 narration bar
+
+- **Playback starts at the first narration row, or where it was paused,** not at the block focused with J/K. "From the current block" is read as "from where reading stopped".
+- **Space is enabled only while at least one narration row is not `failed`.** `useShortcut` calls `preventDefault()` before the handler runs, so a no-op handler would otherwise remove Space's page scroll in lessons with nothing to narrate.
+- **`useShortcut` skips events already `defaultPrevented`, and Space on an activation target** (`isActivationTarget`). Flashcards Flip and ordering lift/drop keep Space; a focused button is clicked once.
+- **"Reading block i of n" counts narration rows,** not all lesson blocks. When paused part-way it keeps that text.
+- **Version bump, `make deb` and the manual `.deb` and offline checks are outstanding, waiting on the owner.** Do not bump on this branch: `scripts/bump-version.sh` makes its own commit, and #105 (4e47f50) already bumps to 0.2.0. Run it on main after merge. Outstanding: .deb under 80 MB; `dpkg -c` lists executable `usr/lib/feynman/piper/piper` and no `.onnx`; after install a new depth-2 lesson's narration becomes ready unaided; offline, narration plays, highlight follows and Space toggles; one file ≤ 0.3 MB/min; Ogg Opus plays from a blob URL in WebKitGTK, and `play()` is allowed after `await readMedia`. Then set ISSUE-028 to `done` (it stays `todo` until then).
