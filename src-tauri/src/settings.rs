@@ -300,6 +300,7 @@ mod tests {
             effort: Role::Writer.default_effort(),
             system: "system".to_owned(),
             user: "user".to_owned(),
+            images: vec![],
             schema: None,
         };
         ai.0.send(request, &|_| {}).await.expect("replayed");

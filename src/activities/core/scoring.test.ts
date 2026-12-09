@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyHintPenalty, lcsRatio, outcomeFor } from "./scoring";
+import { applyHintPenalty, lcsRatio, outcomeFor, rubricScore } from "./scoring";
 
 describe("applyHintPenalty", () => {
   it.each([
@@ -43,5 +43,20 @@ describe("lcsRatio", () => {
     ["an answer when none is expected", [], ["a"], 0],
   ])("handles %s", (_name, expected, actual, ratio) => {
     expect(lcsRatio(expected, actual)).toBe(ratio);
+  });
+});
+
+describe("rubricScore", () => {
+  const rubric = [
+    { key: "a", points: 3 },
+    { key: "b", points: 1 },
+  ];
+  it("weights met, partial and not met by points", () => {
+    expect(rubricScore(rubric, { a: "met", b: "met" })).toBe(1);
+    expect(rubricScore(rubric, { a: "partial", b: "met" })).toBeCloseTo(2.5 / 4);
+  });
+  it("counts a missing level as not met", () => {
+    expect(rubricScore(rubric, { a: "met" })).toBeCloseTo(3 / 4);
+    expect(rubricScore(rubric, {})).toBe(0);
   });
 });

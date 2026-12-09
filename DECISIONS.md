@@ -235,6 +235,12 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **No shortcut acts from inside the help overlay,** which is modal: Tab stays on Close, and Escape or Close dismisses it.
 - **The overlay has only the layout it needs to cover the window.** Theme and focus-ring styling are #11.
 
+## #19 Library screen (2026-12-08)
+
+- **Only a `ready` course can be archived**, so Restore always knows the earlier status. Failed and still-generating courses can be deleted instead.
+- **The rows are not re-sorted or reloaded after Archive or Restore;** the status changes in place.
+- **A failed delete leaves the confirmation open,** so it can be tried again.
+
 ## #24 lesson media, part 1: the foundation (#102) (2026-12-08)
 
 - **A media row is linked to its block by `(lesson_id, block_index)`, and `content_json` keeps the request** (DEC-42). Saved lessons still match the block schema. Rows saved before this have no link and get no data migration (pre-1.0).
@@ -262,6 +268,20 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **A plan call reports the `Writing` and `Validating` phases.** The caller knows it is planning, so there is no new `Phase` variant.
 - **KaTeX's stylesheet is imported in `main.tsx`**, not `Markdown.tsx`: `npm run gen:schemas` loads the latter in Node, which cannot load CSS.
 - **No .deb rebuild or version bump.** Nothing a user sees changed.
+
+## #24 image pick and storage (#104, 2026-12-08)
+
+- **Values:** a thumbnail over 5 MB (5 × 1024 × 1024 bytes), the API's per-image limit, is dropped. The grader is asked at effort `low`. Up to 4 candidates (#103), 10 results from each source, 20 s per request.
+- **The stored file is the thumbnail,** for Openverse too: `store_url` (the original) is not downloaded.
+- **`remote_url` is the page that describes the image** (`page_url`), not the file's address, so an attribution can link to its source.
+- **`no_match` means the search worked and nothing fits;** every other failure is `network`, so it can be retried. That includes a missing API key, a grader refusal and a disk error: the column allows no other reason.
+- **A thumbnail's `Content-Type` and magic bytes must name the same type** (jpeg, png, gif or webp).
+- **`media://updated` carries the whole row (#102) plus `mediaId`,** which covers the fields #104 lists.
+- **Images are resolved in the generation's own background task,** after it reports Done.
+- **No .deb rebuild or version bump.** The lesson reader shows no images until part 4.
+- **The plan file for ISSUE-024 stays `status: todo`** until part 4.
+
+## #18 just-in-time lessons (#100)
 
 ## #29 assessment scores and objective mastery (2026-12-08)
 
@@ -324,3 +344,17 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **Space, 1–4 and S are the screen's own keys,** one listener in `Review.tsx`, not rows of `shortcuts.ts` (like the keys inside an activity). They skip typing targets and any modifier. Ctrl+R is the only new row (`open-review`).
 - **After revealing, focus moves to the back of the card** (not a rating button), so a second Space cannot rate. After a rating or a suspend, focus goes to the next card's Show answer button.
 - **A failed due count on Home hides the link** instead of showing an error; Review stays in the rail.
+
+## #42a project plugin (2026-12-09)
+
+- **A code deliverable is a plain monospace `<textarea>`** with an optional "Language" text input (user decision on #42). #37 (code lab) replaces it with the shared CodeMirror editor.
+- **No self-grade checklist for projects.** The plugin has no `selfGrade`, so after Disagree `ActivityCard` shows its generic three-way choice.
+- **Pending message:** "Couldn't reach the grader. Your project will be graded the next time Feynman starts online." The result is `pending` with `canDispute`, and `regradePending` re-grades it; there is no "Mark it myself" offer.
+- **Scoring is uncapped:** `rubricScore` in `core/scoring.ts` is Σ(points × weight) / Σpoints; free response keeps its own 0.5 cap on top of it.
+- **File deliverables are stubbed:** the grader request says "(file deliverables are not supported yet)", the View says "File upload is not available yet." and `canSubmit` ignores them, until #129.
+- **The milestone checklist is React state only,** so it resets when the card remounts.
+- `project` is in no depth's `allowedActivityTypes` until #130.
+## #24 image work is detached from generation (#104, review round 1)
+
+- Both job kinds that save a lesson with image requests (`Job::Whole`, `Job::CourseLesson`) call `spawn_images` in `gen/jit.rs` after the lesson's `Done`. It is an untracked task: it is not in `Generations`, so `cancel_generation` neither aborts it nor reports a finished lesson as failed, and the next lesson's pre-fetch does not wait for it.
+- Cancelling a course therefore does not stop image lookups already started. Whether it should is a product decision for part 4.
