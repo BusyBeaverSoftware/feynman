@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ulid::Ulid;
 
+use super::repo_lessons::insert_lesson;
 use super::{expect_row, new_id, now_iso, parse_json, query_all, query_by_id, DbError};
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -81,6 +82,37 @@ pub fn set_course_title_and_plan(
     expect_row(changed, id)
 }
 
+/// Saves the plan of a course that is still `planning`, all of it or nothing: its title and
+/// `plan_json`, status `ready` and one `pending` row per planned lesson. Returns their ids in
+/// reading order.
+pub fn save_plan(conn: &Connection, course_id: &str, plan: &Value) -> Result<Vec<String>, DbError> {
+    let text = |value: &Value| {
+        value["title"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| DbError::Invalid("the course plan has a part without a title".to_owned()))
+    };
+    let items = |value: &Value| value.as_array().cloned().unwrap_or_default();
+
+    let transaction = conn.unchecked_transaction()?;
+    // A plan that was cancelled must not come back.
+    if get_course(&transaction, course_id)?.status != "planning" {
+        return Err(DbError::Invalid("the course is not being planned".to_owned()));
+    }
+    set_course_title_and_plan(&transaction, course_id, &text(plan)?, Some(plan.clone()))?;
+    set_course_status(&transaction, course_id, "ready")?;
+    let mut ids = Vec::new();
+    for (module_index, module) in (0..).zip(items(&plan["modules"])) {
+        for (lesson_index, lesson) in (0..).zip(items(&module["lessons"])) {
+            let title = text(&lesson)?;
+            let row = insert_lesson(&transaction, course_id, module_index, lesson_index, &title, "planned")?;
+            ids.push(row.id);
+        }
+    }
+    transaction.commit()?;
+    Ok(ids)
+}
+
 pub fn touch_course_opened(conn: &Connection, id: &str) -> Result<(), DbError> {
     let changed = conn.execute(
         "UPDATE courses SET last_opened_at = ?2 WHERE id = ?1",
@@ -124,7 +156,7 @@ mod tests {
     use super::*;
     use crate::db::repo_activities::insert_activity;
     use crate::db::repo_attempts::{save_attempt, tests::new_attempt};
-    use crate::db::repo_lessons::insert_lesson;
+    use crate::db::repo_lessons::list_lessons;
     use crate::db::test_support::{memory_db, TempDir};
 
     #[test]
@@ -161,6 +193,53 @@ mod tests {
         assert_eq!(course.title.as_deref(), Some("Optics"));
         assert_eq!(course.plan_json, Some(plan));
         assert!(course.last_opened_at.is_some());
+    }
+
+    #[test]
+    fn a_saved_plan_has_one_pending_planned_lesson_per_entry_in_order() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let id = create_course(&conn, "q", 5).expect("created").id;
+        let plan: Value =
+            serde_json::from_str(include_str!("../../../src/lesson/fixtures/course-plan.d5.json")).expect("fixture");
+
+        let ids = save_plan(&conn, &id, &plan).expect("saved");
+
+        let course = get_course(&conn, &id).expect("read");
+        assert_eq!(course.status, "ready");
+        assert_eq!(course.title.as_deref(), plan["title"].as_str());
+        assert_eq!(course.plan_json, Some(plan.clone()));
+        let lessons = list_lessons(&conn, &id).expect("listed");
+        assert_eq!(lessons.iter().map(|lesson| lesson.id.clone()).collect::<Vec<_>>(), ids);
+        let places: Vec<(i64, i64)> = lessons.iter().map(|l| (l.module_index, l.lesson_index)).collect();
+        let expected: Vec<(i64, i64)> = (0..3).flat_map(|m| (0..3).map(move |l| (m, l))).collect();
+        assert_eq!(places, expected);
+        for lesson in &lessons {
+            let module = usize::try_from(lesson.module_index).expect("index");
+            let index = usize::try_from(lesson.lesson_index).expect("index");
+            let planned = &plan["modules"][module]["lessons"][index];
+            assert_eq!(Some(lesson.title.as_str()), planned["title"].as_str());
+            assert_eq!((lesson.status.as_str(), lesson.kind.as_str()), ("pending", "planned"));
+        }
+    }
+
+    #[test]
+    fn a_plan_that_cannot_be_saved_leaves_nothing_behind() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let untitled_lesson = json!({ "title": "t", "modules": [{ "lessons": [{ "title": "a" }, {}] }] });
+        let id = create_course(&conn, "q", 4).expect("created").id;
+
+        let result = save_plan(&conn, &id, &untitled_lesson);
+
+        assert!(matches!(result, Err(DbError::Invalid(_))));
+        let course = get_course(&conn, &id).expect("read");
+        assert_eq!((course.status.as_str(), course.title), ("planning", None));
+        assert!(list_lessons(&conn, &id).expect("listed").is_empty());
+
+        set_course_status(&conn, &id, "failed").expect("status");
+        let result = save_plan(&conn, &id, &json!({ "title": "t", "modules": [] }));
+        assert!(matches!(result, Err(DbError::Invalid(_))));
     }
 
     #[test]
