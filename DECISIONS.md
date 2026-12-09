@@ -85,6 +85,10 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
 
+## #78 navigation guard (2026-12-08)
+
+- **External links must open in the system browser.** The guard sees main-frame navigations too, so later features that show external links (image attribution, #24) cannot navigate the webview to them.
+- **No .deb rebuild or version bump.** The app has no external links, so nothing a user sees changed.
 ## #35 JavaScript and TypeScript lab runtime (2026-12-08)
 
 The first six bullets are rules that #37's generation guide must state.
