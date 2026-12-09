@@ -45,6 +45,15 @@ const PRICES: [(&str, ModelPrice); 3] = [
     ),
 ];
 
+/// PLACEHOLDER: USD for one 1024×1024 generated image. The image model is user-configured
+/// (`media.imageModel`) and the spec names no price, so every model is charged this (DECISIONS.md #26).
+pub const IMAGE_USD_PER_IMAGE: f64 = 0.08;
+
+/// The cost of one generated image from `model`.
+pub fn image_usd(_model: &str) -> f64 {
+    IMAGE_USD_PER_IMAGE
+}
+
 pub fn price_for(model: &str) -> Option<ModelPrice> {
     PRICES.iter().find(|(name, _)| *name == model).map(|(_, price)| *price)
 }
