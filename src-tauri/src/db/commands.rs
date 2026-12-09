@@ -12,6 +12,7 @@ use super::repo_lessons::{self, Lesson};
 use super::repo_mastery::{self, ObjectiveMastery};
 use super::repo_progress;
 use super::repo_review::{self, NewReviewCard, ReviewSessionCard};
+use super::repo_suggestions::{self, Dismissal};
 use super::{Db, DbError};
 
 /// Runs a repository function on the locked connection, with the error as text for the webview.
@@ -172,4 +173,21 @@ pub fn get_progress(db: tauri::State<'_, Db>) -> Result<repo_progress::Progress,
 #[tauri::command(async)]
 pub fn list_pending_attempts(db: tauri::State<'_, Db>) -> Result<Vec<PendingAttempt>, String> {
     with_conn(&db, repo_attempts::list_pending_attempts)
+}
+
+#[tauri::command(async)]
+pub fn dismiss_suggestion(
+    db: tauri::State<'_, Db>,
+    course_id: String,
+    objective_key: String,
+    mastery: f64,
+) -> Result<(), String> {
+    with_conn(&db, |conn| {
+        repo_suggestions::dismiss(conn, &course_id, &objective_key, mastery)
+    })
+}
+
+#[tauri::command(async)]
+pub fn list_suggestion_dismissals(db: tauri::State<'_, Db>, course_id: String) -> Result<Vec<Dismissal>, String> {
+    with_conn(&db, |conn| repo_suggestions::dismissed(conn, &course_id))
 }

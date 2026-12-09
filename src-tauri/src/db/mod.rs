@@ -14,6 +14,7 @@ pub mod repo_media;
 pub mod repo_progress;
 pub mod repo_review;
 pub mod repo_settings;
+pub mod repo_suggestions;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -22,7 +23,7 @@ use rusqlite::{Connection, Params, Row};
 use rusqlite_migration::{Migrations, M};
 use serde_json::Value;
 
-/// Every schema change, oldest first. Later ones append `007_*.sql` and so on.
+/// Every schema change, oldest first. Later ones append `009_*.sql` and so on.
 const STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/001_init.sql")),
     M::up(include_str!("../../migrations/002_media_link.sql")),
@@ -31,6 +32,7 @@ const STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/005_media_file_kind.sql")),
     M::up(include_str!("../../migrations/006_reading_time.sql")),
     M::up(include_str!("../../migrations/007_media_title.sql")),
+    M::up(include_str!("../../migrations/008_remedial.sql")),
 ];
 
 pub static MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);
@@ -173,7 +175,7 @@ mod tests {
     use super::test_support::{memory_db, TempDir};
     use super::*;
 
-    const TABLES: [&str; 12] = [
+    const TABLES: [&str; 14] = [
         "activities",
         "activity_drafts",
         "attempts",
@@ -183,9 +185,11 @@ mod tests {
         "lessons",
         "media",
         "objective_mastery",
+        "remedial_requests",
         "review_cards",
         "review_logs",
         "settings",
+        "suggestion_dismissals",
     ];
 
     fn tables(conn: &Connection) -> Vec<String> {

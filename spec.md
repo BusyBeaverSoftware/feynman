@@ -240,7 +240,15 @@ CREATE TABLE activity_drafts (activity_id TEXT PRIMARY KEY REFERENCES activities
 -- 006_reading_time.sql
 ALTER TABLE lessons ADD COLUMN reading_ms INTEGER NOT NULL DEFAULT 0;
 -- and recreates the view `progress_study_ms` so that study time also sums `lessons.reading_ms`.
+
+-- 008_remedial.sql
+CREATE TABLE suggestion_dismissals (course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  objective_key TEXT NOT NULL, mastery REAL NOT NULL, PRIMARY KEY (course_id, objective_key));
+CREATE TABLE remedial_requests (lesson_id TEXT PRIMARY KEY REFERENCES lessons(id) ON DELETE CASCADE,
+  objective_keys_json TEXT NOT NULL, misconceptions_json TEXT NOT NULL);
 ```
+
+`suggestion_dismissals.mastery` is the objective's mastery when the learner pressed **Not now**: the suggestion returns once the objective's mastery differs. `remedial_requests` holds what a `remedial` lesson was asked to repair, so that it can be written again after a failure or a cancel. A `remedial` lesson sits in its module's `lesson_index` order like any other, so `lesson_index` is not an address into `plan_json`: `repo_lessons::plan_position` gives a planned lesson's module and its rank among the module's `planned` rows, and generation reads the plan with that.
 
 Media files live at `media/<courseId>/<sha256>.<ext>` beside the database; deleting a course deletes its rows by cascade and its media directory in the same `delete_course` command. Chosen over JSON-per-course folders and an embedded document store (DEC-15). The front end never opens the database; it calls typed commands in `src/ipc/` that map one-to-one to `db/repo_*.rs` functions.
 
@@ -667,7 +675,7 @@ An **assessment** is a `Block` of kind `assessment` grouping 3–25 activities w
 
 **Mastery.** After every graded attempt, `src/progress/mastery.ts` updates each of the activity's objectives: `mastery ← 0.6 × mastery + 0.4 × score` (initial mastery 0, `evidence_count` + 1), stored in `objective_mastery`. Learner-overridden grades count the same as AI grades.
 
-**Adaptive suggestions** (depth 4–5 only, and depth 3 on request) follow the learner's choice: suggest, never act without approval (DEC-36). After an assessment is submitted, every objective with `evidence_count ≥ 2` and `mastery < 0.6` is collected; if any exist, the lesson shows a **Suggestion** card: "You seem shaky on: <objective texts>. Add a 10-minute review lesson?" with **Add lesson** and **Not now**. **Add lesson** calls `generate_remedial_lesson(courseId, objectiveKeys, misconceptions)`, a `planner` call with `lesson.d3` limited to 600–1,200 words and 3–5 activities, inserted as a `remedial` lesson immediately after the current one. **Not now** dismisses that suggestion until the objective's mastery changes. Depth 3 shows a **Help me with this** link on a failed assessment that leads to the same card.
+**Adaptive suggestions** (depth 4–5 only, and depth 3 on request) follow the learner's choice: suggest, never act without approval (DEC-36). After an assessment is submitted, every objective with `evidence_count ≥ 2` and `mastery < 0.6` is collected; if any exist, the lesson shows a **Suggestion** card: "You seem shaky on: <objective texts>. Add a 10-minute review lesson?" with **Add lesson** and **Not now**. **Add lesson** calls `generate_remedial_lesson(courseId, lessonId, objectiveKeys)` (the backend adds the grader's misconceptions for those objectives), a `planner` call with `lesson.d3` limited to 600–1,200 words and 3–5 activities, inserted as a `remedial` lesson immediately after the current one. **Not now** dismisses that suggestion until the objective's mastery changes. Depth 3 shows a **Help me with this** link on a failed assessment that leads to the same card.
 
 ### Spaced review
 
@@ -751,6 +759,7 @@ Worth having, designed for but not in v1; each fits the base contract without ch
 | DEC-45 | Project drafts in an `activity_drafts` table, deleted when an attempt is saved; user-decided (#42, 2026-12-09) | Webview localStorage (outside the database and course deletion); no drafts | user-decided | Scope & Budget » Activity: project; Platform & Stack » Local data store |
 | DEC-46 | Project files are picked with `tauri-plugin-dialog`, opened from Rust so no path crosses IPC; user-decided (#42, 2026-12-09) | HTML file input (bytes through IPC); no file deliverables | user-decided | Scope & Budget » Activity: project; Platform & Stack » Local data store |
 | DEC-47 | Reading time in a lessons.reading_ms column; counting stops after 10 minutes without input, not per block; user-decided (#135, 2026-12-09) | A per-day reading_time table; per-block 10-minute caps; no reading time in v1 | user-decided | Scope & Budget » Progress statistics; Platform & Stack » Local data store |
+| DEC-48 | A `remedial` lesson takes the next `lesson_index` in its module and the rows after it shift up by one; the plan is addressed by rank among `planned` rows (`plan_position`); dismissals and remedial requests get their own tables | A fractional or negative `lesson_index` for remedial rows; a separate list of remedial lessons; dismissals in `settings` | agent-decided | Scope & Budget » Assessments, mastery and adaptive suggestions; Platform & Stack » Local data store |
 
 ## Risks
 

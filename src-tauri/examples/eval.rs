@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use feynman_lib::ai::client::HttpClient;
 use feynman_lib::ai::{pricing, AiClient, AiError, AiRequest, BoxFuture, MessageResult, Role, Usage};
 use feynman_lib::gen::lesson::{generate_lesson_d23, LessonOutcome};
-use feynman_lib::gen::{GenError, LessonCheck, LessonValidator};
+use feynman_lib::gen::{GenError, LessonCheck, LessonProfile, LessonValidator};
 use feynman_lib::secrets::{KeyringStore, SecretName, SecretStore};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -80,7 +80,7 @@ impl AiClient for UsageMeter {
 struct PassThrough;
 
 impl LessonValidator for PassThrough {
-    fn validate<'a>(&'a self, _: &'a Value, _: u8) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
+    fn validate<'a>(&'a self, _: &'a Value, _: LessonProfile) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
         Box::pin(async { Ok(LessonCheck::default()) })
     }
 }

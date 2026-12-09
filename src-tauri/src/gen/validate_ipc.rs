@@ -11,7 +11,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::oneshot;
 
-use super::{GenError, LessonCheck, LessonValidator};
+use super::{GenError, LessonCheck, LessonProfile, LessonValidator};
 use crate::ai::BoxFuture;
 use crate::db::new_id;
 
@@ -25,6 +25,10 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 pub struct ValidateRequest {
     pub request_id: String,
     pub depth: u8,
+    /// `"remedial"` for a remedial lesson, whose limits are not a depth's; absent otherwise, so a
+    /// depth's request keeps its old shape.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<&'static str>,
     pub lesson: Value,
 }
 
@@ -67,7 +71,11 @@ impl IpcValidator {
 }
 
 impl LessonValidator for IpcValidator {
-    fn validate<'a>(&'a self, lesson: &'a Value, depth: u8) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
+    fn validate<'a>(
+        &'a self,
+        lesson: &'a Value,
+        profile: LessonProfile,
+    ) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
         Box::pin(async move {
             let request_id = new_id();
             let (sender, receiver) = oneshot::channel();
@@ -75,7 +83,8 @@ impl LessonValidator for IpcValidator {
             self.pending.lock().insert(request_id.clone(), sender);
             let sent = (self.send)(ValidateRequest {
                 request_id: request_id.clone(),
-                depth,
+                depth: profile.depth(),
+                profile: matches!(profile, LessonProfile::Remedial).then_some("remedial"),
                 lesson: lesson.clone(),
             });
             let result = match sent {
@@ -138,10 +147,26 @@ mod tests {
             pending.answer(&request.request_id, check()).expect("waiting");
             request.request_id
         };
-        let (result, request_id) = tokio::join!(validator.validate(&lesson, 3), webview);
+        let (result, request_id) = tokio::join!(validator.validate(&lesson, LessonProfile::Depth(3)), webview);
 
         assert_eq!(result.expect("answered"), check());
         assert!(pending.answer(&request_id, check()).is_err(), "answered twice");
+    }
+
+    #[tokio::test]
+    async fn a_remedial_request_names_its_profile_beside_the_schema_depth() {
+        let pending = Arc::new(PendingValidations::default());
+        let (requests, mut received) = tokio::sync::mpsc::unbounded_channel();
+        let send: SendRequest = Box::new(move |request| requests.send(request).map_err(|error| error.to_string()));
+        let validator = validator(send, &pending, Duration::from_millis(10));
+
+        let _ = validator.validate(&json!({}), LessonProfile::Remedial).await;
+
+        let request = received.recv().await.expect("a request");
+        assert_eq!(
+            serde_json::to_value(&request).expect("serializable"),
+            json!({ "requestId": request.request_id, "depth": 3, "profile": "remedial", "lesson": {} })
+        );
     }
 
     #[tokio::test]
@@ -149,7 +174,7 @@ mod tests {
         let pending = Arc::new(PendingValidations::default());
         let validator = validator(Box::new(|_| Ok(())), &pending, Duration::from_millis(10));
 
-        let result = validator.validate(&json!({}), 2).await;
+        let result = validator.validate(&json!({}), LessonProfile::Depth(2)).await;
 
         assert!(matches!(result, Err(GenError::Validator(reason)) if reason == "the lesson validator did not answer"));
         assert!(pending.lock().is_empty());
@@ -161,7 +186,7 @@ mod tests {
         let send: SendRequest = Box::new(|_| Err("no window".to_owned()));
         let validator = validator(send, &pending, Duration::from_secs(3600));
 
-        let result = validator.validate(&json!({}), 2).await;
+        let result = validator.validate(&json!({}), LessonProfile::Depth(2)).await;
 
         assert!(matches!(result, Err(GenError::Validator(reason)) if reason.ends_with("no window")));
         assert!(pending.lock().is_empty());
