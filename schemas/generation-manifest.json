@@ -45,7 +45,8 @@
         "categorize",
         "matching",
         "ordering",
-        "teach_back"
+        "teach_back",
+        "simulation_lab"
       ],
       "inlineActivities": [3, 6],
       "assessmentItems": [5, 8],
@@ -68,7 +69,8 @@
         "categorize",
         "matching",
         "ordering",
-        "teach_back"
+        "teach_back",
+        "simulation_lab"
       ],
       "inlineActivities": [2, 5],
       "assessmentItems": [3, 5],
@@ -91,7 +93,8 @@
         "categorize",
         "matching",
         "ordering",
-        "teach_back"
+        "teach_back",
+        "simulation_lab"
       ],
       "inlineActivities": [2, 5],
       "assessmentItems": [3, 5],
@@ -159,6 +162,13 @@
       "schemaVersion": 1,
       "minDepth": 3,
       "generationGuide": "Use teach_back for a core concept worth explaining in plain words: the learner explains it to a newcomer, which exposes gaps in understanding.\n- concept names what to explain. The prompt asks the learner to explain it and names the audience, without giving away the ideas to cover.\n- audience is concrete, such as \"a curious 12-year-old\" or \"a colleague from another field\".\n- mustCover lists 2 to 5 different key ideas a complete explanation includes, each a short claim that can be checked, such as \"heavier objects do not fall faster\".\n- forbiddenJargon lists 0 to 8 different technical terms the lesson used, which the learner must avoid or define. Do not list words the explanation cannot do without in plain language.\n- wordRange is [min, max] words with min smaller than max, such as [80, 250]."
+    },
+    {
+      "type": "simulation_lab",
+      "displayName": "Simulation lab",
+      "schemaVersion": 1,
+      "minDepth": 3,
+      "generationGuide": "Use simulation_lab when the learner should discover how a dynamic system behaves by changing its parameters.\n- moduleSource: plain JavaScript (no import or export) defining function init(params), function step(state, params, dt) and function draw(ctx, state, w, h). init and step return a state object, never null or a primitive. Use no network, DOM, timers, self, postMessage or globalThis.\n- draw repaints the whole canvas (w 640, h 400) with 2D context calls only.\n- params: 1 to 6 sliders. key is a JavaScript name; min < max, step > 0, initial within range.\n- dt: seconds of model time per tick, 0.001 to 1; the app runs 30 ticks per second. Keep the model stable over the whole slider range.\n- tasks: 1 to 5, weights summing to 1. check is one JavaScript expression over (state, params, t), t in seconds, e.g. \"state.y < 0.01 && t > 2\". It runs after every tick and must never throw. A task should need the learner to change a slider.\n- observationPrompt (optional): ask what the learner saw and why.\n- points 5 to 50. Explain in intro what the picture shows."
     }
   ]
 }

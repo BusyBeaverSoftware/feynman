@@ -29,6 +29,7 @@ const LESSON_TYPES = [
   "matching",
   "ordering",
   "teach_back",
+  "simulation_lab",
 ];
 
 // Depths 4 and 5 are bounds per lesson.

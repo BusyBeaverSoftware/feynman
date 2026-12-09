@@ -209,6 +209,17 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **The cost total counts finished responses only.** A response whose stream breaks reports no final usage, so what it cost is not in the total.
 - **No .deb rebuild or version bump.** The app is unchanged.
 
+## #38b simulation-lab view and registration (2026-12-08)
+
+- **A `sim-step` of 0 ticks follows every load.** It draws the first picture, and shows a module that fails to load or `init` before the learner presses Play.
+- **"Try again" reloads the simulation.** The Worker remembers what passed until it is loaded again, so the old tasks would otherwise tick themselves off. Slider values are kept.
+- **Grading or a failure pauses it**, and it stays paused. Reset does not pause a running simulation.
+- **Ticks owed past the cap of 5 are dropped**, so a slow machine runs the simulation slower rather than in bursts.
+- **A slider value is rounded to the step's decimal places, or the value's own if it has more**, so an `initial` off the step's grid still moves by exactly `step`.
+- **Wording:** "Drawing isn't available here" (from the issue), "The simulation failed: <message>", "The simulation stopped responding." for a timeout, "P plays or pauses; R resets.", and "Done" / "Not done" beside each task.
+- **Depth 5 gets `simulation_lab` too.** The issue names depths 3–4; depth 5 shares `LESSON_TYPES` with them.
+- **`npm run gen:schemas` maps `virtual:lab-sandbox` to an empty stub** (`scripts/tsconfig.gen.json`). The registry now imports a view that reaches `labs/iframe.ts`, and `tsx` has no Vite to build that module.
+- **No .deb rebuild or version bump.** No screen shows an activity or starts a generation yet (#8).
 ## #73 Home screen and left rail (2026-12-08)
 
 - **PLACEHOLDER: Home starts at depth 3 (Lesson).** The issue sets it as a stand-in; the choice is not remembered between visits.
