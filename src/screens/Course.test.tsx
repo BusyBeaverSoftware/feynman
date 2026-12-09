@@ -498,6 +498,25 @@ describe("Course assessment", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Score:");
   });
 
+  it("does not count an answer that could not be saved towards the take", async () => {
+    answeredBefore();
+    renderReader();
+    await heading();
+    fireEvent.click(screen.getByRole("button", { name: "Retake" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "yellow" } });
+    const check = screen.getAllByRole("button", { name: "Check" }).at(-1);
+    await act(async () => {
+      if (check) fireEvent.click(check);
+      await Promise.resolve();
+    });
+    vi.mocked(saveAttempt).mockRejectedValue("disk full");
+
+    await answer(/Red/);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Your answer could not be saved: disk full");
+    expect(screen.getByRole("button", { name: "Submit assessment" })).toBeDisabled();
+  });
+
   it("has no timer", async () => {
     answeredBefore();
     const { container } = renderReader();

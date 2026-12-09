@@ -123,8 +123,13 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     };
   }, [courseId, lessonId]);
 
-  /** Saves the attempt, then counts it towards the mastery of the activity's objectives. */
-  async function save(objectiveKeys: string[], envelope: AttemptEnvelope<unknown>, result: GradeResult) {
+  /** Saves the attempt, then counts it in its assessment's take and towards its objectives' mastery. */
+  async function save(
+    objectiveKeys: string[],
+    envelope: AttemptEnvelope<unknown>,
+    result: GradeResult,
+    take?: ActivityTake,
+  ) {
     setSaveFailure(undefined);
     try {
       await saveAttempt({
@@ -142,6 +147,8 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       setSaveFailure(`Your answer could not be saved: ${errorMessage(error)}`);
       return;
     }
+    // Only a stored answer counts, so the score matches the one a reopened lesson shows.
+    take?.onAttempt(result);
     if (!isGraded(result.outcome)) return;
     try {
       await recordMasteryEvidence(courseId, objectiveKeys, result.score);
@@ -193,10 +200,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
         }
         gradeContext={gradeContext}
         askConfidence={false} // PLACEHOLDER: the spec names no setting for the confidence prompt
-        onAttempt={(envelope, result) => {
-          take?.onAttempt(result);
-          return save(content.objectiveKeys, envelope, result);
-        }}
+        onAttempt={(envelope, result) => save(content.objectiveKeys, envelope, result, take)}
       />
     );
   }
