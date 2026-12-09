@@ -4,11 +4,13 @@ import { ShortcutHelp } from "./keyboard/ShortcutHelp";
 import { useShortcut } from "./keyboard/useShortcut";
 import { Course } from "./screens/Course";
 import { Home } from "./screens/Home";
+import { Review } from "./screens/Review";
 import { Settings } from "./screens/Settings";
 
 // Only the screens that exist; Library, Review and Progress add themselves.
 const RAIL_ENTRIES = [
   { to: "/", icon: "⌂", label: "Home" },
+  { to: "/review", icon: "↻", label: "Review" },
   { to: "/settings", icon: "⚙", label: "Settings" },
 ];
 
@@ -21,6 +23,7 @@ export function App() {
         <LeftRail />
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/review" element={<Review />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/course/:courseId/:lessonId?" element={<Course />} />
         </Routes>
@@ -40,6 +43,9 @@ function AppShortcuts() {
   });
   // The state is new on every press; Home focuses its query box when it changes.
   useShortcut("focus-query", () => void navigate("/", { state: { focusQuery: Date.now() } }));
+
+  // The press is prevented, which keeps the webview from reloading.
+  useShortcut("open-review", () => void navigate("/review"));
 
   return (
     helpOpen && (
