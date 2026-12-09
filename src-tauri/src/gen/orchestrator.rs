@@ -743,6 +743,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_video_block_gets_a_pending_row_only_while_videos_are_enabled() {
+        let request = json!({ "query": "how prisms work", "maxMinutes": 6, "why": "see refraction" });
+        let mut lesson = fixture(D2);
+        lesson["blocks"]
+            .as_array_mut()
+            .expect("blocks")
+            .push(json!({ "kind": "video", "request": request }));
+        let index = i64::try_from(lesson["blocks"].as_array().expect("blocks").len() - 1).expect("index");
+        for (enabled, rows) in [(true, 1), (false, 0)] {
+            let db = memory_db();
+            settings::update(&db.conn().expect("lock"), "media.videoEnabled", &json!(enabled)).expect("stored");
+            let client = RecordedClient::new([answer(&lesson)]);
+
+            let ran = run(db, &client, &Accepting, 2).await;
+
+            let videos: Vec<_> = ran.media().into_iter().filter(|m| m.kind == "video").collect();
+            assert_eq!(videos.len(), rows, "enabled: {enabled}");
+            if enabled {
+                assert_eq!(
+                    (videos[0].status.as_str(), videos[0].block_index),
+                    ("pending", Some(index))
+                );
+                assert_eq!(videos[0].request_json, request);
+            }
+        }
+    }
+
+    #[tokio::test]
     async fn the_planner_model_from_the_settings_and_the_depths_schema_are_used() {
         for (depth, lesson, schema) in [
             (2, D2, include_str!("../../../schemas/lesson.d2.json")),

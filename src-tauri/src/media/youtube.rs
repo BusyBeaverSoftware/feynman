@@ -303,3 +303,436 @@ impl MediaResolver for VideoResolver {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use serde_json::{json, Value};
+    use wiremock::matchers::{method, path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::ai::recorded::{sse_text_response, RecordedClient};
+    use crate::db::repo_media::tests::lesson;
+    use crate::db::test_support::TempDir;
+    use crate::db::{repo_courses, repo_lessons};
+    use crate::media::resolve::MediaUpdated;
+    use crate::secrets::MemoryStore;
+
+    const KEY: &str = "AIza-test-key";
+    const JPEG: &[u8] = b"\xff\xd8\xffthumb";
+    const A: &str = "aaaaaaaaaaa";
+    const B: &str = "bbbbbbbbbbb";
+
+    #[test]
+    fn durations_are_read_in_seconds() {
+        let cases = [
+            ("PT45S", Some(45)),
+            ("PT6M", Some(360)),
+            ("PT1H", Some(3_600)),
+            ("PT1H2M3S", Some(3_723)),
+            ("P1DT1M", Some(86_460)),
+            ("P0D", Some(0)),
+            ("PT0S", Some(0)),
+            ("", None),
+            ("P", None),
+            ("PT", None),
+            ("garbage", None),
+            ("PT5", None),
+            ("PT1M1H", None),
+            ("PT-1S", None),
+            ("PT1.5S", None),
+            ("P1Y", None),
+            ("PT99999999999999999999S", None),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(parse_duration(text), expected, "{text}");
+        }
+    }
+
+    fn video(id: &str, secs: u64) -> Video {
+        Video {
+            id: id.to_owned(),
+            title: id.to_owned(),
+            description: String::new(),
+            channel: String::new(),
+            duration_secs: secs,
+            thumb_url: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_video_longer_than_the_limit_or_live_is_dropped() {
+        let videos = vec![video("a", 360), video("b", 361), video("c", 0), video("d", 59)];
+
+        let kept = within(videos, 6.0);
+
+        let ids: Vec<&str> = kept.iter().map(|video| video.id.as_str()).collect();
+        assert_eq!(ids, ["a", "d"]);
+    }
+
+    fn search_body(ids: &[&str]) -> Value {
+        json!({"items": ids.iter().map(|id| json!({"id": {"kind": "youtube#video", "videoId": id}})).collect::<Vec<_>>()})
+    }
+
+    fn videos_body(server: &MockServer, items: &[(&str, &str)]) -> Value {
+        json!({"items": items.iter().map(|(id, duration)| json!({
+            "id": id,
+            "snippet": {
+                "title": format!("Title {id}"),
+                "description": "About it",
+                "channelTitle": "Some Channel",
+                "thumbnails": {
+                    "default": {"url": format!("{}/thumb/default/{id}", server.uri())},
+                    "medium": {"url": format!("{}/thumb/{id}", server.uri())},
+                },
+            },
+            "contentDetails": {"duration": duration},
+        })).collect::<Vec<_>>()})
+    }
+
+    async fn mount(server: &MockServer, at: &str, response: ResponseTemplate) {
+        Mock::given(method("GET"))
+            .and(path(at))
+            .respond_with(response)
+            .mount(server)
+            .await;
+    }
+
+    fn http(server: &MockServer) -> MediaHttp {
+        MediaHttp::with_base_urls(server.uri(), server.uri()).with_youtube_base(server.uri())
+    }
+
+    #[tokio::test]
+    async fn the_search_sends_the_documented_request_and_keeps_only_valid_ids() {
+        let server = MockServer::start().await;
+        let mut mock = Mock::given(method("GET")).and(path(SEARCH_PATH));
+        for (name, value) in [
+            ("part", "snippet"),
+            ("type", "video"),
+            ("videoEmbeddable", "true"),
+            ("safeSearch", "strict"),
+            ("maxResults", "5"),
+            ("q", "how prisms work"),
+            ("key", KEY),
+        ] {
+            mock = mock.and(query_param(name, value));
+        }
+        mock.respond_with(ResponseTemplate::new(200).set_body_json(search_body(&[A, "short", "bad id!!!!!", B])))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let ids = search(&http(&server), KEY, "how prisms work").await.expect("found");
+
+        assert_eq!(ids, [A, B]);
+    }
+
+    #[tokio::test]
+    async fn the_details_request_asks_for_snippets_and_durations_and_keeps_the_search_order() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(VIDEOS_PATH))
+            .and(query_param("part", "snippet,contentDetails"))
+            .and(query_param("id", format!("{A},{B}")))
+            .and(query_param("key", KEY))
+            .respond_with(ResponseTemplate::new(200).set_body_json(videos_body(
+                &server,
+                &[(B, "PT2M"), (A, "PT1M30S"), ("zzzzzzzzzzz", "bogus")],
+            )))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let videos = details(&http(&server), KEY, &[A.to_owned(), B.to_owned()])
+            .await
+            .expect("details");
+
+        assert_eq!(videos.iter().map(|video| video.id.as_str()).collect::<Vec<_>>(), [A, B]);
+        assert_eq!(videos[0].duration_secs, 90);
+        assert_eq!(videos[0].channel, "Some Channel");
+        assert!(
+            videos[0].thumb_url.ends_with(&format!("/thumb/{A}")),
+            "the medium thumbnail"
+        );
+    }
+
+    /// A ready course and lesson with one pending video row, and a store holding a YouTube key.
+    struct Setup {
+        _dir: TempDir,
+        db: Db,
+        course_id: String,
+        lesson_id: String,
+        media_id: String,
+        secrets: MemoryStore,
+    }
+
+    impl Setup {
+        fn new(with_key: bool) -> Self {
+            let dir = TempDir::new();
+            let db = Db::open_in_memory(&dir.0).expect("database");
+            let request = json!({"query": "how prisms work", "maxMinutes": 6, "why": "see refraction"});
+            let (course_id, lesson_id, media_id) = {
+                let conn = db.conn().expect("lock");
+                let (course, lesson) = lesson(&conn);
+                repo_courses::set_course_status(&conn, &course, "ready").expect("course ready");
+                repo_lessons::set_lesson_status(&conn, &lesson, "ready").expect("lesson ready");
+                let media = repo_media::insert_pending(&conn, &course, &lesson, 2, "video", &request).expect("row");
+                (course, lesson, media)
+            };
+            let secrets = MemoryStore::default();
+            if with_key {
+                secrets.set(SecretName::Youtube, KEY).expect("key");
+            }
+            Self {
+                _dir: dir,
+                db,
+                course_id,
+                lesson_id,
+                media_id,
+                secrets,
+            }
+        }
+
+        fn media(&self) -> Media {
+            repo_media::get(&self.db.conn().expect("lock"), &self.media_id).expect("row")
+        }
+
+        async fn resolve(&self, client: &RecordedClient, server: &MockServer) -> Vec<MediaUpdated> {
+            let events = Mutex::new(Vec::new());
+            let emit = |update| events.lock().expect("lock").push(update);
+            resolve_video(&self.db, client, &http(server), &self.secrets, &self.media_id, &emit).await;
+            events.into_inner().expect("events")
+        }
+
+        fn log(&self) -> Vec<(String, String, Option<String>)> {
+            repo_generation_log::list_logs(&self.db.conn().expect("lock"), &self.course_id)
+                .expect("log")
+                .into_iter()
+                .map(|row| (row.level, row.message, row.lesson_id))
+                .collect()
+        }
+    }
+
+    fn pick(best: &Value) -> String {
+        sse_text_response(&json!({ "bestIndex": best }).to_string(), "end_turn")
+    }
+
+    /// A server that finds `A` (5 minutes) and `B` (7 minutes), both with a JPEG thumbnail.
+    async fn serve() -> MockServer {
+        let server = MockServer::start().await;
+        mount(
+            &server,
+            SEARCH_PATH,
+            ResponseTemplate::new(200).set_body_json(search_body(&[A, B])),
+        )
+        .await;
+        let body = videos_body(&server, &[(A, "PT5M"), (B, "PT7M")]);
+        mount(&server, VIDEOS_PATH, ResponseTemplate::new(200).set_body_json(body)).await;
+        let jpeg = ResponseTemplate::new(200).set_body_raw(JPEG.to_vec(), "image/jpeg");
+        mount(&server, &format!("/thumb/{A}"), jpeg).await;
+        server
+    }
+
+    #[tokio::test]
+    async fn the_picked_video_is_stored_with_its_embed_url_title_channel_and_thumbnail() {
+        let server = serve().await;
+        let setup = Setup::new(true);
+        let client = RecordedClient::new([pick(&json!(0))]);
+
+        let events = setup.resolve(&client, &server).await;
+
+        let media = setup.media();
+        assert_eq!(media.status, "ready");
+        assert_eq!(
+            media.remote_url.as_deref(),
+            Some("https://www.youtube-nocookie.com/embed/aaaaaaaaaaa")
+        );
+        assert_eq!(media.title.as_deref(), Some(format!("Title {A}").as_str()));
+        assert_eq!(media.attribution.as_deref(), Some("Some Channel"));
+        assert_eq!(
+            (media.source.as_deref(), media.mime.as_deref()),
+            (Some("youtube"), Some("image/jpeg"))
+        );
+        let stored = std::fs::read(setup._dir.0.join(media.local_path.expect("path"))).expect("thumbnail file");
+        assert_eq!(stored, JPEG);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].media_id, setup.media_id);
+        // The grader saw only the video that fits maxMinutes, as text.
+        let sent = client.requests();
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].images.is_empty());
+        let shown: Value = serde_json::from_str(&sent[0].user).expect("JSON");
+        assert_eq!(shown["videos"].as_array().expect("videos").len(), 1);
+        assert_eq!(shown["videos"][0]["minutes"], 5);
+    }
+
+    #[tokio::test]
+    async fn quota_exceeded_fails_the_row_logs_it_and_leaves_the_lesson_alone() {
+        let server = MockServer::start().await;
+        let quota = json!({"error": {"code": 403, "errors": [{"reason": "quotaExceeded"}]}});
+        mount(&server, SEARCH_PATH, ResponseTemplate::new(403).set_body_json(quota)).await;
+        let setup = Setup::new(true);
+        let client = RecordedClient::new(Vec::<String>::new());
+
+        let events = setup.resolve(&client, &server).await;
+
+        let media = setup.media();
+        assert_eq!(
+            (media.status.as_str(), media.failure.as_deref()),
+            ("failed", Some("network"))
+        );
+        assert_eq!(events.len(), 1);
+        let log = setup.log();
+        assert_eq!(
+            log,
+            [(
+                "error".to_owned(),
+                "youtube quotaExceeded".to_owned(),
+                Some(setup.lesson_id.clone())
+            )]
+        );
+        let conn = setup.db.conn().expect("lock");
+        assert_eq!(
+            repo_lessons::get_lesson(&conn, &setup.lesson_id)
+                .expect("lesson")
+                .status,
+            "ready"
+        );
+        assert_eq!(
+            repo_courses::get_course(&conn, &setup.course_id)
+                .expect("course")
+                .status,
+            "ready"
+        );
+    }
+
+    #[tokio::test]
+    async fn without_a_key_the_row_fails_as_no_match_and_nothing_is_called() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(500))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let setup = Setup::new(false);
+        let client = RecordedClient::new(Vec::<String>::new());
+
+        setup.resolve(&client, &server).await;
+
+        let media = setup.media();
+        assert_eq!(
+            (media.status.as_str(), media.failure.as_deref()),
+            ("failed", Some("no_match"))
+        );
+        assert_eq!(setup.log()[0].0, "info");
+        assert!(client.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn when_every_video_is_too_long_the_row_is_no_match_and_the_grader_is_not_asked() {
+        let server = MockServer::start().await;
+        mount(
+            &server,
+            SEARCH_PATH,
+            ResponseTemplate::new(200).set_body_json(search_body(&[B])),
+        )
+        .await;
+        let body = videos_body(&server, &[(B, "PT7M")]);
+        mount(&server, VIDEOS_PATH, ResponseTemplate::new(200).set_body_json(body)).await;
+        let setup = Setup::new(true);
+        let client = RecordedClient::new(Vec::<String>::new());
+
+        setup.resolve(&client, &server).await;
+
+        assert_eq!(setup.media().failure.as_deref(), Some("no_match"));
+        assert!(client.requests().is_empty());
+        assert!(setup.log().is_empty(), "no match is not an error");
+    }
+
+    #[tokio::test]
+    async fn a_grader_that_picks_none_is_no_match() {
+        let server = serve().await;
+        let setup = Setup::new(true);
+
+        setup.resolve(&RecordedClient::new([pick(&Value::Null)]), &server).await;
+
+        assert_eq!(setup.media().failure.as_deref(), Some("no_match"));
+    }
+
+    #[tokio::test]
+    async fn an_unusable_thumbnail_fails_the_row_so_that_it_can_be_retried() {
+        let server = serve().await;
+        server.reset().await;
+        mount(
+            &server,
+            SEARCH_PATH,
+            ResponseTemplate::new(200).set_body_json(search_body(&[A])),
+        )
+        .await;
+        let body = videos_body(&server, &[(A, "PT5M")]);
+        mount(&server, VIDEOS_PATH, ResponseTemplate::new(200).set_body_json(body)).await;
+        mount(
+            &server,
+            &format!("/thumb/{A}"),
+            ResponseTemplate::new(200).set_body_raw(b"<html>".to_vec(), "text/html"),
+        )
+        .await;
+        let setup = Setup::new(true);
+
+        setup.resolve(&RecordedClient::new([pick(&json!(0))]), &server).await;
+
+        assert_eq!(setup.media().failure.as_deref(), Some("network"));
+        assert_eq!(setup.media().status, "failed");
+    }
+
+    #[tokio::test]
+    async fn a_row_of_another_kind_is_left_alone() {
+        let server = MockServer::start().await;
+        let setup = Setup::new(true);
+        repo_media::set_ready(
+            &setup.db.conn().expect("lock"),
+            &setup.media_id,
+            "p",
+            "s",
+            "image/png",
+            None,
+            None,
+            None,
+            None,
+        )
+        .expect("ready");
+        setup
+            .db
+            .conn()
+            .expect("lock")
+            .execute("UPDATE media SET kind = 'image'", [])
+            .expect("kind");
+
+        let events = setup.resolve(&RecordedClient::new(Vec::<String>::new()), &server).await;
+
+        assert!(events.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_lessons_pending_video_rows_are_resolved() {
+        let server = serve().await;
+        let setup = Setup::new(true);
+        let events = Mutex::new(Vec::new());
+        let emit = |update| events.lock().expect("lock").push(update);
+
+        resolve_lesson_videos(
+            &setup.db,
+            &RecordedClient::new([pick(&json!(0))]),
+            &http(&server),
+            &setup.secrets,
+            &setup.lesson_id,
+            &emit,
+        )
+        .await;
+
+        assert_eq!(setup.media().status, "ready");
+        assert_eq!(events.into_inner().expect("events").len(), 1);
+    }
+}
