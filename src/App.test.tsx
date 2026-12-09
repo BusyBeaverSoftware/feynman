@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { estimateCost, monthToDateSpend } from "./ipc/cost";
 import { getCourse, listRecentCourses } from "./ipc/db";
 import { onProgress } from "./ipc/gen";
 import { hasSecret } from "./ipc/secrets";
 import { getSettings } from "./ipc/settings";
 
+vi.mock("./ipc/cost");
 vi.mock("./ipc/db");
 vi.mock("./ipc/gen");
 vi.mock("./ipc/secrets");
@@ -16,6 +18,8 @@ describe("App shell", () => {
     window.location.hash = "";
     vi.mocked(hasSecret).mockResolvedValue(true);
     vi.mocked(listRecentCourses).mockResolvedValue([]);
+    vi.mocked(estimateCost).mockResolvedValue(0.2);
+    vi.mocked(monthToDateSpend).mockResolvedValue(0);
     // Left loading: this test is about the routes.
     vi.mocked(getSettings).mockReturnValue(new Promise(() => undefined));
   });

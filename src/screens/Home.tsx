@@ -1,12 +1,15 @@
 // The Home screen (spec: Product Type » Screens and navigation): ask for a course, or reopen a recent one.
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import type { DepthLevel } from "../activities/core/types";
 import { DEPTH_LEVELS } from "../depth/levels";
+import { estimateCost, monthToDateSpend } from "../ipc/cost";
 import { listRecentCourses } from "../ipc/db";
 import { startGeneration } from "../ipc/gen";
 import { hasSecret } from "../ipc/secrets";
+import { getSettings, type AppSettings } from "../ipc/settings";
 import type { Course } from "../ipc/types";
+import { formatEstimate, formatUsd, needsConfirm } from "./cost";
 
 // The depths that can be generated so far; EPIC-04 adds the others.
 const ENABLED_DEPTHS: readonly DepthLevel[] = [2, 3];
@@ -22,6 +25,16 @@ export function Home() {
   const [error, setError] = useState<string>();
   const [keyFailure, setKeyFailure] = useState<string>();
   const [recentFailure, setRecentFailure] = useState<string>();
+  // For the estimates and settings: undefined while loading, null if they could not be read.
+  const [estimates, setEstimates] = useState<number[] | null>();
+  const [settings, setSettings] = useState<AppSettings | null>();
+  const [spend, setSpend] = useState<number>();
+  const [estimateFailure, setEstimateFailure] = useState<string>();
+  const [settingsFailure, setSettingsFailure] = useState<string>();
+  const [spendFailure, setSpendFailure] = useState<string>();
+  const [confirming, setConfirming] = useState(false);
+  const learnRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     hasSecret("anthropic").then(setHasKey, (reason: unknown) => {
@@ -30,9 +43,33 @@ export function Home() {
     listRecentCourses(8).then(setRecent, (reason: unknown) => {
       setRecentFailure(String(reason));
     });
+    // In the order of DEPTH_LEVELS, so depth n is at index n - 1.
+    Promise.all(Object.values(DEPTH_LEVELS).map((level) => estimateCost(level.depth))).then(
+      setEstimates,
+      (reason: unknown) => {
+        setEstimates(null);
+        setEstimateFailure(String(reason));
+      },
+    );
+    getSettings().then(setSettings, (reason: unknown) => {
+      setSettings(null);
+      setSettingsFailure(String(reason));
+    });
+    monthToDateSpend().then(setSpend, (reason: unknown) => {
+      setSpendFailure(String(reason));
+    });
   }, []);
 
-  const canLearn = !busy && hasKey === true && query.trim() !== "";
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+  }, [confirming]);
+
+  const estimate = estimates?.[depth - 1];
+  // Learn waits for the answers, so a quick click cannot get past the confirm step. A failure does
+  // not block it: the estimate is advisory, and the real cost is metered either way.
+  const costKnown = estimates !== undefined && settings !== undefined;
+  const canLearn = !busy && hasKey === true && query.trim() !== "" && costKnown;
+  const warnAbove = settings?.["cost.monthlyWarnUsd"];
 
   async function learn() {
     setBusy(true);
@@ -49,12 +86,32 @@ export function Home() {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     // Enter in the box must not get past a disabled button.
-    if (canLearn) void learn();
+    if (!canLearn) return;
+    if (estimate !== undefined && settings && needsConfirm(estimate, settings["cost.confirmAboveUsd"])) {
+      setConfirming(true);
+    } else {
+      void learn();
+    }
+  }
+
+  function confirm() {
+    setConfirming(false);
+    void learn();
+  }
+
+  function cancel() {
+    setConfirming(false);
+    learnRef.current?.focus();
   }
 
   return (
     <main>
       <h1>Feynman</h1>
+      {spend !== undefined && <p>This month: {formatUsd(spend)}</p>}
+      {spend !== undefined && warnAbove !== undefined && spend > warnAbove && (
+        <p role="status">This month's spend is above your warning level of {formatUsd(warnAbove)}.</p>
+      )}
+      {spendFailure !== undefined && <p role="alert">Could not load this month's spend: {spendFailure}</p>}
       <form onSubmit={handleSubmit}>
         <p>
           <label htmlFor="query">What do you want to learn?</label>{" "}
@@ -65,6 +122,7 @@ export function Home() {
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
+              setConfirming(false);
             }}
           />
         </p>
@@ -73,6 +131,7 @@ export function Home() {
           {Object.values(DEPTH_LEVELS).map((level) => {
             const id = `depth-${String(level.depth)}`;
             const enabled = ENABLED_DEPTHS.includes(level.depth);
+            const cost = estimates?.[level.depth - 1];
             return (
               <p key={level.depth}>
                 <input
@@ -84,26 +143,41 @@ export function Home() {
                   disabled={!enabled}
                   onChange={() => {
                     setDepth(level.depth);
+                    setConfirming(false);
                   }}
                 />{" "}
                 <label htmlFor={id}>{level.name}</label>{" "}
                 <span id={`${id}-description`}>
                   {level.structure}
                   {!enabled && " (coming later)"}
+                  {cost !== undefined && ` · estimated ${formatEstimate(cost)}`}
                 </span>
               </p>
             );
           })}
         </fieldset>
-        <button type="submit" disabled={!canLearn}>
+        <button ref={learnRef} type="submit" disabled={!canLearn}>
           Learn
         </button>
+        {confirming && estimate !== undefined && (
+          <div role="group" aria-label="Confirm cost">
+            <p id="confirm-estimate">This generation is estimated to cost {formatEstimate(estimate)}.</p>
+            <button ref={confirmRef} type="button" aria-describedby="confirm-estimate" onClick={confirm}>
+              Confirm
+            </button>{" "}
+            <button type="button" onClick={cancel}>
+              Cancel
+            </button>
+          </div>
+        )}
         {hasKey === false && (
           <p>
             Learning needs an Anthropic API key. <Link to="/settings">Add one in Settings</Link>
           </p>
         )}
         {keyFailure !== undefined && <p role="alert">Could not check for a saved key: {keyFailure}</p>}
+        {estimateFailure !== undefined && <p role="alert">Could not estimate the cost: {estimateFailure}</p>}
+        {settingsFailure !== undefined && <p role="alert">Could not load the cost settings: {settingsFailure}</p>}
         {error !== undefined && <p role="alert">The course could not be started: {error}</p>}
       </form>
       <section aria-labelledby="recent-courses">
