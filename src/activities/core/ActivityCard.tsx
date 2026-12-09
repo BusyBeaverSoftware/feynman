@@ -5,7 +5,8 @@ import { isTypingTarget, matches, shortcutFor } from "../../keyboard/shortcuts";
 import { Markdown } from "../../lesson/Markdown";
 import { getPlugin, type AnyActivityPlugin } from "../registry";
 import { applyHintPenalty, outcomeFor } from "./scoring";
-import type { ActivityContentBase, AttemptEnvelope, GradeContext, GradeResult, Outcome } from "./types";
+import { OutcomeBadge, outcomeWord } from "./OutcomeBadge";
+import type { ActivityContentBase, AttemptEnvelope, GradeContext, GradeResult } from "./types";
 import { UnknownActivity } from "./UnknownActivity";
 
 interface ActivityCardProps {
@@ -25,20 +26,11 @@ interface ActivityCardProps {
 type Confidence = NonNullable<AttemptEnvelope<unknown>["confidence"]>;
 const CONFIDENCE_LEVELS: readonly Confidence[] = [1, 2, 3, 4, 5];
 
-// The word carries the meaning; the icon only repeats it.
-const OUTCOME_BADGES: Record<Outcome, { icon: string; word: string }> = {
-  correct: { icon: "✓", word: "Correct" },
-  partial: { icon: "◐", word: "Partly correct" },
-  incorrect: { icon: "✗", word: "Not quite" },
-  ungraded: { icon: "•", word: "Self-checked" },
-  pending: { icon: "…", word: "Grading" },
-};
-
 // What the learner can give themselves after Disagree, in the badge's words.
 const SELF_GRADES = [
-  { rawScore: 1, word: OUTCOME_BADGES.correct.word },
-  { rawScore: 0.5, word: OUTCOME_BADGES.partial.word },
-  { rawScore: 0, word: OUTCOME_BADGES.incorrect.word },
+  { rawScore: 1, word: outcomeWord("correct") },
+  { rawScore: 0.5, word: outcomeWord("partial") },
+  { rawScore: 0, word: outcomeWord("incorrect") },
 ];
 
 export function ActivityCard({ resolvePlugin = getPlugin, ...props }: ActivityCardProps) {
@@ -165,7 +157,7 @@ function PluginCard(props: PluginCardProps) {
   return (
     // The section only catches the shortcuts bubbling up from the controls inside it.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <section onKeyDown={handleKeyDown}>
+    <section className="activity-card" onKeyDown={handleKeyDown}>
       <Markdown text={content.prompt} />
       {hintsRevealed > 0 && (
         <ol aria-label="Hints">
@@ -214,10 +206,7 @@ function PluginCard(props: PluginCardProps) {
       {failure !== undefined && <p role="alert">Grading failed: {failure}</p>}
       {result && (
         <>
-          <p>
-            <span aria-hidden="true">{OUTCOME_BADGES[result.outcome].icon}</span>{" "}
-            <strong>{OUTCOME_BADGES[result.outcome].word}</strong>
-          </p>
+          <OutcomeBadge outcome={result.outcome} />
           <Markdown text={result.feedback} />
           {canDispute && (
             <>

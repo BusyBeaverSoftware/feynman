@@ -11,7 +11,10 @@ import { hasSecret } from "../ipc/secrets";
 import { getSettings, type AppSettings } from "../ipc/settings";
 import type { Course } from "../ipc/types";
 import { useShortcut } from "../keyboard/useShortcut";
+import { en } from "../strings/en";
 import { formatEstimate, formatUsd, needsConfirm } from "./cost";
+
+const t = en.home;
 
 // The depths that can be generated so far; EPIC-04 adds the others.
 const ENABLED_DEPTHS: readonly DepthLevel[] = [2, 3];
@@ -145,15 +148,15 @@ export function Home() {
 
   return (
     <main>
-      <h1>Feynman</h1>
-      {spend !== undefined && <p>This month: {formatUsd(spend)}</p>}
+      <h1>{t.title}</h1>
+      {spend !== undefined && <p>{t.thisMonth(formatUsd(spend))}</p>}
       {spend !== undefined && warnAbove !== undefined && spend > warnAbove && (
-        <p role="status">This month's spend is above your warning level of {formatUsd(warnAbove)}.</p>
+        <p role="status">{t.overWarning(formatUsd(warnAbove))}</p>
       )}
-      {spendFailure !== undefined && <p role="alert">Could not load this month's spend: {spendFailure}</p>}
+      {spendFailure !== undefined && <p role="alert">{t.spendFailed(spendFailure)}</p>}
       <form onSubmit={handleSubmit}>
         <p>
-          <label htmlFor="query">What do you want to learn?</label>{" "}
+          <label htmlFor="query">{t.queryLabel}</label>{" "}
           <input
             ref={queryBox}
             id="query"
@@ -167,7 +170,7 @@ export function Home() {
           />
         </p>
         <fieldset>
-          <legend>Depth</legend>
+          <legend>{t.depthLegend}</legend>
           {Object.values(DEPTH_LEVELS).map((level) => {
             const id = `depth-${String(level.depth)}`;
             const enabled = ENABLED_DEPTHS.includes(level.depth);
@@ -188,46 +191,46 @@ export function Home() {
                 <label htmlFor={id}>{level.name}</label>{" "}
                 <span id={`${id}-description`}>
                   {level.structure}
-                  {!enabled && " (coming later)"}
-                  {cost !== undefined && ` · estimated ${formatEstimate(cost)}`}
+                  {!enabled && t.depthComingLater}
+                  {cost !== undefined && t.estimated(formatEstimate(cost))}
                 </span>
               </p>
             );
           })}
         </fieldset>
         <button ref={learnRef} type="submit" disabled={!canLearn}>
-          Learn
+          {t.learn}
         </button>
         {confirming && estimate !== undefined && (
-          <div role="group" aria-label="Confirm cost">
-            <p id="confirm-estimate">This generation is estimated to cost {formatEstimate(estimate)}.</p>
+          <div role="group" aria-label={t.confirmLabel}>
+            <p id="confirm-estimate">{t.confirmEstimate(formatEstimate(estimate))}</p>
             <button ref={confirmRef} type="button" aria-describedby="confirm-estimate" onClick={confirm}>
-              Confirm
+              {t.confirm}
             </button>{" "}
             <button type="button" onClick={cancel}>
-              Cancel
+              {t.cancel}
             </button>
           </div>
         )}
         {hasKey === false && (
           <p>
-            Learning needs an Anthropic API key. <Link to="/settings">Add one in Settings</Link>
+            {t.needsKey} <Link to="/settings">{t.addKeyLink}</Link>
           </p>
         )}
-        {keyFailure !== undefined && <p role="alert">Could not check for a saved key: {keyFailure}</p>}
-        {estimateFailure !== undefined && <p role="alert">Could not estimate the cost: {estimateFailure}</p>}
-        {settingsFailure !== undefined && <p role="alert">Could not load the cost settings: {settingsFailure}</p>}
-        {error !== undefined && <p role="alert">The course could not be started: {error}</p>}
+        {keyFailure !== undefined && <p role="alert">{t.keyCheckFailed(keyFailure)}</p>}
+        {estimateFailure !== undefined && <p role="alert">{t.estimateFailed(estimateFailure)}</p>}
+        {settingsFailure !== undefined && <p role="alert">{t.costSettingsFailed(settingsFailure)}</p>}
+        {error !== undefined && <p role="alert">{t.startFailed(error)}</p>}
       </form>
       {dueCount > 0 && (
         <p>
-          <Link to="/review">Due for review ({dueCount})</Link>
+          <Link to="/review">{t.dueForReview(dueCount)}</Link>
         </p>
       )}
       <section aria-labelledby="recent-courses">
-        <h2 id="recent-courses">Recent courses</h2>
-        {recentFailure !== undefined && <p role="alert">Could not load the recent courses: {recentFailure}</p>}
-        {recent?.length === 0 && <p>Your courses will appear here</p>}
+        <h2 id="recent-courses">{t.recentHeading}</h2>
+        {recentFailure !== undefined && <p role="alert">{t.recentFailed(recentFailure)}</p>}
+        {recent?.length === 0 && <p>{t.recentEmpty}</p>}
         {recent !== undefined && recent.length > 0 && (
           <ul>
             {recent.map((course) => (
