@@ -970,8 +970,10 @@ mod tests {
             .filter(|row| row.kind == "image")
             .collect();
         assert_eq!(media.len(), 1);
-        until(|| seen.lock().expect("lock").len() == IMAGE_ORDER.len()).await;
-        assert_eq!(*seen.lock().expect("lock"), IMAGE_ORDER);
+        // The D4 fixture also has a video block. With no YouTube key it fails after the image is done.
+        let order = [IMAGE_ORDER.as_slice(), &["failed"]].concat();
+        until(|| seen.lock().expect("lock").len() == order.len()).await;
+        assert_eq!(*seen.lock().expect("lock"), order);
         let media: Vec<_> = repo_media::list_for_lesson(&test.conn(), &lessons[0])
             .expect("listed")
             .into_iter()

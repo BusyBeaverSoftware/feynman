@@ -93,7 +93,8 @@ mod tests {
             ("https://www.youtube.com/embed/x", DEV, false),
             ("http://www.youtube-nocookie.com/embed/x", DEV, false),
             ("https://www.youtube-nocookie.com:444/embed/x", DEV, false),
-            ("https://www.youtube-nocookie.com:443/embed/x", DEV, false),
+            // The default port is dropped by the parser, so this is the same URL as one with no port.
+            ("https://www.youtube-nocookie.com:443/embed/x", DEV, true),
             ("https://www.youtube-nocookie.com.evil.com/embed/x", DEV, false),
             ("https://user@www.youtube-nocookie.com/embed/x", DEV, false),
             ("https://user:pw@www.youtube-nocookie.com/embed/x", DEV, false),
