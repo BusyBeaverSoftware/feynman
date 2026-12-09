@@ -3,5 +3,6 @@ dist/
 coverage/
 src-tauri/target/
 src-tauri/gen/
+src-tauri/binaries/
 eval/runs/
 plan/.push/
