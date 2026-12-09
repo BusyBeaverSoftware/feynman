@@ -1,0 +1,115 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "depth": {
+      "type": "number",
+      "const": 4
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["key", "text"],
+        "additionalProperties": false
+      }
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "objectiveKeys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                  }
+                },
+                "plannedActivityTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mcq",
+                      "short_answer",
+                      "flashcards",
+                      "fill_blank",
+                      "categorize",
+                      "matching",
+                      "ordering",
+                      "teach_back"
+                    ]
+                  }
+                },
+                "estimatedMinutes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "title",
+                "objectiveKeys",
+                "plannedActivityTypes",
+                "estimatedMinutes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["title", "lessons"],
+        "additionalProperties": false
+      }
+    },
+    "finalAssessment": {
+      "type": "object",
+      "properties": {
+        "objectiveKeys": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          }
+        },
+        "itemCount": {
+          "type": "integer"
+        }
+      },
+      "required": ["objectiveKeys", "itemCount"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "title",
+    "summary",
+    "depth",
+    "objectives",
+    "modules",
+    "finalAssessment"
+  ],
+  "additionalProperties": false
+}

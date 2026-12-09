@@ -16,6 +16,12 @@ export interface DepthLevelSpec {
   labs: [number, number];
   reviewDefault: boolean;
   adaptive: boolean;
+  // The course plan's bounds: depths 4 and 5 only.
+  modules: [number, number];
+  lessonsPerModule: [number, number];
+  courseObjectives: [number, number];
+  finalAssessmentItems: [number, number];
+  project: boolean;
 }
 
 // Only registered types are listed; each new activity type adds itself here.
@@ -31,7 +37,16 @@ const LESSON_TYPES = [
   "teach_back",
 ];
 
-// Depths 4 and 5 are bounds per lesson.
+/** Depths 1 to 3 are not planned as courses. */
+const noPlan = {
+  modules: [0, 0],
+  lessonsPerModule: [0, 0],
+  courseObjectives: [0, 0],
+  finalAssessmentItems: [0, 0],
+  project: false,
+} satisfies Partial<DepthLevelSpec>;
+
+// For depths 4 and 5 the activity, word and media bounds are per lesson.
 const miniCourse: DepthLevelSpec = {
   depth: 4,
   name: "Mini-course",
@@ -45,6 +60,11 @@ const miniCourse: DepthLevelSpec = {
   labs: [0, 1],
   reviewDefault: true,
   adaptive: false,
+  modules: [1, 1],
+  lessonsPerModule: [3, 6],
+  courseObjectives: [4, 30],
+  finalAssessmentItems: [10, 15],
+  project: false,
 };
 
 export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
@@ -61,6 +81,7 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
     labs: [0, 0],
     reviewDefault: false,
     adaptive: false,
+    ...noPlan,
   },
   2: {
     depth: 2,
@@ -75,6 +96,7 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
     labs: [0, 0],
     reviewDefault: false,
     adaptive: false,
+    ...noPlan,
   },
   3: {
     depth: 3,
@@ -89,6 +111,7 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
     labs: [0, 1],
     reviewDefault: false,
     adaptive: false,
+    ...noPlan,
   },
   4: miniCourse,
   5: {
@@ -97,6 +120,10 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
     name: "Thorough course",
     structure: "3–6 modules of 3–5 lessons (9–30 lessons)",
     adaptive: true,
+    modules: [3, 6],
+    lessonsPerModule: [3, 5],
+    finalAssessmentItems: [15, 25],
+    project: true,
   },
 };
 

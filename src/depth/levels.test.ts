@@ -28,6 +28,22 @@ describe("DEPTH_LEVELS", () => {
     "teach_back",
   ];
 
+  const plan = (
+    modules: number[],
+    lessonsPerModule: number[],
+    courseObjectives: number[],
+    finalAssessmentItems: number[],
+    project: boolean,
+  ) => ({ modules, lessonsPerModule, courseObjectives, finalAssessmentItems, project });
+  const unplanned = plan([0, 0], [0, 0], [0, 0], [0, 0], false);
+  const planBounds = {
+    1: unplanned,
+    2: unplanned,
+    3: unplanned,
+    4: plan([1, 1], [3, 6], [4, 30], [10, 15], false),
+    5: plan([3, 6], [3, 5], [4, 30], [15, 25], true),
+  };
+
   it.each([
     [1, "Quick direct answer", [], [0, 0], [0, 0], [50, 250], [0, 0], 0, [0, 0], false, false],
     [
@@ -63,6 +79,7 @@ describe("DEPTH_LEVELS", () => {
         labs,
         reviewDefault,
         adaptive,
+        ...planBounds[depth],
       });
     },
   );
