@@ -169,6 +169,19 @@ describe("Course", () => {
     expect(elsewhere).toHaveFocus();
   });
 
+  it("reloads no lesson for an event that names none", async () => {
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("generating")]);
+    renderReader();
+    await screen.findByRole("status");
+
+    await act(async () => {
+      emit({ courseId: course.id, phase: "done", pct: 100, message: "The course is planned" });
+      await Promise.resolve();
+    });
+
+    expect(getLesson).not.toHaveBeenCalled();
+  });
+
   it("shows a failed lesson as an alert", async () => {
     vi.mocked(listLessons).mockResolvedValue([lessonRow("failed")]);
     renderReader();

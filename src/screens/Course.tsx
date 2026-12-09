@@ -90,7 +90,9 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     let queue = onProgress((event) => {
       if (ignore || event.courseId !== courseId) return;
       setProgress(event);
-      if (event.phase === "done" || event.phase === "failed") enqueue(() => refresh(event.lessonId));
+      const changed = event.lessonId;
+      const ended = event.phase === "done" || event.phase === "failed";
+      if (ended && changed !== undefined) enqueue(() => refresh(changed));
     }).then((stop) => {
       if (ignore) stop();
       else unlisten = stop;
