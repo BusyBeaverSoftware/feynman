@@ -1,5 +1,5 @@
-//! Depth-2 and depth-3 lessons (spec: Platform & Stack » Generation pipeline, steps 3 and 5): one
-//! `planner` call, validation, then [`repair`] for what is invalid.
+//! Lessons of depths 2 to 5 (spec: Platform & Stack » Generation pipeline, steps 3 to 5): one call,
+//! validation, then [`repair`] for what is invalid.
 
 use jsonschema::error::ValidationErrorKind;
 use jsonschema::{ValidationError, Validator};
@@ -12,6 +12,8 @@ use crate::ai::{AiClient, AiRequest, MessageResult, Role, StopReason};
 
 const SCHEMA_D2: &str = include_str!("../../../schemas/lesson.d2.json");
 const SCHEMA_D3: &str = include_str!("../../../schemas/lesson.d3.json");
+const SCHEMA_D4: &str = include_str!("../../../schemas/lesson.d4.json");
+const SCHEMA_D5: &str = include_str!("../../../schemas/lesson.d5.json");
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum LessonOutcome {
@@ -70,30 +72,46 @@ fn schema_issues(error: &ValidationError, issues: &mut Vec<Issue>) {
     });
 }
 
+/// A generated JSON Schema, ready to check answers with. Lessons and course plans share it.
+pub(super) struct Schema(Validator);
+
+impl Schema {
+    /// The schema to send with the request, and its checker.
+    pub(super) fn load(text: &str) -> (Value, Self) {
+        let schema: Value = serde_json::from_str(text).expect("the generated schema is JSON");
+        let validator = jsonschema::validator_for(&schema).expect("the generated schema is a valid JSON Schema");
+        (schema, Self(validator))
+    }
+
+    pub(super) fn errors(&self, value: &Value) -> Vec<Issue> {
+        let mut errors = Vec::new();
+        for error in self.0.iter_errors(value) {
+            schema_issues(&error, &mut errors);
+        }
+        errors
+    }
+}
+
+/// The JSON of a response, or why its text cannot be used at all.
+pub(super) fn response_json(response: &MessageResult) -> Result<Value, Issue> {
+    let unusable = |message: String| Issue {
+        path: String::new(),
+        message,
+    };
+    if response.stop_reason == StopReason::MaxTokens {
+        return Err(unusable("the response was cut off at max_tokens".to_owned()));
+    }
+    serde_json::from_str(&response.text).map_err(|error| unusable(format!("not valid JSON: {error}")))
+}
+
 /// A checked response. `lesson` is absent when the text cannot be used at all.
 struct Checked {
     lesson: Option<Value>,
     check: LessonCheck,
 }
 
-impl Checked {
-    fn unusable(message: String) -> Self {
-        let issue = Issue {
-            path: String::new(),
-            message,
-        };
-        Self {
-            lesson: None,
-            check: LessonCheck {
-                errors: vec![issue],
-                warnings: Vec::new(),
-            },
-        }
-    }
-}
-
 struct Checker<'a> {
-    schema: Validator,
+    schema: Schema,
     validator: &'a dyn LessonValidator,
     depth: u8,
 }
@@ -101,10 +119,7 @@ struct Checker<'a> {
 impl Checker<'_> {
     /// The JSON Schema first; the validator only sees a lesson that fits it.
     async fn lesson(&self, lesson: &Value) -> Result<LessonCheck, GenError> {
-        let mut errors = Vec::new();
-        for error in self.schema.iter_errors(lesson) {
-            schema_issues(&error, &mut errors);
-        }
+        let errors = self.schema.errors(lesson);
         if errors.is_empty() {
             self.validator.validate(lesson, self.depth).await
         } else {
@@ -116,10 +131,7 @@ impl Checker<'_> {
     }
 
     async fn response(&self, response: &MessageResult) -> Result<Checked, GenError> {
-        if response.stop_reason == StopReason::MaxTokens {
-            return Ok(Checked::unusable("the response was cut off at max_tokens".to_owned()));
-        }
-        match serde_json::from_str::<Value>(&response.text) {
+        match response_json(response) {
             Ok(lesson) => {
                 let check = self.lesson(&lesson).await?;
                 Ok(Checked {
@@ -127,7 +139,13 @@ impl Checker<'_> {
                     check,
                 })
             }
-            Err(error) => Ok(Checked::unusable(format!("not valid JSON: {error}"))),
+            Err(issue) => Ok(Checked {
+                lesson: None,
+                check: LessonCheck {
+                    errors: vec![issue],
+                    warnings: Vec::new(),
+                },
+            }),
         }
     }
 }
@@ -159,8 +177,7 @@ fn has_text_block(lesson: &Value) -> bool {
         .is_some_and(|blocks| blocks.iter().any(|block| block["kind"] == "text"))
 }
 
-/// Generates a depth-2 or depth-3 lesson for `query`. It costs one call, or two when the first
-/// answer is invalid.
+/// Generates a depth-2 or depth-3 lesson for `query` with the `planner` role.
 pub async fn generate_lesson_d23(
     client: &dyn AiClient,
     validator: &dyn LessonValidator,
@@ -169,24 +186,42 @@ pub async fn generate_lesson_d23(
     depth: u8,
     on_phase: &(dyn Fn(Phase) + Send + Sync),
 ) -> Result<LessonOutcome, GenError> {
-    let schema = match depth {
-        2 => SCHEMA_D2,
-        3 => SCHEMA_D3,
-        _ => return Err(GenError::Validator(format!("no lesson schema for depth {depth}"))),
-    };
-    let schema: Value = serde_json::from_str(schema).expect("the generated schema is JSON");
-    let checker = Checker {
-        schema: jsonschema::validator_for(&schema).expect("the generated schema is a valid JSON Schema"),
-        validator,
-        depth,
-    };
+    if !matches!(depth, 2 | 3) {
+        return Err(GenError::Validator(format!("depth {depth} is not 2 or 3")));
+    }
     let request = AiRequest {
         role: Role::Planner,
         model: model.to_owned(),
         effort: Role::Planner.default_effort(),
         system: lesson_system(depth),
         user: query.to_owned(),
-        schema: Some(schema),
+        schema: None, // `generate_lesson` sets the depth's schema
+    };
+    generate_lesson(client, validator, request, depth, on_phase).await
+}
+
+/// Generates a lesson of depth 2 to 5 from `request`, whose schema is replaced by the depth's. It
+/// costs one call, or two when the first answer is invalid.
+pub async fn generate_lesson(
+    client: &dyn AiClient,
+    validator: &dyn LessonValidator,
+    mut request: AiRequest,
+    depth: u8,
+    on_phase: &(dyn Fn(Phase) + Send + Sync),
+) -> Result<LessonOutcome, GenError> {
+    let text = match depth {
+        2 => SCHEMA_D2,
+        3 => SCHEMA_D3,
+        4 => SCHEMA_D4,
+        5 => SCHEMA_D5,
+        _ => return Err(GenError::Validator(format!("no lesson schema for depth {depth}"))),
+    };
+    let (schema, checks) = Schema::load(text);
+    request.schema = Some(schema);
+    let checker = Checker {
+        schema: checks,
+        validator,
+        depth,
     };
 
     on_phase(Phase::Writing);
@@ -195,7 +230,8 @@ pub async fn generate_lesson_d23(
     let mut checked = checker.response(&response).await?;
     let mut log = Vec::new();
     if !checked.check.errors.is_empty() {
-        let (repaired, entry) = repair::repair_once(client, &request, &response.text, &checked.check.errors).await?;
+        let (repaired, entry) =
+            repair::repair_once(client, &request, &response.text, &checked.check.errors, "lesson").await?;
         log.push(entry);
         checked = checker.response(&repaired).await?;
     }
@@ -233,11 +269,14 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+    use crate::ai::prompts::course_lesson_system;
     use crate::ai::recorded::{sse_text_response, RecordedClient};
     use crate::ai::{BoxFuture, Effort};
 
     const D2: &str = include_str!("../../../src/lesson/fixtures/lesson.d2.json");
     const D3: &str = include_str!("../../../src/lesson/fixtures/lesson.d3.json");
+    const D4: &str = include_str!("../../../src/lesson/fixtures/lesson.d4.json");
+    const D5: &str = include_str!("../../../src/lesson/fixtures/lesson.d5.json");
     const REFUSAL: &str = include_str!("../../tests/fixtures/sse/refusal.sse");
     const QUERY: &str = "Why do screens mix red, green and blue?";
     const MODEL: &str = "test-model";
@@ -389,6 +428,36 @@ mod tests {
 
             assert!(matches!(result, Err(GenError::Validator(_))), "{depth}");
             assert!(client.requests().is_empty(), "{depth}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_course_lesson_is_a_writer_request_with_its_depths_schema() {
+        for (depth, text, schema) in [(4, D4, SCHEMA_D4), (5, D5, SCHEMA_D5)] {
+            let client = RecordedClient::new([answer(&fixture(text))]);
+            let validator = StubValidator::new([passing()]);
+            let request = AiRequest {
+                role: Role::Writer,
+                model: MODEL.to_owned(),
+                effort: Role::Writer.default_effort(),
+                system: course_lesson_system(depth),
+                user: QUERY.to_owned(),
+                schema: None,
+            };
+
+            let outcome = generate_lesson(&client, &validator, request.clone(), depth, &|_| {})
+                .await
+                .expect("generated");
+
+            assert_eq!(expect_ready(outcome).0, fixture(text));
+            assert_eq!(
+                client.requests(),
+                [AiRequest {
+                    schema: Some(fixture(schema)),
+                    ..request
+                }]
+            );
+            assert_eq!(*validator.seen.lock().expect("lock"), [(fixture(text), depth)]);
         }
     }
 
