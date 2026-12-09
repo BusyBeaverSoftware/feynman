@@ -1,0 +1,84 @@
+/*
+ * The theme tokens (spec: Style & Feel). Light is the default; theme.ts sets data-theme="dark" on <html>
+ * when the system (or the ui.theme setting) asks for dark. Every colour pair the screens put together is
+ * checked against WCAG AA by contrast.test.ts, which reads the hex values straight out of this file:
+ * keep each colour token a 6-digit hex.
+ *
+ * The outcome colours come from the Okabe–Ito colour-blind-safe set (blue, amber, vermilion), darkened or
+ * lightened for contrast; they are never the only signal, as every outcome also has an icon and a word.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --color-bg: #f6f6f3;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #ecece7;
+
+  /* Text */
+  --color-text: #1c1d1f;
+  --color-text-muted: #55585e;
+
+  /* Lines: --color-border is decorative; --color-control-border edges inputs and meets 3:1. */
+  --color-border: #d6d6d0;
+  --color-control-border: #767a82;
+
+  /* Interaction */
+  --color-accent: #1d5cb8;
+  --color-on-accent: #ffffff;
+  --color-focus: #1d5cb8;
+  --color-disabled-text: #6b6e74;
+
+  /* Outcomes and alerts */
+  --color-correct: #005f94;
+  --color-correct-bg: #e3f0f8;
+  --color-partial: #7a4f00;
+  --color-partial-bg: #fbf0d9;
+  --color-incorrect: #a63a06;
+  --color-incorrect-bg: #fbe8de;
+
+  /* Type and space (not colours; not read by the contrast test) */
+  --font-body: system-ui, -apple-system, "Segoe UI", "Cantarell", "Ubuntu", sans-serif;
+  --font-mono: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --font-size-body: 1rem;
+  --font-size-small: 0.875rem;
+  --font-size-h1: 1.75rem;
+  --font-size-h2: 1.25rem;
+  --line-height-body: 1.6;
+  --measure: 72ch;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius: 6px;
+  --focus-ring-width: 2px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #16171a;
+  --color-surface: #1f2125;
+  --color-surface-sunken: #121315;
+
+  --color-text: #e8e9ec;
+  --color-text-muted: #a9adb5;
+
+  --color-border: #34373d;
+  --color-control-border: #858a94;
+
+  --color-accent: #8ab4f8;
+  --color-on-accent: #0f1115;
+  --color-focus: #8ab4f8;
+  --color-disabled-text: #8d9199;
+
+  --color-correct: #6cc0f0;
+  --color-correct-bg: #13293a;
+  --color-partial: #f0b43c;
+  --color-partial-bg: #2e2510;
+  --color-incorrect: #ff9466;
+  --color-incorrect-bg: #3a1f14;
+}
