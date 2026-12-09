@@ -23,6 +23,20 @@ describe("InlineMarkdown", () => {
   });
 });
 
+describe("maths", () => {
+  it("renders $…$ with KaTeX and $$…$$ as display maths", () => {
+    expect(block("$E=mc^2$").querySelector(".katex")).not.toBeNull();
+    expect(block("$E=mc^2$").querySelector(".katex-display")).toBeNull();
+    expect(block("$$\\int_0^1 x\\,dx$$").querySelector(".katex-display")).not.toBeNull();
+    expect(inline("$E=mc^2$").querySelector(".katex")).not.toBeNull();
+  });
+
+  it.each(["costs $5 and $10", "`$x$`", "\\$5"])("leaves %j as text", (source) => {
+    expect(block(source).querySelector(".katex")).toBeNull();
+    expect(inline(source).querySelector(".katex")).toBeNull();
+  });
+});
+
 describe.each([
   ["Markdown", block],
   ["InlineMarkdown", inline],

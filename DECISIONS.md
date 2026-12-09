@@ -180,6 +180,15 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **PLACEHOLDER: a live step has 2000 ms to answer** before its sandbox is destroyed.
 - **The in-process test sandbox runs the Worker source in `node:vm`**, so that a module that never returns can be interrupted in a test.
 - **No .deb rebuild or version bump.** The plugin is not registered and nothing in the app runs a simulation yet.
+
+## #25 Mermaid diagrams and KaTeX maths (2026-12-08)
+
+- **The whitespace and digit guards apply to single `$` only.** `$$` may stand on lines of its own, which is how display maths is usually written; applying the guards to it would reject that.
+- **A display formula is limited by Markdown's blocks:** no blank line, and no line that starts a block (a lone `=` or `-` makes a heading, `- ` or `+ ` a list).
+- **A diagram's links lose their address.** Strict mode keeps `click … href`, sequence `link` and `<a>` in labels, and a click would navigate the app's webview away (the #72 rule for Markdown).
+- **Accepted risk for now: a diagram can still fetch an image URL** (an `img:` node shape or an `<img>` in a label). Mermaid loads it while drawing, so cleaning the SVG cannot stop it; a CSP would.
+- **`suppressErrorRendering` exists in the installed Mermaid (12.4.1)**, so there is no leftover element to remove.
+- **No .deb rebuild or version bump.** Nothing in the UI leads to the reader until Home (#73).
 ## #10 teaching-quality eval (2026-12-08)
 
 - **The lessons come from the app's own Rust generator** (the user's choice, option A on #10): `src-tauri/examples/eval.rs` calls `generate_lesson_d23`. `scripts/eval.ts` stays the entry point named by spec.md "Tooling » Test strategy" and makes no Claude call. `src-tauri/examples/` is not in spec.md's repository layout.
