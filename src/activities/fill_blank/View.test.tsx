@@ -107,8 +107,13 @@ describe("FillBlankView", () => {
     const { container } = render(
       <Harness mode="graded" response={response} result={gradeFillBlank(content, response, 0)} />,
     );
-    const marks = [...container.querySelectorAll("span")];
-    expect(marks.map((mark) => mark.textContent.trim())).toEqual(["✓", "✗ (carbon dioxide)", "✗ (oxygen)"]);
+    const marks = [...container.querySelectorAll("span:not(.outcome-mark)")];
+    expect(marks.map((mark) => mark.textContent.trim())).toEqual([
+      "Correct",
+      "Not quite (carbon dioxide)",
+      "Not quite (oxygen)",
+    ]);
+    for (const mark of marks) expect(mark.querySelector('.outcome-mark svg[aria-hidden="true"]')).not.toBeNull();
     marks.forEach((mark, index) => {
       expect(mark.previousElementSibling).toBe(blank(index + 1));
     });
