@@ -1,65 +1,64 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { deleteSecret, hasSecret, setSecret, type SecretName } from "../ipc/secrets";
-import { getSettings, updateSetting, type AppSettings } from "../ipc/settings";
+import { getSettings, updateSetting, type AppSettings, type Theme } from "../ipc/settings";
+import { en } from "../strings/en";
+import { setThemePreference } from "../theme/theme";
 
-const SECRETS: readonly { name: SecretName; label: string }[] = [
-  { name: "anthropic", label: "Anthropic API key" },
-  { name: "youtube", label: "YouTube Data API key" },
-  { name: "imagegen", label: "Image API key" },
-];
+const t = en.settings;
+
+const SECRETS: readonly { name: SecretName; label: string }[] = (["anthropic", "youtube", "imagegen"] as const).map(
+  (name) => ({ name, label: t.secrets[name] }),
+);
 
 type SettingKey = keyof AppSettings;
 
 interface Field {
   key: SettingKey;
-  label: string;
   control: "text" | "number" | "checkbox" | "select";
   /** For a select: each value with its label. */
   options?: readonly (readonly [string, string])[];
 }
 
-const SECTIONS: readonly { title: string; fields: readonly Field[] }[] = [
+type SectionId = keyof typeof t.sections;
+
+// A field's label is en.settings.fields[key]; a section's title is en.settings.sections[id].
+const SECTIONS: readonly { id: SectionId; fields: readonly Field[] }[] = [
   {
-    title: "Models",
+    id: "models",
     fields: [
-      { key: "models.planner", label: "Planner model", control: "text" },
-      { key: "models.writer", label: "Writer model", control: "text" },
-      { key: "models.grader", label: "Grader model", control: "text" },
+      { key: "models.planner", control: "text" },
+      { key: "models.writer", control: "text" },
+      { key: "models.grader", control: "text" },
     ],
   },
   {
-    title: "Cost",
+    id: "cost",
     fields: [
-      { key: "cost.confirmAboveUsd", label: "Confirm generations above (USD)", control: "number" },
-      { key: "cost.monthlyWarnUsd", label: "Monthly spend warning (USD)", control: "number" },
+      { key: "cost.confirmAboveUsd", control: "number" },
+      { key: "cost.monthlyWarnUsd", control: "number" },
     ],
   },
   {
-    title: "Media",
+    id: "media",
     fields: [
-      { key: "media.videoEnabled", label: "Include videos", control: "checkbox" },
-      { key: "media.imageModel", label: "Image model", control: "text" },
+      { key: "media.videoEnabled", control: "checkbox" },
+      { key: "media.imageModel", control: "text" },
     ],
   },
   {
-    title: "Narration",
+    id: "narration",
     fields: [
-      { key: "tts.voice", label: "Narration voice", control: "text" },
-      { key: "tts.autoNarrate", label: "Narrate new lessons automatically", control: "checkbox" },
+      { key: "tts.voice", control: "text" },
+      { key: "tts.autoNarrate", control: "checkbox" },
     ],
   },
   {
-    title: "Theme",
+    id: "theme",
     fields: [
       {
         key: "ui.theme",
-        label: "Colour theme",
         control: "select",
-        options: [
-          ["system", "System"],
-          ["light", "Light"],
-          ["dark", "Dark"],
-        ],
+        options: (["system", "light", "dark"] as const).map((theme) => [theme, t.themes[theme]] as const),
       },
     ],
   },
@@ -75,31 +74,31 @@ function SecretRow({ name, label }: { name: SecretName; label: string }) {
 
   useEffect(() => {
     hasSecret(name).then(setIsSet, (reason: unknown) => {
-      setError(`Could not check for a saved key: ${String(reason)}`);
+      setError(t.keyCheckFailed(String(reason)));
     });
   }, [name]);
 
-  async function change(action: () => Promise<void>, failure: string) {
+  async function change(action: () => Promise<void>, failure: (cause: string) => string) {
     setError(null);
     try {
       await action();
       setValue("");
       setIsSet(await hasSecret(name));
     } catch (reason) {
-      setError(`${failure}: ${String(reason)}`);
+      setError(failure(String(reason)));
     }
   }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    void change(() => setSecret(name, value), "Could not save the key");
+    void change(() => setSecret(name, value), t.keySaveFailed);
   }
 
   return (
     <form aria-label={label} onSubmit={handleSubmit}>
       {isSet !== null && (
         <>
-          <label htmlFor={id}>{label}</label> <span>{isSet ? "Set" : "Not set"}</span>{" "}
+          <label htmlFor={id}>{label}</label> <span>{isSet ? t.keySet : t.keyNotSet}</span>{" "}
           <input
             id={id}
             type="password"
@@ -109,15 +108,15 @@ function SecretRow({ name, label }: { name: SecretName; label: string }) {
               setValue(event.target.value);
             }}
           />
-          <button type="submit">{isSet ? "Replace" : "Save"}</button>
+          <button type="submit">{isSet ? t.replaceKey : t.saveKey}</button>
           {isSet && (
             <button
               type="button"
               onClick={() => {
-                void change(() => deleteSecret(name), "Could not remove the key");
+                void change(() => deleteSecret(name), t.keyRemoveFailed);
               }}
             >
-              Remove
+              {t.removeKey}
             </button>
           )}
         </>
@@ -140,29 +139,32 @@ function toDraft(fields: readonly Field[], settings: AppSettings): Draft {
 }
 
 /** One group of settings, saved together: only the changed keys are written. */
-function SettingsSection(props: { title: string; fields: readonly Field[]; settings: AppSettings }) {
-  const { title, fields, settings } = props;
+function SettingsSection(props: { id: SectionId; fields: readonly Field[]; settings: AppSettings }) {
+  const { id, fields, settings } = props;
   const [saved, setSaved] = useState(() => toDraft(fields, settings));
   const [draft, setDraft] = useState(saved);
   const [error, setError] = useState<string | null>(null);
-  const headingId = `settings-${title.toLowerCase()}`;
+  const headingId = `settings-${id}`;
 
   async function save() {
     setError(null);
-    for (const { key, label, control } of fields) {
+    for (const { key, control } of fields) {
+      const label = t.fields[key];
       const value = draft[key];
       if (value === undefined || value === saved[key]) continue;
       // `Number("")` is 0, which would silently store a threshold of nothing.
       if (control === "number" && String(value).trim() === "") {
-        setError(`Could not save ${label}: enter a number`);
+        setError(t.enterNumber(label));
         return;
       }
       try {
         await updateSetting(key, control === "number" ? Number(value) : value);
       } catch (reason) {
-        setError(`Could not save ${label}: ${String(reason)}`);
+        setError(t.fieldSaveFailed(label, String(reason)));
         return;
       }
+      // The theme applies as soon as it is saved, not on the next launch.
+      if (key === "ui.theme") setThemePreference(value as Theme);
       setSaved((previous) => ({ ...previous, [key]: value }));
     }
   }
@@ -221,15 +223,15 @@ function SettingsSection(props: { title: string; fields: readonly Field[]; setti
 
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId}>{title}</h2>
+      <h2 id={headingId}>{t.sections[id]}</h2>
       {/* noValidate: a bad value is reported in the alert below, not in a browser bubble. */}
       <form aria-labelledby={headingId} noValidate onSubmit={handleSubmit}>
         {fields.map((field) => (
           <p key={field.key}>
-            <label htmlFor={field.key}>{field.label}</label> {control(field)}
+            <label htmlFor={field.key}>{t.fields[field.key]}</label> {control(field)}
           </p>
         ))}
-        <button type="submit">Save</button>
+        <button type="submit">{t.save}</button>
         {error !== null && <p role="alert">{error}</p>}
       </form>
     </section>
@@ -242,22 +244,22 @@ export function Settings() {
 
   useEffect(() => {
     getSettings().then(setSettings, (reason: unknown) => {
-      setError(`Could not load the settings: ${String(reason)}`);
+      setError(t.loadFailed(String(reason)));
     });
   }, []);
 
   return (
     <main>
-      <h1>Settings</h1>
+      <h1>{t.title}</h1>
       <section aria-labelledby="api-keys">
-        <h2 id="api-keys">API keys</h2>
+        <h2 id="api-keys">{t.apiKeysHeading}</h2>
         {SECRETS.map((secret) => (
           <SecretRow key={secret.name} {...secret} />
         ))}
       </section>
       {error !== null && <p role="alert">{error}</p>}
       {settings !== null &&
-        SECTIONS.map((section) => <SettingsSection key={section.title} {...section} settings={settings} />)}
+        SECTIONS.map((section) => <SettingsSection key={section.id} {...section} settings={settings} />)}
     </main>
   );
 }

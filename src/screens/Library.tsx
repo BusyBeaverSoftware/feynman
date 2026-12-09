@@ -5,12 +5,13 @@ import type { DepthLevel } from "../activities/core/types";
 import { DEPTH_LEVELS } from "../depth/levels";
 import { deleteCourse, listCourses, setCourseArchived } from "../ipc/db";
 import type { Course } from "../ipc/types";
+import { en } from "../strings/en";
 
 type Show = "active" | "archived";
 
 const SHOW_CHOICES: readonly { value: Show; label: string }[] = [
-  { value: "active", label: "Active" },
-  { value: "archived", label: "Archived" },
+  { value: "active", label: en.library.showActive },
+  { value: "archived", label: en.library.showArchived },
 ];
 
 export function Library() {
@@ -24,7 +25,7 @@ export function Library() {
 
   useEffect(() => {
     listCourses().then(setCourses, (reason: unknown) => {
-      setError(`Could not load the courses: ${String(reason)}`);
+      setError(en.library.loadFailed(String(reason)));
     });
   }, []);
 
@@ -37,19 +38,23 @@ export function Library() {
   );
 
   /** Runs a backend call, and changes the list only once it has succeeded. */
-  async function change(failure: string, call: () => Promise<void>, update: (list: Course[]) => Course[]) {
+  async function change(
+    failure: (cause: string) => string,
+    call: () => Promise<void>,
+    update: (list: Course[]) => Course[],
+  ) {
     setError(undefined);
     try {
       await call();
       setCourses((list) => list && update(list));
     } catch (reason) {
-      setError(`${failure}: ${String(reason)}`);
+      setError(failure(String(reason)));
     }
   }
 
   function setArchived(id: string, archived: boolean) {
     return change(
-      archived ? "Could not archive the course" : "Could not restore the course",
+      archived ? en.library.archiveFailed : en.library.restoreFailed,
       () => setCourseArchived(id, archived),
       (list) =>
         list.map((course) => (course.id === id ? { ...course, status: archived ? "archived" : "ready" } : course)),
@@ -58,7 +63,7 @@ export function Library() {
 
   function remove(id: string) {
     return change(
-      "Could not delete the course",
+      en.library.deleteFailed,
       () => deleteCourse(id),
       (list) => list.filter((course) => course.id !== id),
     );
@@ -66,9 +71,9 @@ export function Library() {
 
   return (
     <main>
-      <h1>Library</h1>
+      <h1>{en.library.title}</h1>
       <p>
-        <label htmlFor="library-text">Filter by title or question</label>{" "}
+        <label htmlFor="library-text">{en.library.textLabel}</label>{" "}
         <input
           id="library-text"
           type="search"
@@ -79,7 +84,7 @@ export function Library() {
         />
       </p>
       <p>
-        <label htmlFor="library-depth">Depth</label>{" "}
+        <label htmlFor="library-depth">{en.library.depthLabel}</label>{" "}
         <select
           id="library-depth"
           value={depth}
@@ -88,7 +93,7 @@ export function Library() {
             setDepth(value === "all" ? "all" : (Number(value) as DepthLevel));
           }}
         >
-          <option value="all">All</option>
+          <option value="all">{en.library.depthAll}</option>
           {Object.values(DEPTH_LEVELS).map((level) => (
             <option key={level.depth} value={level.depth}>
               {level.name}
@@ -97,7 +102,7 @@ export function Library() {
         </select>
       </p>
       <fieldset>
-        <legend>Show</legend>
+        <legend>{en.library.showLegend}</legend>
         {SHOW_CHOICES.map(({ value, label }) => (
           <label key={value}>
             <input
@@ -113,8 +118,8 @@ export function Library() {
         ))}
       </fieldset>
       {error !== undefined && <p role="alert">{error}</p>}
-      {courses?.length === 0 && <p>Your courses will appear here</p>}
-      {courses !== undefined && courses.length > 0 && shown?.length === 0 && <p>No courses match these filters</p>}
+      {courses?.length === 0 && <p>{en.library.empty}</p>}
+      {courses !== undefined && courses.length > 0 && shown?.length === 0 && <p>{en.library.noMatch}</p>}
       {shown !== undefined && shown.length > 0 && (
         <ul>
           {shown.map((course) => (
@@ -170,7 +175,7 @@ function CourseRow({ course, confirming, onConfirming, onArchive, onDelete }: Co
   if (confirming) {
     return (
       <li>
-        <span id={nameId}>Delete &quot;{name}&quot; and its files? This cannot be undone.</span>{" "}
+        <span id={nameId}>{en.library.confirmDelete(name)}</span>{" "}
         <button
           type="button"
           aria-describedby={nameId}
@@ -179,7 +184,7 @@ function CourseRow({ course, confirming, onConfirming, onArchive, onDelete }: Co
             run(onDelete);
           }}
         >
-          Delete
+          {en.library.delete}
         </button>{" "}
         <button
           ref={cancelButton}
@@ -190,7 +195,7 @@ function CourseRow({ course, confirming, onConfirming, onArchive, onDelete }: Co
             onConfirming(false);
           }}
         >
-          Cancel
+          {en.library.cancel}
         </button>
       </li>
     );
@@ -214,7 +219,7 @@ function CourseRow({ course, confirming, onConfirming, onArchive, onDelete }: Co
               run(() => onArchive(course.status === "ready"));
             }}
           >
-            {course.status === "ready" ? "Archive" : "Restore"}
+            {course.status === "ready" ? en.library.archive : en.library.restore}
           </button>{" "}
         </>
       )}
@@ -226,7 +231,7 @@ function CourseRow({ course, confirming, onConfirming, onArchive, onDelete }: Co
           onConfirming(true);
         }}
       >
-        Delete
+        {en.library.delete}
       </button>
     </li>
   );

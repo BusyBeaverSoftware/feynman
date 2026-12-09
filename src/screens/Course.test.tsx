@@ -390,7 +390,8 @@ describe("Course", () => {
     const { container } = renderReader();
     await title();
 
-    expect(screen.getByRole("article")).toHaveStyle({ maxWidth: "72ch" });
+    // .lesson is held to the 72ch measure in theme/base.css (checked by theme/stylesheet.test.ts).
+    expect(screen.getByRole("article")).toHaveClass("lesson");
     const positive = [...container.querySelectorAll<HTMLElement>("[tabindex]")].filter(
       (element) => element.tabIndex > 0,
     );

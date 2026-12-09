@@ -1,5 +1,6 @@
 // The answer area of a matching activity: pick a left item, then the right item it goes with.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { OutcomeMark } from "../core/OutcomeBadge";
 import type { ActivityViewProps } from "../core/types";
 import { InlineMarkdown } from "../../lesson/Markdown";
 import type { MatchingContent, MatchingResponse } from "./schema";
@@ -142,7 +143,13 @@ export function MatchingView(props: ActivityViewProps<MatchingContent, MatchingR
                 </span>
               )}
               {mode === "graded" && verdict && (
-                <div>{verdict.correct ? "✓" : `✗ (correct: ${answer?.text ?? ""})`}</div>
+                <div>
+                  {verdict.correct ? (
+                    <OutcomeMark outcome="correct" />
+                  ) : (
+                    <OutcomeMark outcome="incorrect"> (correct: {answer?.text ?? ""})</OutcomeMark>
+                  )}
+                </div>
               )}
             </li>
           );

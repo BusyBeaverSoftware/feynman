@@ -1,0 +1,335 @@
+/*
+ * Element styles on top of tokens.css: guided and minimal, a narrow reading measure and generous spacing
+ * (spec: Style & Feel). Only tokens are used here, so both themes come for free.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+h1 {
+  font-size: var(--font-size-h1);
+  margin-top: 0;
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+}
+
+p {
+  margin: 0 0 var(--space-4);
+}
+
+/* Links stay underlined: their colour is never the only sign that they are links. */
+a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius);
+}
+
+code {
+  padding: 0 var(--space-1);
+}
+
+pre {
+  padding: var(--space-3);
+  overflow-x: auto;
+}
+
+/* The focus ring: 2 px, at least 3:1 against whatever surrounds it (checked by contrast.test.ts). */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Controls ---- */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-3);
+  margin: 0 var(--space-2) var(--space-2) 0;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
+}
+
+/* The one primary action of a form: Learn, Save. */
+button[type="submit"] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+button[type="submit"]:hover:not(:disabled) {
+  background: var(--color-accent);
+  text-decoration: underline;
+}
+
+/* Disabled looks flat and dashed, not merely faded, so it reads as unavailable in either theme. */
+button:disabled,
+button[type="submit"]:disabled {
+  background: var(--color-surface-sunken);
+  border: 1px dashed var(--color-control-border);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+input:not([type="radio"], [type="checkbox"]),
+select,
+textarea {
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
+  max-width: 100%;
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--color-accent);
+  margin: 0 var(--space-1) 0 0;
+}
+
+input:disabled + label,
+fieldset:disabled label {
+  color: var(--color-disabled-text);
+}
+
+fieldset {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+legend {
+  font-weight: 600;
+  padding: 0 var(--space-1);
+}
+
+/* ---- Messages ---- */
+
+[role="alert"] {
+  color: var(--color-incorrect);
+  border-left: 3px solid var(--color-incorrect);
+  padding-left: var(--space-3);
+}
+
+[role="status"] {
+  color: var(--color-text-muted);
+}
+
+/* ---- The shell: the left rail beside the current screen ---- */
+
+.app {
+  display: flex;
+  align-items: flex-start;
+  min-height: 100vh;
+}
+
+.rail {
+  position: sticky;
+  top: 0;
+  flex: 0 0 11rem;
+  min-height: 100vh;
+  padding: var(--space-4) var(--space-2);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.rail ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rail a {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-1);
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.rail a:hover {
+  background: var(--color-surface-sunken);
+}
+
+/* The current screen: a bar and bold weight, not colour alone. */
+.rail a[aria-current="page"] {
+  border-left-color: var(--color-accent);
+  background: var(--color-surface-sunken);
+  font-weight: 600;
+}
+
+.screen {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-8) var(--space-6);
+}
+
+.screen > main {
+  max-width: var(--measure);
+}
+
+/* A narrow window: the rail becomes a row along the top. */
+@media (max-width: 40rem) {
+  .app {
+    flex-direction: column;
+  }
+
+  .rail {
+    position: static;
+    min-height: 0;
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .rail ul {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .rail a {
+    border-left: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .rail a[aria-current="page"] {
+    border-bottom-color: var(--color-accent);
+  }
+
+  .screen {
+    padding: var(--space-4);
+  }
+}
+
+/* ---- The reader ---- */
+
+.lesson {
+  max-width: var(--measure);
+}
+
+.lesson aside {
+  background: var(--color-surface-sunken);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.activity-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  margin: 0 0 var(--space-6);
+}
+
+/* ---- Outcome badges: icon and word, the colour only repeats them ---- */
+
+.outcome-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-weight: 600;
+  margin: 0 0 var(--space-3);
+}
+
+.outcome-badge svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+.outcome-badge--correct {
+  color: var(--color-correct);
+  background: var(--color-correct-bg);
+}
+
+.outcome-badge--partial {
+  color: var(--color-partial);
+  background: var(--color-partial-bg);
+}
+
+.outcome-badge--incorrect {
+  color: var(--color-incorrect);
+  background: var(--color-incorrect-bg);
+}
+
+.outcome-badge--ungraded,
+.outcome-badge--pending {
+  color: var(--color-text-muted);
+  background: var(--color-surface-sunken);
+}
+
+/* ---- Outcome marks: the inline, per-item form of the badge ---- */
+
+.outcome-mark svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
+.outcome-mark--correct {
+  color: var(--color-correct);
+}
+
+.outcome-mark--partial {
+  color: var(--color-partial);
+}
+
+.outcome-mark--incorrect {
+  color: var(--color-incorrect);
+}
+
+.outcome-mark--ungraded,
+.outcome-mark--pending {
+  color: var(--color-text-muted);
+}
