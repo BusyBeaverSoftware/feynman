@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "virtual:lab-sandbox": ["./lab-sandbox-stub.ts"] }
+  }
+}

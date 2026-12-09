@@ -35,6 +35,7 @@ const LESSON_TYPES = [
   "matching",
   "ordering",
   "teach_back",
+  "simulation_lab",
 ];
 
 /** Depths 1 to 3 are not planned as courses. */

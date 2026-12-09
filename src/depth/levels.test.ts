@@ -26,6 +26,7 @@ describe("DEPTH_LEVELS", () => {
     "matching",
     "ordering",
     "teach_back",
+    "simulation_lab",
   ];
 
   const plan = (
