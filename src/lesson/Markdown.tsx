@@ -1,6 +1,8 @@
 // The renderer for every RichText field (spec: Platform & Stack » Process architecture and repository layout).
+import "katex/dist/katex.min.css"; // Vite bundles the fonts with it, so maths works offline
 import MarkdownIt from "markdown-it";
 import type { RichText } from "../activities/core/types";
+import { mathPlugin } from "./math";
 
 // No images or links: the webview has no CSP, so an image would fetch any URL the model wrote,
 // and a clicked link would navigate the app's own webview away.
@@ -8,9 +10,11 @@ const md = new MarkdownIt("default", { html: false, linkify: false, typographer:
 md.disable(["image"]);
 md.renderer.rules.link_open = () => "";
 md.renderer.rules.link_close = () => "";
+md.use(mathPlugin);
 
-// These are the one sanctioned use of dangerouslySetInnerHTML: `html: false` escapes every tag in the
-// source, so the output contains only markdown-it's own elements.
+// A sanctioned use of dangerouslySetInnerHTML: `html: false` escapes every tag in the source, so the
+// output contains only markdown-it's own elements and KaTeX's markup. KaTeX escapes what it is given,
+// which is never raw HTML, and `trust` is off.
 
 /** RichText as blocks: paragraphs, lists, tables, code. */
 export function Markdown({ text }: { text: RichText }) {
