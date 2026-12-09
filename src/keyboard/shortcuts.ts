@@ -3,7 +3,7 @@
 import type { DepthLevel } from "../activities/core/types";
 
 export type ShortcutId =
-  "focus-query" | `depth-${DepthLevel}` | "submit" | "next-block" | "prev-block" | "hint" | "help";
+  "focus-query" | `depth-${DepthLevel}` | "submit" | "next-block" | "prev-block" | "hint" | "help" | "open-review";
 
 interface Combo {
   key?: string; // KeyboardEvent.key, matched without case
@@ -70,6 +70,13 @@ export const SHORTCUTS: readonly Shortcut[] = [
     combo: { key: "h" },
     description: "Reveal next hint on the focused activity",
     where: "activity",
+  },
+  {
+    id: "open-review",
+    label: "Ctrl+R",
+    combo: { key: "r", ctrl: true },
+    description: "Open Review",
+    where: "anywhere",
   },
   { id: "help", label: "?", combo: { key: "?" }, description: "Shortcut help overlay", where: "anywhere" },
 ];

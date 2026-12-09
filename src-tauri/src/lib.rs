@@ -33,6 +33,7 @@ pub fn run() {
         let http = Arc::new(ai::client::HttpClient::new(store));
         app.manage(ai::Ai(Arc::new(cost::MeteredClient::new(http, db))));
         app.manage(Arc::new(gen::validate_ipc::PendingValidations::default()));
+        app.manage(gen::jit::Generations::default());
         Ok(())
     });
     // Tauri takes one `invoke_handler`, so the debug list (with the self-test commands) is a second copy.
@@ -55,6 +56,8 @@ pub fn run() {
         db::commands::list_activities,
         db::commands::save_attempt,
         db::commands::list_attempts,
+        db::commands::list_objective_mastery,
+        db::commands::set_objective_mastery,
         db::commands::set_course_review_enabled,
         db::commands::add_review_cards,
         db::commands::list_review_session,
@@ -67,6 +70,8 @@ pub fn run() {
         media::commands::read_media,
         media::commands::retry_media,
         gen::orchestrator::start_generation,
+        gen::jit::generate_lesson,
+        gen::jit::cancel_generation,
         gen::validate_ipc::validate_lesson_result,
         selftest::selftest_mode,
         selftest::selftest_forged_probe,
@@ -91,6 +96,8 @@ pub fn run() {
         db::commands::list_activities,
         db::commands::save_attempt,
         db::commands::list_attempts,
+        db::commands::list_objective_mastery,
+        db::commands::set_objective_mastery,
         db::commands::set_course_review_enabled,
         db::commands::add_review_cards,
         db::commands::list_review_session,
@@ -103,6 +110,8 @@ pub fn run() {
         media::commands::read_media,
         media::commands::retry_media,
         gen::orchestrator::start_generation,
+        gen::jit::generate_lesson,
+        gen::jit::cancel_generation,
         gen::validate_ipc::validate_lesson_result,
     ]);
     builder

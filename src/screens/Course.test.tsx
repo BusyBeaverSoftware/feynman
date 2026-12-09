@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,9 @@ import {
   listActivities,
   listAttempts,
   listLessons,
+  listObjectiveMastery,
   saveAttempt,
+  setObjectiveMastery,
   touchCourseOpened,
   updateAttemptResult,
 } from "../ipc/db";
@@ -110,6 +112,8 @@ beforeEach(() => {
   vi.mocked(listActivities).mockResolvedValue(rows);
   vi.mocked(listAttempts).mockResolvedValue([]);
   vi.mocked(saveAttempt).mockResolvedValue(attempt(1, ["red"]));
+  vi.mocked(listObjectiveMastery).mockResolvedValue([]);
+  vi.mocked(setObjectiveMastery).mockResolvedValue();
   vi.mocked(onProgress).mockImplementation((callback) => {
     emit = callback;
     return Promise.resolve(unlisten);
@@ -167,6 +171,19 @@ describe("Course", () => {
     expect(getLesson).toHaveBeenCalledWith("lesson-1");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(elsewhere).toHaveFocus();
+  });
+
+  it("reloads no lesson for an event that names none", async () => {
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("generating")]);
+    renderReader();
+    await screen.findByRole("status");
+
+    await act(async () => {
+      emit({ courseId: course.id, phase: "done", pct: 100, message: "The course is planned" });
+      await Promise.resolve();
+    });
+
+    expect(getLesson).not.toHaveBeenCalled();
   });
 
   it("shows a failed lesson as an alert", async () => {
@@ -571,5 +588,146 @@ describe("Course keyboard shortcuts", () => {
 
     press("j");
     expect(checkbox).toHaveFocus();
+  });
+});
+
+describe("Course mastery", () => {
+  it("updates the mastery of the activity's objectives after a graded attempt is saved", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([
+      { courseId: course.id, objectiveKey: "additive-colour", mastery: 0.4, evidenceCount: 1, updatedAt: "" },
+    ]);
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    const score = vi.mocked(saveAttempt).mock.calls[0]?.[0].score ?? NaN;
+    await waitFor(() => {
+      expect(setObjectiveMastery).toHaveBeenCalledExactlyOnceWith(
+        course.id,
+        "additive-colour",
+        0.6 * 0.4 + 0.4 * score,
+        2,
+      );
+    });
+  });
+
+  it("changes no mastery when the attempt cannot be saved", async () => {
+    vi.mocked(saveAttempt).mockRejectedValue("disk full");
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    expect(listObjectiveMastery).not.toHaveBeenCalled();
+    expect(setObjectiveMastery).not.toHaveBeenCalled();
+  });
+
+  it("says when the mastery cannot be updated", async () => {
+    vi.mocked(setObjectiveMastery).mockRejectedValue("disk full");
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your progress could not be updated: disk full");
+  });
+});
+
+describe("Course assessment", () => {
+  const FILL_ID = "activity-red-plus-green";
+  const activities = rows.map((row) => row.contentJson);
+  const blocks = [{ kind: "assessment", title: "Check yourself", activities, passThreshold: 0.7 }];
+  const right: GradeResult = { ...grade, rawScore: 1, score: 1, outcome: "correct" };
+
+  beforeEach(() => {
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("ready", { ...d2, blocks })]);
+  });
+
+  /** Both items answered before: the multiple choice (2 points) wrongly at last, the blank (1 point) rightly. */
+  function answeredBefore() {
+    vi.mocked(listAttempts).mockImplementation((id) =>
+      Promise.resolve(
+        id === MCQ_ID
+          ? [attempt(1, ["red"], right), attempt(2, ["yellow"])]
+          : [{ ...attempt(1, [], right), activityId: FILL_ID, responseJson: { values: { mix: "yellow" } } }],
+      ),
+    );
+  }
+
+  const heading = () => screen.findByRole("heading", { level: 2, name: "Check yourself" });
+
+  it("shows the score from the latest attempts when the lesson is reopened", async () => {
+    answeredBefore();
+    renderReader();
+    await heading();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Score: 33% – Not passed");
+  });
+
+  it("returns every item to answering on Retake, and saves new attempts for the same activities", async () => {
+    answeredBefore();
+    renderReader();
+    await heading();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retake" }));
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved feedback.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    for (const checkbox of screen.getAllByRole("checkbox")) {
+      expect(checkbox).not.toBeChecked();
+      expect(checkbox).toBeEnabled();
+    }
+    expect(screen.getByRole("button", { name: "Submit assessment" })).toBeDisabled();
+
+    await answer(/Red/);
+    expect(saveAttempt).toHaveBeenLastCalledWith(expect.objectContaining({ activityId: MCQ_ID }));
+    expect(screen.getByRole("button", { name: "Submit assessment" })).toBeDisabled();
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "yellow" } });
+    const check = screen.getAllByRole("button", { name: "Check" }).at(-1);
+    await act(async () => {
+      if (check) fireEvent.click(check);
+      await Promise.resolve();
+    });
+    expect(saveAttempt).toHaveBeenLastCalledWith(expect.objectContaining({ activityId: FILL_ID }));
+    expect(saveAttempt).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Submit assessment" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Score:");
+  });
+
+  it("does not count an answer that could not be saved towards the take", async () => {
+    answeredBefore();
+    renderReader();
+    await heading();
+    fireEvent.click(screen.getByRole("button", { name: "Retake" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "yellow" } });
+    const check = screen.getAllByRole("button", { name: "Check" }).at(-1);
+    await act(async () => {
+      if (check) fireEvent.click(check);
+      await Promise.resolve();
+    });
+    vi.mocked(saveAttempt).mockRejectedValue("disk full");
+
+    await answer(/Red/);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Your answer could not be saved: disk full");
+    expect(screen.getByRole("button", { name: "Submit assessment" })).toBeDisabled();
+  });
+
+  it("has no timer", async () => {
+    answeredBefore();
+    const { container } = renderReader();
+    await heading();
+    const timing = /elapsed|remaining|time left|\d+:\d{2}|\d+\s*(s|sec|seconds?|min|minutes?)\b/i;
+
+    for (const step of [() => undefined, () => fireEvent.click(screen.getByRole("button", { name: "Retake" }))]) {
+      step();
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+      expect(container.textContent).not.toMatch(timing);
+    }
   });
 });
