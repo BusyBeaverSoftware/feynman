@@ -23,6 +23,7 @@ import { getSettings, type AppSettings } from "../ipc/settings";
 import { addReviewCards, setCourseReviewEnabled } from "../ipc/review";
 import type { Activity, Attempt, Course as CourseRow, Lesson, LessonStatus, Media } from "../ipc/types";
 import d2 from "../lesson/fixtures/lesson.d2.json";
+import d3 from "../lesson/fixtures/lesson.d3.json";
 import { Course } from "./Course";
 
 vi.mock("../ipc/db");
@@ -339,6 +340,45 @@ describe("Course", () => {
       renderReader();
       await screen.findByText("Generating the lesson…");
       expect(generateLesson).not.toHaveBeenCalled();
+    });
+
+    describe("a project activity, which only depth 5 allows", () => {
+      const project = {
+        kind: "activity",
+        activity: {
+          type: "project",
+          key: "tide-project",
+          prompt: "Model the tides.",
+          objectiveKeys: ["tides"],
+          difficulty: 3,
+          bloom: "create",
+          points: 20,
+          hints: [],
+          explanation: "A capstone.",
+          estimatedSeconds: 600,
+          brief: "Model the tides.",
+          deliverables: [{ key: "notes", description: "Your notes", kind: "text" }],
+          rubric: [{ key: "clear", criterion: "Clear", points: 1 }],
+          milestones: [],
+        },
+      };
+      const blocks = [...d3.blocks.filter((block) => block.kind !== "assessment" && block.kind !== "video"), project];
+      const open = (kind: Lesson["kind"]) => {
+        vi.mocked(getCourse).mockResolvedValue({ ...course, depth: 5 });
+        vi.mocked(listLessons).mockResolvedValue([{ ...lessonRow("ready", { ...d3, blocks }), kind }]);
+        renderReader();
+      };
+
+      it("is unreadable in a remedial lesson, which is read with the depth-3 schema", async () => {
+        open("remedial");
+        expect(await screen.findByText("This lesson cannot be shown")).toBeInTheDocument();
+      });
+
+      it("is shown in a planned lesson of the same course", async () => {
+        open("planned");
+        expect(await screen.findByRole("heading", { name: d3.title })).toBeInTheDocument();
+        expect(screen.queryByText("This lesson cannot be shown")).not.toBeInTheDocument();
+      });
     });
 
     it("shows the planning status, then loads the first lesson after the plan is done", async () => {

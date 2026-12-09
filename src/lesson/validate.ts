@@ -2,7 +2,7 @@
 // (spec: Platform & Stack » Generation pipeline, step 5). Paths are JSON pointers into the lesson.
 import type { DepthLevel, RuntimeValidationEnv, ValidationIssue } from "../activities/core/types";
 import { getPlugin } from "../activities/registry";
-import { checkLesson, listActivities } from "../depth/levels";
+import { checkLesson, listActivities, type DepthLevelSpec } from "../depth/levels";
 import { lessonSchemaForDepth, type Lesson } from "./schema";
 
 /** A plugin's issue, whose path is dotted (`options.2.text`), under the activity's JSON pointer. */
@@ -42,6 +42,7 @@ function checkActivities(lesson: Lesson): ValidationIssue[] {
 export function validateLesson(
   raw: unknown,
   depth: DepthLevel,
+  level?: DepthLevelSpec,
 ): { errors: ValidationIssue[]; warnings: ValidationIssue[] } {
   const parsed = lessonSchemaForDepth(depth).safeParse(raw);
   if (!parsed.success) {
@@ -49,7 +50,7 @@ export function validateLesson(
     return { errors, warnings: [] };
   }
 
-  const { errors, warnings } = checkLesson(parsed.data, depth);
+  const { errors, warnings } = checkLesson(parsed.data, depth, level);
   return { errors: [...checkActivities(parsed.data), ...errors], warnings };
 }
 
@@ -61,8 +62,9 @@ export async function validateLessonWithRuntime(
   raw: unknown,
   depth: DepthLevel,
   env: RuntimeValidationEnv,
+  level?: DepthLevelSpec,
 ): Promise<{ errors: ValidationIssue[]; warnings: ValidationIssue[] }> {
-  const result = validateLesson(raw, depth);
+  const result = validateLesson(raw, depth, level);
   const parsed = lessonSchemaForDepth(depth).safeParse(raw);
   if (!parsed.success) return result;
 

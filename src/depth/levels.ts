@@ -63,7 +63,7 @@ const miniCourse: DepthLevelSpec = {
   maxVideos: 1,
   labs: [0, 1],
   reviewDefault: true,
-  adaptive: false,
+  adaptive: true,
   modules: [1, 1],
   lessonsPerModule: [3, 6],
   courseObjectives: [4, 30],
@@ -132,6 +132,20 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
   },
 };
 
+/**
+ * A remedial lesson is a short depth-3 lesson (spec: Assessments, mastery and adaptive suggestions): the depth-3 schema
+ * with its own limits, in any course. No assessment, no lab, no video.
+ */
+export const REMEDIAL_LEVEL: DepthLevelSpec = {
+  ...DEPTH_LEVELS[3],
+  inlineActivities: [3, 5],
+  assessmentItems: [0, 0],
+  wordRange: [600, 1200],
+  workedExamples: [0, 1],
+  labs: [0, 0],
+  maxVideos: 0,
+};
+
 const WORD_TOLERANCE = 0.15;
 
 export function countWords(text: string): number {
@@ -168,8 +182,8 @@ const range = ([min, max]: [number, number]) => (min === max ? String(min) : `${
 export function checkLesson(
   lesson: Lesson,
   depth: DepthLevel,
+  level: DepthLevelSpec = DEPTH_LEVELS[depth],
 ): { errors: ValidationIssue[]; warnings: ValidationIssue[] } {
-  const level = DEPTH_LEVELS[depth];
   const errors: ValidationIssue[] = [];
   const warnings: ValidationIssue[] = [];
   const at = (message: string): ValidationIssue => ({ path: "/blocks", message });
