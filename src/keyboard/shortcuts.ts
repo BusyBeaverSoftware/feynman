@@ -8,6 +8,8 @@ export type ShortcutId =
   | "submit"
   | "next-block"
   | "prev-block"
+  | "next-lesson"
+  | "prev-lesson"
   | "hint"
   | "help"
   | "open-review"
@@ -70,6 +72,21 @@ export const SHORTCUTS: readonly Shortcut[] = [
     label: "K",
     combo: { key: "k" },
     description: "Previous block in the lesson reader",
+    where: "reader",
+  },
+  {
+    id: "next-lesson",
+    label: "Ctrl+]",
+    // By code: where the bracket key sits depends on the keyboard layout.
+    combo: { code: "BracketRight", ctrl: true },
+    description: "Next lesson",
+    where: "reader",
+  },
+  {
+    id: "prev-lesson",
+    label: "Ctrl+[",
+    combo: { code: "BracketLeft", ctrl: true },
+    description: "Previous lesson",
     where: "reader",
   },
   {

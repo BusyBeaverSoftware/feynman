@@ -610,7 +610,8 @@ describe("Course", () => {
 
     unmount();
 
-    expect(unlisten).toHaveBeenCalledTimes(1);
+    // The reader and the outline each listen to progress.
+    expect(unlisten).toHaveBeenCalledTimes(2);
   });
 });
 

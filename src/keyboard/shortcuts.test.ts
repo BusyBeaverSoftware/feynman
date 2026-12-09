@@ -37,6 +37,8 @@ describe("SHORTCUTS", () => {
       "Ctrl+Enter",
       "J",
       "K",
+      "Ctrl+]",
+      "Ctrl+[",
       "H",
       "Ctrl+R",
       "Space",
