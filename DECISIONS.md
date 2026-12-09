@@ -317,3 +317,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **The Piper archive has no licence file,** so the fetch script also downloads espeak-ng's `COPYING` (GPL-3.0) from its 1.52.0 tag, pinned by sha256.
 - **`encode_ogg_opus` takes the voice-rate PCM and resamples it itself,** because `OpusHead` records the voice's rate.
 - **tokio also has the `macros` feature** (`join!`): Piper's input is written while its output is read.
+
+## #77 Review screen (2026-12-09)
+
+- **The session list is fixed when the screen opens.** A card rated Again is not shown again in the same session; it comes back in a later one, when `listReviewSession()` finds it due.
+- **Space, 1–4 and S are the screen's own keys,** one listener in `Review.tsx`, not rows of `shortcuts.ts` (like the keys inside an activity). They skip typing targets and any modifier. Ctrl+R is the only new row (`open-review`).
+- **After revealing, focus moves to the back of the card** (not a rating button), so a second Space cannot rate. After a rating or a suspend, focus goes to the next card's Show answer button.
+- **A failed due count on Home hides the link** instead of showing an error; Review stays in the rail.
