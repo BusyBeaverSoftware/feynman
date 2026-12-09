@@ -1,9 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { getCourse } from "./ipc/db";
+import { onProgress } from "./ipc/gen";
 import { hasSecret } from "./ipc/secrets";
 import { getSettings } from "./ipc/settings";
 
+vi.mock("./ipc/db");
+vi.mock("./ipc/gen");
 vi.mock("./ipc/secrets");
 vi.mock("./ipc/settings");
 
@@ -29,5 +33,15 @@ describe("App shell", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Home" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Feynman" })).toBeInTheDocument();
+  });
+
+  it.each(["#/course/course-1", "#/course/course-1/lesson-1"])("opens the lesson reader at %s", async (hash) => {
+    vi.mocked(onProgress).mockResolvedValue(() => undefined);
+    vi.mocked(getCourse).mockReturnValue(new Promise(() => undefined));
+    window.location.hash = hash;
+    render(<App />);
+
+    expect(await screen.findByText("Opening the course…")).toBeInTheDocument();
+    expect(getCourse).toHaveBeenCalledWith("course-1");
   });
 });

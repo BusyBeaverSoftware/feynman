@@ -414,3 +414,58 @@ describe("ActivityCard Disagree", () => {
     expect(button("Use my grade")).toBeDisabled();
   });
 });
+
+describe("ActivityCard with a saved attempt", () => {
+  const saved: GradeResult = {
+    rawScore: 0,
+    score: 0,
+    outcome: "incorrect",
+    feedback: "Saved feedback.",
+    grader: "ai",
+    reviewSeeds: [],
+  };
+  const lastAttempt = { response: { text: "Lyon" }, result: saved, hintsUsed: 1 };
+
+  it("opens graded with the saved response, then counts on from it", async () => {
+    const { onAttempt } = renderCard({ priorAttemptCount: 2, lastAttempt });
+
+    expect(answerBox()).toHaveValue("Lyon");
+    expect(answerBox()).toBeDisabled();
+    expect(screen.getByText("Not quite")).toBeInTheDocument();
+    expect(screen.getByText("Saved feedback.")).toBeInTheDocument();
+    expect(screen.getByText(fixtureContent.explanation)).toBeInTheDocument();
+    expect(button("Check")).toBeDisabled();
+    expect(onAttempt).not.toHaveBeenCalled();
+
+    fireEvent.click(button("Try again"));
+    expect(answerBox()).toHaveValue("");
+    type("Paris");
+    await click("Check");
+
+    expect(onAttempt.mock.calls[0]?.[0].attemptNumber).toBe(3);
+  });
+
+  it("self-grades the saved attempt with the hints it used", async () => {
+    const onOverride = vi.fn<NonNullable<Props["onOverride"]>>();
+    renderCard({ priorAttemptCount: 2, lastAttempt, onOverride });
+
+    await click("Disagree");
+    fireEvent.click(screen.getByRole("radio", { name: "Correct" }));
+    await click("Use my grade");
+
+    expect(onOverride).toHaveBeenCalledWith(2, expect.objectContaining({ score: 0.85, outcome: "partial" }));
+  });
+
+  it("starts fresh when the saved response no longer parses", async () => {
+    const { onAttempt } = renderCard({ priorAttemptCount: 2, lastAttempt: { ...lastAttempt, response: 42 } });
+
+    expect(answerBox()).toHaveValue("");
+    expect(answerBox()).toBeEnabled();
+    expect(screen.queryByText("Saved feedback.")).not.toBeInTheDocument();
+
+    type("Paris");
+    await click("Check");
+
+    expect(onAttempt.mock.calls[0]?.[0].attemptNumber).toBe(3);
+  });
+});
