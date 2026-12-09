@@ -81,6 +81,7 @@ pub async fn grade(client: &dyn AiClient, model: String, req: AiGradeRequest) ->
         effort: Role::Grader.default_effort(),
         system: grader_system(),
         user: serde_json::to_string(&req).map_err(|error| error.to_string())?,
+        images: vec![],
         schema: Some(schema),
     };
     let result = client.send(request, &|_| {}).await.map_err(|error| error.to_string())?;

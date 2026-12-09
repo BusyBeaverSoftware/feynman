@@ -87,6 +87,7 @@ mod tests {
             effort: Effort::Low,
             system: "system".to_owned(),
             user: user.to_owned(),
+            images: vec![],
             schema: None,
         }
     }

@@ -26,6 +26,9 @@ When assessment items are required, put them in one assessment block at the end 
 - The summary is at most 100 words.
 - Objective keys and activity keys use only lower-case letters, digits and hyphens, at most 40 characters. Every activity key is unique within the lesson.
 - Every objectiveKeys entry is the key of one of this lesson's objectives.
+- In an image request, `query` is a short, concrete English noun phrase that can be found on Wikimedia Commons.
+- Its `purpose` is `factual` for real objects, people, places and specimens, and `illustrative` otherwise.
+- Its `alt` says what the image must show.
 
 ## Activity types
 
