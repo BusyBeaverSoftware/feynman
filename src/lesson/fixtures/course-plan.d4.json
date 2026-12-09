@@ -1,0 +1,52 @@
+{
+  "title": "How tides work",
+  "summary": "Why the sea rises and falls, when high water arrives and why some coasts see far bigger tides than others.",
+  "depth": 4,
+  "objectives": [
+    {
+      "key": "tidal-force",
+      "text": "Explain why a difference in gravity produces two bulges."
+    },
+    {
+      "key": "tide-timing",
+      "text": "Predict when high tides occur from the motion of the Earth and Moon."
+    },
+    {
+      "key": "spring-neap",
+      "text": "Compare spring tides with neap tides."
+    },
+    {
+      "key": "local-tides",
+      "text": "Explain why tidal range varies between places."
+    }
+  ],
+  "modules": [
+    {
+      "title": "Tides",
+      "lessons": [
+        {
+          "title": "Two bulges",
+          "objectiveKeys": ["tidal-force"],
+          "plannedActivityTypes": ["mcq", "ordering"],
+          "estimatedMinutes": 12
+        },
+        {
+          "title": "The daily and monthly rhythm",
+          "objectiveKeys": ["tide-timing", "spring-neap"],
+          "plannedActivityTypes": ["short_answer", "categorize"],
+          "estimatedMinutes": 15
+        },
+        {
+          "title": "Why coastlines matter",
+          "objectiveKeys": ["local-tides"],
+          "plannedActivityTypes": ["matching", "teach_back"],
+          "estimatedMinutes": 12
+        }
+      ]
+    }
+  ],
+  "finalAssessment": {
+    "objectiveKeys": ["tidal-force", "tide-timing", "spring-neap", "local-tides"],
+    "itemCount": 12
+  }
+}

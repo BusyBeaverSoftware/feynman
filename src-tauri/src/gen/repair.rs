@@ -1,5 +1,5 @@
-//! What happens to an invalid lesson (DEC-13): one repair call, then dropping what is still
-//! invalid.
+//! What happens to an invalid answer (DEC-13): one repair call, and for a lesson, dropping what is
+//! still invalid.
 
 use std::collections::BTreeMap;
 
@@ -12,28 +12,30 @@ use crate::ai::{AiClient, AiRequest, MessageResult};
 /// The path of errors about the lesson's block counts, which no single block is to blame for.
 pub(super) const BLOCKS: &str = "/blocks";
 
-fn repair_prompt(query: &str, invalid: &str, errors: &[Issue]) -> String {
+/// `what` names the thing repaired: "lesson" or "course plan".
+fn repair_prompt(query: &str, invalid: &str, errors: &[Issue], what: &str) -> String {
     let errors: Vec<String> = errors
         .iter()
         .map(|issue| format!("- {}: {}", issue.path, issue.message))
         .collect();
     format!(
         "{query}\n\n## Your previous answer, which is invalid\n\n{invalid}\n\n## Errors\n\n{}\n\n\
-         Return the whole corrected lesson as JSON.",
+         Return the whole corrected {what} as JSON.",
         errors.join("\n")
     )
 }
 
-/// Asks once for a corrected lesson. Everything but the user message is as in `request`, so the
+/// Asks once for a corrected `what`. Everything but the user message is as in `request`, so the
 /// cached prefix is read again.
 pub async fn repair_once(
     client: &dyn AiClient,
     request: &AiRequest,
     invalid: &str,
     errors: &[Issue],
+    what: &str,
 ) -> Result<(MessageResult, LogEntry), GenError> {
     let repair = AiRequest {
-        user: repair_prompt(&request.user, invalid, errors),
+        user: repair_prompt(&request.user, invalid, errors, what),
         ..request.clone()
     };
     let response = send(client, repair).await?;
@@ -160,6 +162,21 @@ mod tests {
 
     fn paths(log: &[LogEntry]) -> Vec<&str> {
         log.iter().filter_map(|entry| entry.detail["path"].as_str()).collect()
+    }
+
+    #[test]
+    fn the_repair_prompt_names_what_it_repairs() {
+        for what in ["lesson", "course plan"] {
+            let prompt = repair_prompt("query", "{}", &[issue("/title")], what);
+
+            assert_eq!(
+                prompt,
+                format!(
+                    "query\n\n## Your previous answer, which is invalid\n\n{{}}\n\n## Errors\n\n\
+                     - /title: wrong at /title\n\nReturn the whole corrected {what} as JSON."
+                )
+            );
+        }
     }
 
     #[test]
