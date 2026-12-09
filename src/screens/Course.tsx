@@ -1,6 +1,6 @@
 // The lesson reader (spec: Product Type » Screens and navigation). It follows a lesson that is still being
 // generated, saves and restores attempts, and updates mastery.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ActivityCard } from "../activities/core/ActivityCard";
 import type {
@@ -24,11 +24,13 @@ import {
 } from "../ipc/db";
 import { onProgress, type GenerationProgress } from "../ipc/gen";
 import { createGradeContext } from "../ipc/grading";
-import type { Activity, Attempt, Lesson } from "../ipc/types";
+import { setCourseReviewEnabled } from "../ipc/review";
+import type { Activity, Attempt, Course as CourseRow, Lesson } from "../ipc/types";
 import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
 import { LessonView } from "../lesson/LessonView";
 import { lessonSchemaForDepth, type Lesson as LessonContent } from "../lesson/schema";
 import { isGraded, recordMasteryEvidence } from "../progress/mastery";
+import { seedFromAttempts, seedReviewCards } from "../review/seed";
 
 interface SavedActivity {
   row: Activity;
@@ -68,6 +70,15 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
   const [progress, setProgress] = useState<GenerationProgress>();
   const [loadFailure, setLoadFailure] = useState<string>();
   const [saveFailure, setSaveFailure] = useState<string>();
+  const [reviewFailure, setReviewFailure] = useState<string>();
+  const [course, setCourse] = useState<CourseRow>();
+  // Also in a ref: an answer still being graded must see a review toggle made in the meantime.
+  const courseRef = useRef<CourseRow>();
+
+  function updateCourse(next: CourseRow) {
+    courseRef.current = next;
+    setCourse(next);
+  }
 
   useEffect(() => {
     let ignore = false; // StrictMode runs this twice: the first run's results are dropped
@@ -99,6 +110,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
 
     async function open() {
       const course = await getCourse(courseId);
+      if (!ignore) updateCourse(course);
       // Only orders the recent courses, so a failure does not keep the learner from reading.
       touchCourseOpened(courseId).catch((error: unknown) => {
         console.error("touch_course_opened failed", error);
@@ -150,11 +162,16 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     }
     // Only a stored answer counts, so the score matches the one a reopened lesson shows.
     take?.onAttempt(result);
-    if (!isGraded(result.outcome)) return;
-    try {
-      await recordMasteryEvidence(courseId, objectiveKeys, result.score);
-    } catch (error) {
-      setSaveFailure(`Your progress could not be updated: ${errorMessage(error)}`);
+    // Review cards come first, so a failed mastery update never skips them.
+    await addToReview(async (current) => {
+      await seedReviewCards(current, envelope.activityId, result);
+    });
+    if (isGraded(result.outcome)) {
+      try {
+        await recordMasteryEvidence(courseId, objectiveKeys, result.score);
+      } catch (error) {
+        setSaveFailure(`Your progress could not be updated: ${errorMessage(error)}`);
+      }
     }
   }
 
@@ -175,6 +192,32 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       // outcome is the one this app wrote.
       lastAttempt: last && { score: last.score, outcome: last.outcome as GradeResult["outcome"] },
     };
+  }
+
+  /** Runs a step that adds review cards, reporting its failure apart from the answer's. */
+  async function addToReview(step: (current: CourseRow) => Promise<void>) {
+    setReviewFailure(undefined);
+    try {
+      if (courseRef.current) await step(courseRef.current);
+    } catch (error) {
+      setReviewFailure(errorMessage(error));
+    }
+  }
+
+  /** Turning review on also adds the cards for the answers this lesson already has. */
+  async function toggleReview(enabled: boolean, activities: Map<string, SavedActivity>) {
+    await addToReview(async (current) => {
+      await setCourseReviewEnabled(current.id, enabled);
+      const next = { ...current, reviewEnabled: enabled };
+      updateCourse(next);
+      if (!enabled) return;
+      await Promise.all(
+        // Read again: the attempts loaded with the lesson miss those made since.
+        [...activities.values()].map(async ({ row }) => {
+          await seedFromAttempts(next, row.id, await listAttempts(row.id));
+        }),
+      );
+    });
   }
 
   async function saveOverride(activityId: string, attemptNumber: number, result: GradeResult) {
@@ -235,7 +278,21 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       {shown?.kind === "unreadable" && <p role="alert">This lesson cannot be shown</p>}
       {shown?.kind === "ready" && (
         <>
+          {/* Depths 4 and 5 have review on from the start, and depth 1 never has it. */}
+          {(course?.depth === 2 || course?.depth === 3) && (
+            <header>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={course.reviewEnabled}
+                  onChange={(event) => void toggleReview(event.target.checked, shown.activities)}
+                />{" "}
+                Add to review
+              </label>
+            </header>
+          )}
           {saveFailure !== undefined && <p role="alert">{saveFailure}</p>}
+          {reviewFailure !== undefined && <p role="alert">Add to review failed: {reviewFailure}</p>}
           <LessonView
             lesson={shown.content}
             renderActivity={(activity, take) => renderActivity(activity, shown.activities, shown.gradeContext, take)}
