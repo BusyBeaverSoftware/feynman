@@ -10,6 +10,7 @@ pub mod repo_generation_log;
 pub mod repo_lessons;
 pub mod repo_mastery;
 pub mod repo_media;
+pub mod repo_progress;
 pub mod repo_review;
 pub mod repo_settings;
 
@@ -24,6 +25,7 @@ use serde_json::Value;
 const STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/001_init.sql")),
     M::up(include_str!("../../migrations/002_media_link.sql")),
+    M::up(include_str!("../../migrations/003_progress_views.sql")),
 ];
 
 pub static MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);

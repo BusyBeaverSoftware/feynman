@@ -62,6 +62,7 @@ pub fn run() {
             db::commands::record_review,
             db::commands::set_card_suspended,
             db::commands::count_due_cards,
+            db::commands::get_progress,
             db::commands::update_attempt_result,
             db::commands::list_pending_attempts,
             media::commands::list_lesson_media,
