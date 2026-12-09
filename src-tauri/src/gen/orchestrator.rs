@@ -229,11 +229,10 @@ pub async fn run_generation(
         course_id,
         lesson_id: Some(lesson_id),
     };
+    // The caller has already claimed the lesson (`generating`); the task must not write that
+    // status itself, or it could undo a cancel that reset the lesson before the task first ran.
     // The lock is released when this returns, before anything is awaited.
-    let model = with_conn(db, |conn| {
-        repo_lessons::set_lesson_status(conn, lesson_id, "generating")?;
-        settings::model_for(conn, Role::Planner)
-    });
+    let model = with_conn(db, |conn| settings::model_for(conn, Role::Planner));
     let model = match model {
         Ok(model) => model,
         Err(error) => return run.abort(&error),
