@@ -1,0 +1,16 @@
+[
+  { "id": "science-1", "category": "science", "query": "How do vaccines train the immune system?" },
+  { "id": "science-2", "category": "science", "query": "Why is the sky blue, and why are sunsets red?" },
+  {
+    "id": "programming-1",
+    "category": "programming",
+    "query": "How do I use SQL joins to combine data from two tables?"
+  },
+  { "id": "programming-2", "category": "programming", "query": "Teach me to write recursive functions in Python" },
+  { "id": "history-1", "category": "history", "query": "Why did the Western Roman Empire fall?" },
+  { "id": "history-2", "category": "history", "query": "How did the printing press change Europe?" },
+  { "id": "maths-1", "category": "maths", "query": "How do I solve a quadratic equation by completing the square?" },
+  { "id": "maths-2", "category": "maths", "query": "How do I do long division of polynomials?" },
+  { "id": "practical-1", "category": "practical", "query": "How do I sharpen a kitchen knife on a whetstone?" },
+  { "id": "practical-2", "category": "practical", "query": "How do I make and stick to a monthly household budget?" }
+]
