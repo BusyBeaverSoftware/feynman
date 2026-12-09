@@ -235,6 +235,15 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **No shortcut acts from inside the help overlay,** which is modal: Tab stays on Close, and Escape or Close dismisses it.
 - **The overlay has only the layout it needs to cover the window.** Theme and focus-ring styling are #11.
 
+## #22 cost confirm and spend on Home and Settings (2026-12-08)
+
+- **Learn stays disabled until the estimates and the thresholds have loaded.** A quick click could otherwise start an expensive generation unasked.
+- **If either cannot be read, Learn starts with no confirm step** and an alert says why. The issue sets this for a failed estimate; unreadable settings are treated the same way.
+- **Changing the query or the depth withdraws the confirm step.** The learner confirms what is on screen when they press Learn.
+- **Every depth shows its estimate, also the disabled ones,** as part of the radio's description.
+- **Home and Settings read the spend when they open;** it does not update while the screen stays open.
+- **Ctrl+Enter takes the same path as Learn,** so it asks too, and pressing it again does not confirm. Alt and a number withdraws the confirm step when it changes the depth.
+
 ## #19 Library screen (2026-12-08)
 
 - **Only a `ready` course can be archived**, so Restore always knows the earlier status. Failed and still-generating courses can be deleted instead.
