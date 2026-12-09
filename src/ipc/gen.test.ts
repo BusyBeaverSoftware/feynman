@@ -5,7 +5,14 @@ import { defaultSandboxFactory } from "../labs/iframe";
 import tooMany from "../lesson/fixtures/lesson.d2.too-many-activities.json";
 import lesson from "../lesson/fixtures/lesson.d2.json";
 import * as validate from "../lesson/validate";
-import { installLessonValidator, onProgress, onQuickText, startGeneration } from "./gen";
+import {
+  cancelGeneration,
+  generateLesson,
+  installLessonValidator,
+  onProgress,
+  onQuickText,
+  startGeneration,
+} from "./gen";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -28,6 +35,14 @@ describe("generation IPC", () => {
     await expect(startGeneration("how does TCP work", 3)).resolves.toBe("course-id");
 
     expect(invoke).toHaveBeenCalledWith("start_generation", { query: "how does TCP work", depth: 3 });
+  });
+
+  it("asks for a lesson and cancels a course's generation by id", async () => {
+    await generateLesson("l1");
+    await cancelGeneration("c1");
+
+    expect(invoke).toHaveBeenCalledWith("generate_lesson", { lessonId: "l1" });
+    expect(invoke).toHaveBeenCalledWith("cancel_generation", { courseId: "c1" });
   });
 
   it("passes the payload of each progress event to the callback", async () => {

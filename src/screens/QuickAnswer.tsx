@@ -26,7 +26,7 @@ type Shown =
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Quick answers carry no media rows. */
+/** A quick answer has no images. */
 const NO_MEDIA: ReadonlyMap<number, Media> = new Map();
 
 export function QuickAnswer() {
