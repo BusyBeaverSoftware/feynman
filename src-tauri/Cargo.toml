@@ -9,6 +9,11 @@ publish = false
 name = "feynman_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+# The live half of `npm run eval`. `test = true` runs its unit tests in `cargo test`.
+[[example]]
+name = "eval"
+test = true
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
