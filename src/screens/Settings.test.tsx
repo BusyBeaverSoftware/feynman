@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { monthToDateSpend } from "../ipc/cost";
 import { deleteSecret, hasSecret, setSecret, type SecretName } from "../ipc/secrets";
 import { getSettings, updateSetting, type AppSettings } from "../ipc/settings";
 import { Settings } from "./Settings";
 
+vi.mock("../ipc/cost");
 vi.mock("../ipc/secrets");
 vi.mock("../ipc/settings");
 
@@ -49,6 +51,28 @@ describe("Settings", () => {
     });
     vi.mocked(getSettings).mockResolvedValue(DEFAULTS);
     vi.mocked(updateSetting).mockResolvedValue();
+    vi.mocked(monthToDateSpend).mockResolvedValue(0);
+  });
+
+  describe("spend", () => {
+    it("shows the month-to-date spend in the Cost section", async () => {
+      vi.mocked(monthToDateSpend).mockResolvedValue(12.345);
+      render(<Settings />);
+
+      const cost = await screen.findByRole("region", { name: "Cost" });
+      expect(await within(cost).findByText("This month: $12.35")).toBeInTheDocument();
+    });
+
+    it("reports a spend that cannot be read, and keeps the thresholds editable", async () => {
+      vi.mocked(monthToDateSpend).mockRejectedValue("database: locked");
+      render(<Settings />);
+
+      const cost = await screen.findByRole("region", { name: "Cost" });
+      expect(await within(cost).findByRole("alert")).toHaveTextContent(
+        "Could not load this month's spend: database: locked",
+      );
+      expect(within(cost).getByLabelText("Monthly spend warning (USD)")).toBeEnabled();
+    });
   });
 
   describe("API keys", () => {
