@@ -338,3 +338,8 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **Space, 1–4 and S are the screen's own keys,** one listener in `Review.tsx`, not rows of `shortcuts.ts` (like the keys inside an activity). They skip typing targets and any modifier. Ctrl+R is the only new row (`open-review`).
 - **After revealing, focus moves to the back of the card** (not a rating button), so a second Space cannot rate. After a rating or a suspend, focus goes to the next card's Show answer button.
 - **A failed due count on Home hides the link** instead of showing an error; Review stays in the rail.
+
+## #24 image work is detached from generation (#104, review round 1)
+
+- Both job kinds that save a lesson with image requests (`Job::Whole`, `Job::CourseLesson`) call `spawn_images` in `gen/jit.rs` after the lesson's `Done`. It is an untracked task: it is not in `Generations`, so `cancel_generation` neither aborts it nor reports a finished lesson as failed, and the next lesson's pre-fetch does not wait for it.
+- Cancelling a course therefore does not stop image lookups already started. Whether it should is a product decision for part 4.

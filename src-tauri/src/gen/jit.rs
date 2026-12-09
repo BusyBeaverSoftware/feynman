@@ -11,7 +11,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::lesson::{self, LessonOutcome};
-use super::orchestrator::{generate_with_media, save_lesson, Progress, ProgressPhase, Run};
+use super::orchestrator::{run_generation, save_lesson, Progress, ProgressPhase, Run};
 use super::plan::{generate_plan, PlanOutcome};
 use super::validate_ipc::{IpcValidator, PendingValidations};
 use super::{LessonValidator, Phase};
@@ -264,6 +264,23 @@ enum Then {
     Chain(String),
 }
 
+/// Looks for the images of a lesson that has just been reported done. The task is not in
+/// [`Generations`]: the lesson is finished, so cancelling its course cannot reach the image work,
+/// and the next lesson's pre-fetch does not wait for it.
+fn spawn_images(context: &Context, lesson_id: &str) {
+    let Context {
+        db,
+        client,
+        http,
+        emit_media,
+        ..
+    } = context.clone();
+    let lesson_id = lesson_id.to_owned();
+    tauri::async_runtime::spawn(async move {
+        resolve::resolve_lesson_images(&db, &*client, &http, &lesson_id, &*emit_media).await;
+    });
+}
+
 impl Job {
     fn lesson_id(&self) -> Option<&str> {
         match self {
@@ -278,8 +295,7 @@ impl Job {
             client,
             validator,
             emit,
-            http,
-            emit_media,
+            ..
         } = context;
         match self {
             Job::Whole {
@@ -287,19 +303,18 @@ impl Job {
                 query,
                 depth,
             } => {
-                generate_with_media(
+                run_generation(
                     db,
                     &**client,
                     &**validator,
-                    http,
                     &**emit,
-                    &**emit_media,
                     course_id,
                     &lesson_id,
                     &query,
                     depth,
                 )
                 .await;
+                spawn_images(context, &lesson_id);
                 Then::Nothing
             }
             Job::Plan { query, depth } => run_plan(db, &**client, &**emit, course_id, &query, depth)
@@ -307,7 +322,10 @@ impl Job {
                 .map_or(Then::Nothing, Then::Open),
             Job::CourseLesson { lesson_id } => {
                 match run_course_lesson(db, &**client, &**validator, &**emit, course_id, &lesson_id).await {
-                    Ok(true) => Then::Chain(lesson_id),
+                    Ok(true) => {
+                        spawn_images(context, &lesson_id);
+                        Then::Chain(lesson_id)
+                    }
                     Ok(false) => Then::Nothing,
                     Err(error) => {
                         eprintln!("feynman: could not mark lesson {lesson_id} failed: {error}");
@@ -556,10 +574,13 @@ mod tests {
     use crate::ai::prompts::plan_system;
     use crate::ai::recorded::{sse_text_response, RecordedClient};
     use crate::ai::{AiError, BoxFuture, MessageResult};
-    use crate::db::repo_activities;
     use crate::db::test_support::memory_db;
+    use crate::db::{repo_activities, repo_media};
     use crate::gen::orchestrator::create_generation;
     use crate::gen::{GenError, LessonCheck};
+    use crate::media::resolve::tests as media;
+    use wiremock::matchers::any;
+    use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
     const PLAN_D4: &str = include_str!("../../../src/lesson/fixtures/course-plan.d4.json");
     const PLAN_D5: &str = include_str!("../../../src/lesson/fixtures/course-plan.d5.json");
@@ -807,6 +828,92 @@ mod tests {
                 json!({ "courseId": course_id, "phase": "planning", "pct": 10, "message": "Planning the course" })
             );
         }
+    }
+
+    /// A lesson of this fixture with one image request as its second block.
+    fn with_image(text: &str) -> Value {
+        let mut lesson = fixture(text);
+        let blocks = lesson["blocks"].as_array_mut().expect("blocks");
+        blocks.retain(|block| block["kind"] != "image");
+        let request = json!({ "query": "a prism", "alt": "A prism", "purpose": "factual", "allowGenerated": false });
+        blocks.insert(1, json!({ "kind": "image", "request": request }));
+        lesson
+    }
+
+    /// Serves one Commons image and logs each request's path, with `done` and the media status
+    /// the lesson's events add, in the order they happen.
+    async fn watched(test: &mut Fixture) -> (MockServer, Arc<Mutex<Vec<String>>>) {
+        let server = MockServer::start().await;
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&seen);
+        let found = media::commons(&server, 1);
+        Mock::given(any())
+            .respond_with(move |request: &Request| {
+                let at = request.url.path().to_owned();
+                log.lock().expect("lock").push(at.clone());
+                match at.as_str() {
+                    "/w/api.php" => found.clone(),
+                    "/thumb/0" => media::image(media::PNG, "image/png"),
+                    _ => ResponseTemplate::new(500),
+                }
+            })
+            .mount(&server)
+            .await;
+        let (done, updated) = (Arc::clone(&seen), Arc::clone(&seen));
+        test.context.http = media::http(&server);
+        test.context.emit = Arc::new(move |progress| {
+            if progress.phase == ProgressPhase::Done {
+                done.lock().expect("lock").push("done".to_owned());
+            }
+        });
+        test.context.emit_media = Arc::new(move |update| updated.lock().expect("lock").push(update.media.status));
+        (server, seen)
+    }
+
+    const IMAGE_ORDER: [&str; 5] = ["done", "/w/api.php", "/v1/images/", "/thumb/0", "ready"];
+
+    #[tokio::test]
+    async fn a_course_lesson_is_done_before_its_images_are_looked_for_in_the_background() {
+        let lesson = with_image(D4);
+        let (_, mut test) = recorded([answer(&lesson), media::answer(&json!(0))]);
+        let (_server, seen) = watched(&mut test).await;
+        let (course_id, lessons) = test.planned(4);
+
+        let then = Job::CourseLesson {
+            lesson_id: lessons[0].clone(),
+        }
+        .run(&test.context, &course_id)
+        .await;
+
+        assert!(matches!(then, Then::Chain(_)));
+        let media = repo_media::list_for_lesson(&test.conn(), &lessons[0]).expect("listed");
+        assert_eq!(media.len(), 1);
+        until(|| seen.lock().expect("lock").len() == IMAGE_ORDER.len()).await;
+        assert_eq!(*seen.lock().expect("lock"), IMAGE_ORDER);
+        let media = repo_media::list_for_lesson(&test.conn(), &lessons[0]).expect("listed");
+        assert_eq!(media[0].status, "ready");
+    }
+
+    #[tokio::test]
+    async fn a_whole_lesson_is_done_before_its_images_and_cancelling_does_not_reach_them() {
+        let lesson = with_image(D2);
+        let (_, mut test) = recorded([answer(&lesson), media::answer(&json!(0))]);
+        let (_server, seen) = watched(&mut test).await;
+        let (course_id, lesson_id) = create_generation(&test.conn(), QUERY, 2).expect("created");
+        let lesson_id = lesson_id.expect("a lesson");
+
+        let then = Job::Whole {
+            lesson_id: lesson_id.clone(),
+            query: QUERY.to_owned(),
+            depth: 2,
+        }
+        .run(&test.context, &course_id)
+        .await;
+
+        assert!(matches!(then, Then::Nothing));
+        assert_eq!(test.running(), 0); // nothing a cancel could abort
+        until(|| seen.lock().expect("lock").len() == IMAGE_ORDER.len()).await;
+        assert_eq!(*seen.lock().expect("lock"), IMAGE_ORDER);
     }
 
     #[tokio::test]

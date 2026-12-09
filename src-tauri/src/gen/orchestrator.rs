@@ -17,8 +17,6 @@ use crate::ai::prompts::activity_schema_version;
 use crate::ai::{Ai, AiClient, Role};
 use crate::db::commands::with_conn;
 use crate::db::{repo_activities, repo_courses, repo_generation_log, repo_lessons, repo_media, Db, DbError};
-use crate::media::http::MediaHttp;
-use crate::media::resolve::{self, resolve_lesson_images};
 use crate::settings;
 
 /// The longest query, in characters: the limit of the Home box.
@@ -260,25 +258,6 @@ pub async fn run_generation(
     }
 }
 
-/// [`run_generation`], then the saved lesson's images: the lesson is reported done before any of
-/// them is looked for. A failed generation saved no image rows.
-#[allow(clippy::too_many_arguments)] // as `run_generation`, with what media needs
-pub(super) async fn generate_with_media(
-    db: &Db,
-    client: &dyn AiClient,
-    validator: &dyn LessonValidator,
-    http: &MediaHttp,
-    emit: &(dyn Fn(Progress) + Send + Sync),
-    emit_media: &resolve::Emit<'_>,
-    course_id: &str,
-    lesson_id: &str,
-    query: &str,
-    depth: u8,
-) {
-    run_generation(db, client, validator, emit, course_id, lesson_id, query, depth).await;
-    resolve_lesson_images(db, client, http, lesson_id, emit_media).await;
-}
-
 /// Creates a course for `query` and generates it in the background: the lesson of a depth-2/3 course,
 /// the plan of a depth-4/5 one. Returns the course id at once.
 #[tauri::command]
@@ -304,17 +283,14 @@ mod tests {
     use std::time::Duration;
 
     use serde_json::json;
-    use wiremock::matchers::any;
-    use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
     use super::*;
     use crate::ai::recorded::{sse_text_response, RecordedClient};
     use crate::ai::BoxFuture;
     use crate::db::repo_generation_log::Log;
-    use crate::db::test_support::{memory_db, TempDir};
+    use crate::db::test_support::memory_db;
     use crate::gen::validate_ipc::IpcValidator;
     use crate::gen::{GenError, LessonCheck};
-    use crate::media::resolve::tests as media;
 
     const D2: &str = include_str!("../../../src/lesson/fixtures/lesson.d2.json");
     const D3: &str = include_str!("../../../src/lesson/fixtures/lesson.d3.json");
@@ -526,64 +502,6 @@ mod tests {
                 (course, "image", "pending", Some(1), &lesson["blocks"][1]["request"]),
                 (course, "image", "pending", Some(3), &lesson["blocks"][3]["request"]),
             ]
-        );
-    }
-
-    #[tokio::test]
-    async fn the_lesson_is_reported_done_before_any_media_request() {
-        let server = MockServer::start().await;
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let log = Arc::clone(&seen);
-        let found = media::commons(&server, 1);
-        Mock::given(any())
-            .respond_with(move |request: &Request| {
-                let at = request.url.path().to_owned();
-                log.lock().expect("lock").push(at.clone());
-                match at.as_str() {
-                    "/w/api.php" => found.clone(),
-                    "/thumb/0" => media::image(media::PNG, "image/png"),
-                    _ => ResponseTemplate::new(500),
-                }
-            })
-            .mount(&server)
-            .await;
-        let mut lesson = fixture(D2);
-        let blocks = lesson["blocks"].as_array_mut().expect("blocks");
-        blocks.retain(|block| block["kind"] != "image");
-        let request = json!({ "query": "a prism", "alt": "A prism", "purpose": "factual", "allowGenerated": false });
-        blocks.insert(1, json!({ "kind": "image", "request": request }));
-        let client = RecordedClient::new([answer(&lesson), media::answer(&json!(0))]);
-        let dir = TempDir::new();
-        let db = Db::open_in_memory(&dir.0).expect("database");
-        let (course_id, lesson_id) = create_generation(&db.conn().expect("lock"), QUERY, 2).expect("created");
-        let lesson_id = lesson_id.expect("a lesson");
-        let emit = |progress: Progress| {
-            if progress.phase == ProgressPhase::Done {
-                seen.lock().expect("lock").push("done".to_owned());
-            }
-        };
-        let emit_media = |update: resolve::MediaUpdated| {
-            seen.lock().expect("lock").push(update.media.status);
-        };
-
-        generate_with_media(
-            &db,
-            &client,
-            &Accepting,
-            &media::http(&server),
-            &emit,
-            &emit_media,
-            &course_id,
-            &lesson_id,
-            QUERY,
-            2,
-        )
-        .await;
-
-        // One Commons result is fewer than three, so Openverse is asked too.
-        assert_eq!(
-            *seen.lock().expect("lock"),
-            ["done", "/w/api.php", "/v1/images/", "/thumb/0", "ready"]
         );
     }
 
