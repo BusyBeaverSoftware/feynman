@@ -1,6 +1,14 @@
 import { fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { comboId, isTypingTarget, matches, SHORTCUTS, shortcutFor, type ShortcutId } from "./shortcuts";
+import {
+  comboId,
+  isActivationTarget,
+  isTypingTarget,
+  matches,
+  SHORTCUTS,
+  shortcutFor,
+  type ShortcutId,
+} from "./shortcuts";
 import { useShortcut } from "./useShortcut";
 
 const keydown = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
@@ -31,6 +39,7 @@ describe("SHORTCUTS", () => {
       "K",
       "H",
       "Ctrl+R",
+      "Space",
       "?",
     ]);
   });
@@ -100,7 +109,46 @@ describe("isTypingTarget", () => {
   });
 });
 
+describe("isActivationTarget", () => {
+  it.each(["<button></button>", "<summary></summary>", '<a href="#x"></a>', '<div role="switch"></div>'])(
+    "is true for %s",
+    (html) => {
+      expect(isActivationTarget(mount(html))).toBe(true);
+    },
+  );
+
+  it("is true inside a button, and false for plain content", () => {
+    expect(isActivationTarget(mount("<button><span data-target></span></button>"))).toBe(true);
+    expect(isActivationTarget(mount("<div></div>"))).toBe(false);
+    expect(isActivationTarget(null)).toBe(false);
+  });
+});
+
 describe("useShortcut", () => {
+  it("leaves a key alone that an element handler already prevented", () => {
+    const handler = vi.fn();
+    renderHook(() => {
+      useShortcut("next-block", handler);
+    });
+    const target = mount("<div></div>");
+    target.addEventListener("keydown", (event) => {
+      event.preventDefault();
+    });
+    fireEvent.keyDown(target, { key: "j" });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("runs the Space shortcut on plain content, but not on a button, which Space must press", () => {
+    const handler = vi.fn();
+    renderHook(() => {
+      useShortcut("narration", handler);
+    });
+    expect(fireEvent.keyDown(mount("<button></button>"), { key: " " })).toBe(true);
+    expect(handler).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(document.body, { key: " " })).toBe(false);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
   it.each<[ShortcutId, KeyboardEventInit]>([
     ["next-block", { key: "j" }],
     ["prev-block", { key: "k" }],
