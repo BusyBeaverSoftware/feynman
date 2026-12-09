@@ -4,6 +4,7 @@ import { App } from "./App";
 import { estimateCost, monthToDateSpend } from "./ipc/cost";
 import { getCourse, listRecentCourses } from "./ipc/db";
 import { onProgress } from "./ipc/gen";
+import { countDueCards, listReviewSession } from "./ipc/review";
 import { hasSecret } from "./ipc/secrets";
 import { getSettings } from "./ipc/settings";
 import { SHORTCUTS } from "./keyboard/shortcuts";
@@ -11,6 +12,7 @@ import { SHORTCUTS } from "./keyboard/shortcuts";
 vi.mock("./ipc/cost");
 vi.mock("./ipc/db");
 vi.mock("./ipc/gen");
+vi.mock("./ipc/review");
 vi.mock("./ipc/secrets");
 vi.mock("./ipc/settings");
 
@@ -21,6 +23,8 @@ describe("App shell", () => {
     vi.mocked(listRecentCourses).mockResolvedValue([]);
     vi.mocked(estimateCost).mockResolvedValue(0.2);
     vi.mocked(monthToDateSpend).mockResolvedValue(0);
+    vi.mocked(countDueCards).mockResolvedValue(0);
+    vi.mocked(listReviewSession).mockResolvedValue([]);
     // Left loading: this test is about the routes.
     vi.mocked(getSettings).mockReturnValue(new Promise(() => undefined));
   });
@@ -45,7 +49,7 @@ describe("App shell", () => {
     render(<App />);
     const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
 
-    expect(links).toEqual(["Home", "Settings"].map((name) => screen.getByRole("link", { name })));
+    expect(links).toEqual(["Home", "Review", "Settings"].map((name) => screen.getByRole("link", { name })));
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(links[1]).not.toHaveAttribute("aria-current");
   });
@@ -131,5 +135,22 @@ describe("App shell", () => {
     await waitFor(() => {
       expect(queryBox()).toHaveFocus();
     });
+  });
+
+  it.each(["", "#/settings", "#/course/course-1"])("opens Review on Ctrl+R from %j, without a reload", async (hash) => {
+    vi.mocked(onProgress).mockResolvedValue(() => undefined);
+    vi.mocked(getCourse).mockReturnValue(new Promise(() => undefined));
+    window.location.hash = hash;
+    render(<App />);
+
+    // preventDefault is what keeps the webview from reloading.
+    expect(fireEvent.keyDown(document.body, { key: "r", ctrlKey: true })).toBe(false);
+    expect(await screen.findByText("Nothing is due for review.")).toBeInTheDocument();
+  });
+
+  it("has a Review entry in the rail", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("link", { name: /Review/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Review" })).toBeInTheDocument();
   });
 });

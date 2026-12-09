@@ -6,6 +6,7 @@ pub mod openverse;
 pub mod opus;
 pub mod piper;
 pub mod search;
+pub mod speakable;
 pub mod store;
 pub mod tts;
 pub mod voice;

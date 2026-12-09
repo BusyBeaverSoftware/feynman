@@ -6,6 +6,7 @@ import { DEPTH_LEVELS } from "../depth/levels";
 import { estimateCost, monthToDateSpend } from "../ipc/cost";
 import { listRecentCourses } from "../ipc/db";
 import { startGeneration } from "../ipc/gen";
+import { countDueCards } from "../ipc/review";
 import { hasSecret } from "../ipc/secrets";
 import { getSettings, type AppSettings } from "../ipc/settings";
 import type { Course } from "../ipc/types";
@@ -14,6 +15,7 @@ import { Home } from "./Home";
 vi.mock("../ipc/cost");
 vi.mock("../ipc/db");
 vi.mock("../ipc/gen");
+vi.mock("../ipc/review");
 vi.mock("../ipc/secrets");
 vi.mock("../ipc/settings");
 
@@ -72,6 +74,7 @@ describe("Home", () => {
     vi.mocked(estimateCost).mockImplementation((depth) => Promise.resolve(estimateOf(depth)));
     vi.mocked(monthToDateSpend).mockResolvedValue(0);
     vi.mocked(getSettings).mockResolvedValue(THRESHOLDS);
+    vi.mocked(countDueCards).mockResolvedValue(0);
   });
 
   it("starts a Lesson generation and opens the new course", async () => {
@@ -394,5 +397,16 @@ describe("Home", () => {
       type("TCP");
       expect(learnButton()).toBeEnabled();
     });
+  });
+
+  it("links to Review with the number of due cards", async () => {
+    vi.mocked(countDueCards).mockResolvedValue(7);
+    await renderHome();
+    expect(screen.getByRole("link", { name: "Due for review (7)" })).toHaveAttribute("href", "/review");
+  });
+
+  it("hides the due count when nothing is due", async () => {
+    await renderHome();
+    expect(screen.queryByText(/Due for review/)).not.toBeInTheDocument();
   });
 });
