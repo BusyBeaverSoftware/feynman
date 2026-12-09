@@ -38,12 +38,13 @@ fn from_row(row: &Row<'_>) -> Result<Course, DbError> {
     })
 }
 
-/// A new course in status `planning`.
+/// A new course in status `planning`. Depths 4 and 5 start with spaced review on.
 pub fn create_course(conn: &Connection, query: &str, depth: i64) -> Result<Course, DbError> {
     let id = new_id();
     conn.execute(
-        "INSERT INTO courses (id, query, depth, status, created_at) VALUES (?1, ?2, ?3, 'planning', ?4)",
-        params![id, query, depth, now_iso(conn)?],
+        "INSERT INTO courses (id, query, depth, status, created_at, review_enabled)
+         VALUES (?1, ?2, ?3, 'planning', ?4, ?5)",
+        params![id, query, depth, now_iso(conn)?, depth >= 4],
     )?;
     get_course(conn, &id)
 }
@@ -115,6 +116,14 @@ pub fn touch_course_opened(conn: &Connection, id: &str) -> Result<(), DbError> {
     let changed = conn.execute(
         "UPDATE courses SET last_opened_at = ?2 WHERE id = ?1",
         params![id, now_iso(conn)?],
+    )?;
+    expect_row(changed, id)
+}
+
+pub fn set_course_review_enabled(conn: &Connection, id: &str, enabled: bool) -> Result<(), DbError> {
+    let changed = conn.execute(
+        "UPDATE courses SET review_enabled = ?2 WHERE id = ?1",
+        params![id, enabled],
     )?;
     expect_row(changed, id)
 }
@@ -194,6 +203,31 @@ mod tests {
     }
 
     #[test]
+    fn only_courses_at_depth_four_or_five_start_with_review_on() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+
+        let enabled: Vec<bool> = (1..=5)
+            .map(|depth| create_course(&conn, "q", depth).expect("created").review_enabled)
+            .collect();
+
+        assert_eq!(enabled, [false, false, false, true, true]);
+    }
+
+    #[test]
+    fn review_can_be_turned_on_and_off() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let id = create_course(&conn, "q", 2).expect("created").id;
+
+        for enabled in [true, false] {
+            set_course_review_enabled(&conn, &id, enabled).expect("set");
+
+            assert_eq!(get_course(&conn, &id).expect("read").review_enabled, enabled);
+        }
+    }
+
+    #[test]
     fn a_missing_course_is_not_found() {
         let db = memory_db();
         let conn = db.conn().expect("lock");
@@ -206,6 +240,7 @@ mod tests {
             touch_course_opened(&conn, &id),
             set_course_archived(&conn, &id, true),
             set_course_archived(&conn, &id, false),
+            set_course_review_enabled(&conn, &id, true),
         ] {
             assert!(matches!(result, Err(DbError::NotFound(missing)) if missing == id));
         }
