@@ -38,14 +38,31 @@ export function outcomeWord(outcome: Outcome): string {
   return en.outcome[outcome];
 }
 
-export function OutcomeBadge({ outcome }: { outcome: Outcome }) {
+/** The icon alone: decorative, as the word next to it carries the meaning. */
+export function OutcomeIcon({ outcome }: { outcome: Outcome }) {
   const icon = ICONS[outcome];
   return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" data-icon={icon.name}>
+      {icon.shape}
+    </svg>
+  );
+}
+
+export function OutcomeBadge({ outcome }: { outcome: Outcome }) {
+  return (
     <p className={`outcome-badge outcome-badge--${outcome}`}>
-      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" data-icon={icon.name}>
-        {icon.shape}
-      </svg>
+      <OutcomeIcon outcome={outcome} />
       <strong>{outcomeWord(outcome)}</strong>
     </p>
+  );
+}
+
+/** An inline mark for one item (a span, so it fits inside labels and list items); `children` follow the word. */
+export function OutcomeMark({ outcome, children }: { outcome: Outcome; children?: ReactNode }) {
+  return (
+    <span className={`outcome-mark outcome-mark--${outcome}`}>
+      <OutcomeIcon outcome={outcome} /> <strong>{outcomeWord(outcome)}</strong>
+      {children}
+    </span>
   );
 }

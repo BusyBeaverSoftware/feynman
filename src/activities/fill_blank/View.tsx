@@ -1,5 +1,6 @@
 // The answer area of a fill-in-the-blank activity: the template with its blanks inline. Tab order is DOM order.
 import { Fragment } from "react";
+import { OutcomeMark } from "../core/OutcomeBadge";
 import type { ActivityViewProps } from "../core/types";
 import { TOKEN, type FillBlankContent, type FillBlankResponse } from "./schema";
 
@@ -54,7 +55,16 @@ export function FillBlankView(props: ActivityViewProps<FillBlankContent, FillBla
                 }}
               />
             )}
-            {mode === "graded" && item && <span> {item.correct ? "✓" : `✗ (${String(blank.accepted[0])})`}</span>}
+            {mode === "graded" && item && (
+              <span>
+                {" "}
+                {item.correct ? (
+                  <OutcomeMark outcome="correct" />
+                ) : (
+                  <OutcomeMark outcome="incorrect"> ({String(blank.accepted[0])})</OutcomeMark>
+                )}
+              </span>
+            )}
           </Fragment>
         );
       })}

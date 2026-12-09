@@ -182,13 +182,20 @@ describe("MatchingView", () => {
     render(<Harness mode="graded" response={response} result={gradeMatching(content, response, 0)} />);
 
     const rows = left().map((button) => button.closest("li")?.lastElementChild?.textContent);
-    expect(rows).toEqual(["✓", "✗ (correct: Energy)", "✗ (correct: Power)"]);
+    expect(rows.map((row) => row?.trim())).toEqual([
+      "Correct",
+      "Not quite (correct: Energy)",
+      "Not quite (correct: Power)",
+    ]);
+    for (const button of left()) {
+      expect(button.closest("li")?.querySelector('.outcome-mark svg[aria-hidden="true"]')).not.toBeNull();
+    }
     expect(lineCount()).toBe(2);
   });
 
   it("gives away nothing while answering", () => {
     render(<Harness response={{ matches: { ...none, newton: "power" } }} />);
-    expect(screen.queryByText(/✓|✗|correct/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Correct|Not quite|correct:/)).not.toBeInTheDocument();
   });
 
   it("measures the lines again when the window is resized, and stops once unmounted", () => {
