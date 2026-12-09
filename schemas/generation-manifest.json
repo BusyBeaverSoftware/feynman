@@ -117,7 +117,8 @@
         "ordering",
         "teach_back",
         "free_response",
-        "simulation_lab"
+        "simulation_lab",
+        "project"
       ],
       "inlineActivities": [2, 5],
       "assessmentItems": [3, 5],

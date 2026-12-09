@@ -119,6 +119,42 @@ struct Checker<'a> {
     schema: Schema,
     validator: &'a dyn LessonValidator,
     depth: u8,
+    /// Whether this is the course's last lesson, the only one with a project.
+    final_lesson: bool,
+}
+
+/// Where the project may be: exactly one, as an inline activity of the course's final lesson, and
+/// nowhere else. Depths 2 to 4 have no `project` type, so this needs no depth.
+fn project_issues(lesson: &Value, final_lesson: bool) -> Vec<Issue> {
+    let mut issues = Vec::new();
+    let mut inline = 0;
+    for (i, block) in lesson["blocks"].as_array().into_iter().flatten().enumerate() {
+        if block["kind"] == "activity" && block["activity"]["type"] == "project" {
+            inline += 1;
+            if !final_lesson {
+                issues.push(Issue {
+                    path: format!("{BLOCKS}/{i}/activity/type"),
+                    message: "Only the course's final lesson has a project.".to_owned(),
+                });
+            }
+        } else if block["kind"] == "assessment" {
+            for (j, activity) in block["activities"].as_array().into_iter().flatten().enumerate() {
+                if activity["type"] == "project" {
+                    issues.push(Issue {
+                        path: format!("{BLOCKS}/{i}/activities/{j}/type"),
+                        message: "A project cannot be an assessment item.".to_owned(),
+                    });
+                }
+            }
+        }
+    }
+    if final_lesson && inline != 1 {
+        issues.push(Issue {
+            path: BLOCKS.to_owned(),
+            message: format!("The final lesson needs exactly one project, not {inline}."),
+        });
+    }
+    issues
 }
 
 impl Checker<'_> {
@@ -126,7 +162,9 @@ impl Checker<'_> {
     async fn lesson(&self, lesson: &Value) -> Result<LessonCheck, GenError> {
         let errors = self.schema.errors(lesson);
         if errors.is_empty() {
-            self.validator.validate(lesson, self.depth).await
+            let mut check = self.validator.validate(lesson, self.depth).await?;
+            check.errors.extend(project_issues(lesson, self.final_lesson));
+            Ok(check)
         } else {
             Ok(LessonCheck {
                 errors,
@@ -203,7 +241,7 @@ pub async fn generate_lesson_d23(
         images: vec![],
         schema: None, // `generate_lesson` sets the depth's schema
     };
-    generate_lesson(client, validator, request, depth, on_phase).await
+    generate_lesson(client, validator, request, depth, false, on_phase).await
 }
 
 /// Generates a lesson of depth 2 to 5 from `request`, whose schema is replaced by the depth's. It
@@ -213,6 +251,7 @@ pub async fn generate_lesson(
     validator: &dyn LessonValidator,
     mut request: AiRequest,
     depth: u8,
+    final_lesson: bool,
     on_phase: &(dyn Fn(Phase) + Send + Sync),
 ) -> Result<LessonOutcome, GenError> {
     let text = match depth {
@@ -228,6 +267,7 @@ pub async fn generate_lesson(
         schema: checks,
         validator,
         depth,
+        final_lesson,
     };
 
     on_phase(Phase::Writing);
@@ -378,6 +418,142 @@ mod tests {
         log.iter().map(|entry| (entry.level, entry.message.as_str())).collect()
     }
 
+    /// A project activity that fits the depth-5 schema.
+    fn project() -> Value {
+        json!({
+            "kind": "activity",
+            "activity": {
+                "type": "project", "key": "capstone", "prompt": "Build it.", "objectiveKeys": ["tidal-force"],
+                "difficulty": 4, "bloom": "create", "points": 10, "hints": [], "explanation": "It uses the course.",
+                "estimatedSeconds": 3600, "brief": "Explain the tides of a moon.",
+                "deliverables": [{ "key": "essay", "description": "A short essay.", "kind": "text" }],
+                "rubric": [
+                    { "key": "a", "criterion": "Correct", "points": 4 },
+                    { "key": "b", "criterion": "Clear", "points": 3 },
+                    { "key": "c", "criterion": "Complete", "points": 3 }
+                ],
+                "milestones": ["Outline", "Draft"]
+            }
+        })
+    }
+
+    /// The depth-5 fixture with `count` projects added as inline activities after its first block.
+    fn d5_with_projects(count: usize) -> Value {
+        let mut lesson = fixture(D5);
+        let blocks = lesson["blocks"].as_array_mut().expect("blocks");
+        for _ in 0..count {
+            blocks.insert(1, project());
+        }
+        lesson
+    }
+
+    fn paths(issues: &[Issue]) -> Vec<&str> {
+        issues.iter().map(|issue| issue.path.as_str()).collect()
+    }
+
+    #[test]
+    fn project_issues_wants_exactly_one_inline_project_in_the_final_lesson() {
+        assert!(project_issues(&d5_with_projects(1), true).is_empty());
+
+        let none = project_issues(&d5_with_projects(0), true);
+        assert_eq!(paths(&none), ["/blocks"]);
+        assert_eq!(none[0].message, "The final lesson needs exactly one project, not 0.");
+
+        let two = project_issues(&d5_with_projects(2), true);
+        assert_eq!(paths(&two), ["/blocks"]);
+        assert_eq!(two[0].message, "The final lesson needs exactly one project, not 2.");
+    }
+
+    #[test]
+    fn project_issues_rejects_a_project_in_any_other_lesson() {
+        assert!(project_issues(&d5_with_projects(0), false).is_empty());
+        let issues = project_issues(&d5_with_projects(1), false);
+        assert_eq!(paths(&issues), ["/blocks/1/activity/type"]);
+        assert_eq!(issues[0].message, "Only the course's final lesson has a project.");
+    }
+
+    #[test]
+    fn project_issues_rejects_a_project_inside_an_assessment() {
+        for final_lesson in [false, true] {
+            let mut lesson = d5_with_projects(usize::from(final_lesson));
+            let last = lesson["blocks"].as_array().expect("blocks").len() - 1;
+            lesson["blocks"][last]["activities"][0] = project()["activity"].clone();
+            let issues = project_issues(&lesson, final_lesson);
+            assert_eq!(paths(&issues), [format!("/blocks/{last}/activities/0/type")]);
+            assert_eq!(issues[0].message, "A project cannot be an assessment item.");
+        }
+    }
+
+    async fn generate_final(client: &RecordedClient, final_lesson: bool) -> LessonOutcome {
+        let request = AiRequest {
+            role: Role::Writer,
+            model: MODEL.to_owned(),
+            effort: Effort::Medium,
+            system: course_lesson_system(5),
+            user: QUERY.to_owned(),
+            images: vec![],
+            schema: None,
+        };
+        let validator = StubValidator::new([passing(), passing(), passing()]);
+        generate_lesson(client, &validator, request, 5, final_lesson, &|_| {})
+            .await
+            .expect("generated")
+    }
+
+    #[tokio::test]
+    async fn a_final_lesson_with_its_project_is_kept_without_repair() {
+        let client = RecordedClient::new([answer(&d5_with_projects(1))]);
+
+        let (lesson, _, log) = expect_ready(generate_final(&client, true).await);
+
+        assert_eq!(lesson, d5_with_projects(1));
+        assert!(log.is_empty());
+        assert_eq!(client.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_final_lesson_without_a_project_gets_one_repair_call() {
+        let client = RecordedClient::new([answer(&d5_with_projects(0)), answer(&d5_with_projects(1))]);
+
+        let (lesson, _, log) = expect_ready(generate_final(&client, true).await);
+
+        assert_eq!(lesson, d5_with_projects(1));
+        assert_eq!(messages(&log), [("warn", "repair call")]);
+        let requests = client.requests();
+        assert_eq!(requests.len(), 2);
+        assert!(
+            requests[1]
+                .user
+                .contains("\n- /blocks: The final lesson needs exactly one project, not 0."),
+            "{}",
+            requests[1].user
+        );
+    }
+
+    #[tokio::test]
+    async fn a_final_lesson_still_without_a_project_is_kept_and_the_error_logged() {
+        let client = RecordedClient::new([answer(&d5_with_projects(0)), answer(&d5_with_projects(0))]);
+
+        let (lesson, _, log) = expect_ready(generate_final(&client, true).await);
+
+        assert_eq!(lesson, d5_with_projects(0));
+        assert_eq!(client.requests().len(), 2);
+        assert!(log
+            .iter()
+            .any(|entry| entry.level == "warn" && entry.message.contains("project")));
+    }
+
+    #[tokio::test]
+    async fn a_project_in_another_lesson_is_dropped_after_repair() {
+        let client = RecordedClient::new([answer(&d5_with_projects(1)), answer(&d5_with_projects(1))]);
+
+        let (lesson, _, log) = expect_ready(generate_final(&client, false).await);
+
+        assert_eq!(lesson, d5_with_projects(0));
+        assert_eq!(client.requests().len(), 2);
+        assert!(log.iter().any(|entry| entry.message == "dropped an invalid block"));
+    }
+
     #[tokio::test]
     async fn a_valid_lesson_is_returned_after_one_planner_request() {
         let client = RecordedClient::new([answer(&fixture(D2))]);
@@ -453,7 +629,7 @@ mod tests {
                 schema: None,
             };
 
-            let outcome = generate_lesson(&client, &validator, request.clone(), depth, &|_| {})
+            let outcome = generate_lesson(&client, &validator, request.clone(), depth, false, &|_| {})
                 .await
                 .expect("generated");
 
