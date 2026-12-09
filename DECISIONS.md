@@ -427,6 +427,6 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 
 ## #31b remedial limits (2026-12-09)
 
-- A remedial lesson is read with the depth-3 schema in every course (`readLesson` picks it from `lesson.kind`), so a depth-4/5 course's remedial lesson, which has no assessment, is not "unreadable". Depth 3 already did this.
+- A remedial lesson is read with the depth-3 schema in every course (`readLesson` picks it from `lesson.kind`), so a remedial lesson can only hold depth-3 activity types (no `project` in a depth-5 course). The depth-3 and depth-4 schemas are the same; only depth 5 differs.
 - Its limits are `REMEDIAL_LEVEL` (depth 3 with 3–5 inline activities, no assessment, 600–1,200 words, 0–1 worked examples, no lab, no video), passed to `checkLesson` as an optional `level`. The webview applies it when the `gen://validate` payload has `profile: "remedial"`; without `profile` the depth's limits apply. Messages still say "Depth 3 needs …".
 - Depth 4 now has `adaptive: true`, matching the spec's "depth 4–5" and depth 5's row. Only #150 reads it. spec.md's depth table row 4 and DEC-49 say so.

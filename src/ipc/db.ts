@@ -9,8 +9,8 @@ import type {
   Lesson,
   NewAttempt,
   ObjectiveMastery,
-  SuggestionDismissal,
   PendingAttempt,
+  SuggestionDismissal,
 } from "./types";
 
 /** Every course, archived ones included, most recently opened (or created) first. */
