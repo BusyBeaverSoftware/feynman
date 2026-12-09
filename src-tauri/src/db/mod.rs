@@ -30,6 +30,7 @@ const STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/004_activity_drafts.sql")),
     M::up(include_str!("../../migrations/005_media_file_kind.sql")),
     M::up(include_str!("../../migrations/006_reading_time.sql")),
+    M::up(include_str!("../../migrations/007_media_title.sql")),
 ];
 
 pub static MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);

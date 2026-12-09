@@ -25,6 +25,8 @@ use crate::media::http::MediaHttp;
 use crate::media::imagegen::{ImageGen, ImageGenerator};
 use crate::media::narrate::NarrationQueue;
 use crate::media::resolve;
+use crate::media::youtube;
+use crate::secrets::{SecretStore, Secrets};
 use crate::settings;
 
 const EVENT: &str = "gen://progress";
@@ -44,6 +46,7 @@ pub struct Context {
     pub emit_text: Arc<EmitText>,
     pub http: MediaHttp,
     pub imagegen: Arc<dyn ImageGenerator>,
+    pub secrets: Arc<dyn SecretStore>,
     pub emit_media: Arc<resolve::Emit<'static>>,
 }
 
@@ -56,6 +59,7 @@ impl Context {
         let narrate_db = db.clone();
         let http = app.state::<MediaHttp>().inner().clone();
         let imagegen = Arc::clone(&app.state::<ImageGen>().inner().0);
+        let secrets = Arc::clone(&app.state::<Secrets>().inner().0);
         let emit_media = resolve::emitter(app.clone());
         let text_app = app.clone();
         let emit_text = move |text: QuickText| {
@@ -87,6 +91,7 @@ impl Context {
             emit_text: Arc::new(emit_text),
             http,
             imagegen,
+            secrets,
             emit_media: Arc::new(emit_media),
         }
     }
@@ -318,21 +323,23 @@ enum Then {
     Chain(String),
 }
 
-/// Looks for the images of a lesson that has just been reported done. The task is not in
-/// [`Generations`]: the lesson is finished, so cancelling its course cannot reach the image work,
-/// and the next lesson's pre-fetch does not wait for it.
-fn spawn_images(context: &Context, lesson_id: &str) {
+/// Looks for the images and then the videos of a lesson that has just been reported done. The task
+/// is not in [`Generations`]: the lesson is finished, so cancelling its course cannot reach the
+/// media work, and the next lesson's pre-fetch does not wait for it.
+fn spawn_media(context: &Context, lesson_id: &str) {
     let Context {
         db,
         client,
         http,
         imagegen,
+        secrets,
         emit_media,
         ..
     } = context.clone();
     let lesson_id = lesson_id.to_owned();
     tauri::async_runtime::spawn(async move {
         resolve::resolve_lesson_images(&db, &*client, &http, &*imagegen, &lesson_id, &*emit_media).await;
+        youtube::resolve_lesson_videos(&db, &*client, &http, &*secrets, &lesson_id, &*emit_media).await;
     });
 }
 
@@ -376,7 +383,7 @@ impl Job {
                     depth,
                 )
                 .await;
-                spawn_images(context, &lesson_id);
+                spawn_media(context, &lesson_id);
                 Then::Nothing
             }
             Job::Plan { query, depth } => run_plan(db, &**client, &**emit, course_id, &query, depth)
@@ -385,7 +392,7 @@ impl Job {
             Job::CourseLesson { lesson_id } => {
                 match run_course_lesson(db, &**client, &**validator, &**emit, course_id, &lesson_id).await {
                     Ok(true) => {
-                        spawn_images(context, &lesson_id);
+                        spawn_media(context, &lesson_id);
                         Then::Chain(lesson_id)
                     }
                     Ok(false) => Then::Nothing,
@@ -646,6 +653,7 @@ mod tests {
     use crate::gen::{GenError, LessonCheck};
     use crate::media::imagegen::FakeGenerator;
     use crate::media::resolve::tests as media;
+    use crate::secrets::MemoryStore;
     use wiremock::matchers::any;
     use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
@@ -712,6 +720,7 @@ mod tests {
                 emit_text: Arc::new(|_| {}),
                 http: MediaHttp::new(),
                 imagegen: Arc::new(FakeGenerator::unconfigured()),
+                secrets: Arc::new(MemoryStore::default()),
                 emit_media: Arc::new(|_| {}),
             };
             Self {
@@ -961,8 +970,10 @@ mod tests {
             .filter(|row| row.kind == "image")
             .collect();
         assert_eq!(media.len(), 1);
-        until(|| seen.lock().expect("lock").len() == IMAGE_ORDER.len()).await;
-        assert_eq!(*seen.lock().expect("lock"), IMAGE_ORDER);
+        // The D4 fixture also has a video block. With no YouTube key it fails after the image is done.
+        let order = [IMAGE_ORDER.as_slice(), &["failed"]].concat();
+        until(|| seen.lock().expect("lock").len() == order.len()).await;
+        assert_eq!(*seen.lock().expect("lock"), order);
         let media: Vec<_> = repo_media::list_for_lesson(&test.conn(), &lessons[0])
             .expect("listed")
             .into_iter()

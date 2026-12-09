@@ -110,6 +110,8 @@ export interface Media {
   sha256: string | null;
   failure: MediaFailure | null;
   mime: string | null;
+  /** The title of a video, shown with its stored thumbnail when offline. */
+  title: string | null;
 }
 
 /** A review card to add: the backend assigns the id. */

@@ -118,6 +118,15 @@ fn image_requests(lesson: &Value) -> impl Iterator<Item = (i64, &Value)> {
         .map(|(index, block)| (index, &block["request"]))
 }
 
+/// Each video block's index and request.
+fn video_requests(lesson: &Value) -> impl Iterator<Item = (i64, &Value)> {
+    let blocks = lesson["blocks"].as_array().into_iter().flatten();
+    (0..)
+        .zip(blocks)
+        .filter(|(_, block)| block["kind"] == "video")
+        .map(|(index, block)| (index, &block["request"]))
+}
+
 /// Each narrated text block's index and speakable text. A block with nothing left to say (only
 /// code, say) is skipped.
 fn narrations(lesson: &Value) -> impl Iterator<Item = (i64, String)> + '_ {
@@ -144,7 +153,14 @@ pub(super) fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, l
     for (index, request) in image_requests(lesson) {
         repo_media::insert_pending(&transaction, course_id, lesson_id, index, "image", request)?;
     }
-    let voice = settings::load(&transaction)?.tts_voice;
+    let settings = settings::load(&transaction)?;
+    // With videos off, the block has no row and shows nothing.
+    if settings.media_video_enabled {
+        for (index, request) in video_requests(lesson) {
+            repo_media::insert_pending(&transaction, course_id, lesson_id, index, "video", request)?;
+        }
+    }
+    let voice = settings.tts_voice;
     for (index, text) in narrations(lesson) {
         let request = json!({ "text": text, "voice": voice });
         repo_media::insert_pending(&transaction, course_id, lesson_id, index, "narration", &request)?;
@@ -724,6 +740,34 @@ mod tests {
                 (course, "image", "pending", Some(3), &lesson["blocks"][3]["request"]),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn a_video_block_gets_a_pending_row_only_while_videos_are_enabled() {
+        let request = json!({ "query": "how prisms work", "maxMinutes": 6, "why": "see refraction" });
+        let mut lesson = fixture(D2);
+        lesson["blocks"]
+            .as_array_mut()
+            .expect("blocks")
+            .push(json!({ "kind": "video", "request": request }));
+        let index = i64::try_from(lesson["blocks"].as_array().expect("blocks").len() - 1).expect("index");
+        for (enabled, rows) in [(true, 1), (false, 0)] {
+            let db = memory_db();
+            settings::update(&db.conn().expect("lock"), "media.videoEnabled", &json!(enabled)).expect("stored");
+            let client = RecordedClient::new([answer(&lesson)]);
+
+            let ran = run(db, &client, &Accepting, 2).await;
+
+            let videos: Vec<_> = ran.media().into_iter().filter(|m| m.kind == "video").collect();
+            assert_eq!(videos.len(), rows, "enabled: {enabled}");
+            if enabled {
+                assert_eq!(
+                    (videos[0].status.as_str(), videos[0].block_index),
+                    ("pending", Some(index))
+                );
+                assert_eq!(videos[0].request_json, request);
+            }
+        }
     }
 
     #[tokio::test]

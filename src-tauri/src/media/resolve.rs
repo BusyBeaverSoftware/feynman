@@ -21,7 +21,7 @@ use crate::settings;
 
 const EVENT: &str = "media://updated";
 /// The most the API accepts for one image (DECISIONS.md #24).
-const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
+pub(super) const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
 
 /// The payload of `media://updated`: the row, with its id also under `mediaId`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -45,7 +45,7 @@ pub fn emitter(app: AppHandle) -> impl Fn(MediaUpdated) + Send + Sync {
 
 /// Why a row ends up `failed`.
 #[derive(Debug)]
-enum Failure {
+pub(super) enum Failure {
     /// The search worked and nothing in it fits.
     NoMatch,
     /// Something went wrong on the way, so another try may work.
@@ -53,21 +53,21 @@ enum Failure {
 }
 
 impl Failure {
-    fn error(error: impl ToString) -> Self {
+    pub(super) fn error(error: impl ToString) -> Self {
         Self::Error(error.to_string())
     }
 
     /// The value of the `failure` column.
-    fn code(&self) -> &'static str {
+    pub(super) fn code(&self) -> &'static str {
         match self {
             Self::NoMatch => "no_match",
             Self::Error(_) => "network",
         }
     }
 
-    fn reason(&self) -> &str {
+    pub(super) fn reason(&self) -> &str {
         match self {
-            Self::NoMatch => "no image matches",
+            Self::NoMatch => "nothing matches",
             Self::Error(reason) => reason,
         }
     }
@@ -82,7 +82,7 @@ struct Thumb {
 }
 
 /// The MIME type and file extension that the first bytes of a file say it has.
-fn image_type(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
+pub(super) fn image_type(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     match bytes {
         [0xff, 0xd8, 0xff, ..] => Some(("image/jpeg", "jpg")),
         [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => Some(("image/png", "png")),
@@ -153,15 +153,15 @@ async fn choose(db: &Db, ai: &dyn AiClient, http: &MediaHttp, media: &Media) -> 
 }
 
 /// Where a stored image came from; `None` fields are left empty on the row.
-struct Origin<'a> {
-    page_url: Option<&'a str>,
-    source: &'a str,
-    license: Option<&'a str>,
-    attribution: Option<&'a str>,
+pub(super) struct Origin<'a> {
+    pub(super) page_url: Option<&'a str>,
+    pub(super) source: &'a str,
+    pub(super) license: Option<&'a str>,
+    pub(super) attribution: Option<&'a str>,
 }
 
 /// Stores `bytes` and marks the row `ready`, then runs `also` under the same lock.
-fn store_ready(
+pub(super) fn store_ready(
     db: &Db,
     media_id: &str,
     (bytes, mime, ext): (&[u8], &str, &str),
@@ -239,6 +239,24 @@ async fn generate(db: &Db, generator: &dyn ImageGenerator, media: &Media) -> Res
     .map_err(Failure::error)
 }
 
+/// Records how a row ended (a failure marks it `failed`) and reports the row.
+pub(super) fn finish(db: &Db, media_id: &str, result: &Result<(), Failure>, emit: &Emit<'_>) {
+    let updated = with_conn(db, |conn| {
+        if let Err(failure) = result {
+            eprintln!("feynman: media {media_id} failed: {}", failure.reason());
+            repo_media::set_failed(conn, media_id, Some(failure.code()))?;
+        }
+        repo_media::get(conn, media_id)
+    });
+    match updated {
+        Ok(media) => emit(MediaUpdated {
+            media_id: media.id.clone(),
+            media,
+        }),
+        Err(error) => eprintln!("feynman: media {media_id} not updated: {error}"),
+    }
+}
+
 /// Resolves one image row and reports how it ended. A row of another kind is left alone. A row
 /// that is gone, because its course was deleted, is only printed.
 pub async fn resolve_image(
@@ -260,20 +278,7 @@ pub async fn resolve_image(
         Err(Failure::NoMatch) => generate(db, generator, &media).await,
         Err(failure) => Err(failure),
     };
-    let updated = with_conn(db, |conn| {
-        if let Err(failure) = &result {
-            eprintln!("feynman: media {media_id} failed: {}", failure.reason());
-            repo_media::set_failed(conn, media_id, Some(failure.code()))?;
-        }
-        repo_media::get(conn, media_id)
-    });
-    match updated {
-        Ok(media) => emit(MediaUpdated {
-            media_id: media.id.clone(),
-            media,
-        }),
-        Err(error) => eprintln!("feynman: media {media_id} not updated: {error}"),
-    }
+    finish(db, media_id, &result, emit);
 }
 
 /// Resolves a lesson's `pending` image rows one after another.

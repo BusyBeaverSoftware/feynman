@@ -29,6 +29,7 @@ function row(patch: Partial<Media>): Media {
     sha256: null,
     failure: null,
     mime: "image/jpeg",
+    title: null,
     ...patch,
   };
 }

@@ -29,6 +29,7 @@ pub fn run() {
             let db = db::Db::open(&dir)?;
             // Whatever was resolving these stopped with the last run.
             db::repo_media::fail_stale_pending(&*db.conn()?, "image")?;
+            db::repo_media::fail_stale_pending(&*db.conn()?, "video")?;
             app.manage(db.clone());
             let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
             app.manage(secrets::Secrets(Arc::clone(&store)));
@@ -40,6 +41,13 @@ pub fn run() {
             let imagegen: Arc<dyn media::imagegen::ImageGenerator> =
                 Arc::new(media::imagegen::OpenAiImages::new(Arc::clone(&store)));
             app.manage(media::imagegen::ImageGen(Arc::clone(&imagegen)));
+            let videos = media::youtube::VideoResolver {
+                db: db.clone(),
+                ai: Arc::clone(&client),
+                http: media_http.clone(),
+                secrets: Arc::clone(&store),
+                emit: Arc::new(media::resolve::emitter(app.handle().clone())),
+            };
             let images = media::resolve::ImageResolver {
                 db: db.clone(),
                 ai: client,
@@ -67,6 +75,7 @@ pub fn run() {
             app.manage(media::commands::Resolver(Arc::new(media::narrate::KindResolver {
                 db,
                 queue,
+                video: Arc::new(videos),
                 other: Arc::new(images),
             })));
             app.manage(Arc::new(gen::validate_ipc::PendingValidations::default()));

@@ -1,5 +1,9 @@
 //! Denies every navigation that leaves the app. CSP does not cover a frame navigating itself, so
 //! without this a lab sandbox could reach the network by loading an outside URL (DEC-41).
+//!
+//! The one exception is the privacy-enhanced YouTube player, `https://www.youtube-nocookie.com/embed/`,
+//! used by video blocks. The guard cannot tell which frame navigates, so a lab sandbox could also
+//! navigate there. That bounded leak (a path of about 11 characters) is accepted in spec.md (DEC-41).
 
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Runtime, Url};
@@ -9,12 +13,22 @@ pub fn is_allowed(url: &Url, dev_url: Option<&Url>) -> bool {
     match url.scheme() {
         "about" => matches!(url.as_str(), "about:srcdoc" | "about:blank"),
         "tauri" => url.host_str() == Some("localhost") && url.port().is_none(),
+        "https" if is_youtube_embed(url) => true,
         scheme => dev_url.is_some_and(|dev| {
             scheme == dev.scheme()
                 && url.host_str() == dev.host_str()
                 && url.port_or_known_default() == dev.port_or_known_default()
         }),
     }
+}
+
+/// The privacy-enhanced YouTube player: exact host, default port, no userinfo, path under `/embed/`.
+fn is_youtube_embed(url: &Url) -> bool {
+    url.host_str() == Some("www.youtube-nocookie.com")
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.path().starts_with("/embed/")
 }
 
 /// The plugin that applies [`is_allowed`] to every navigation, in any frame.
@@ -70,6 +84,20 @@ mod tests {
             ("javascript:alert(1)", DEV, false),
             ("about:srcdoc2", DEV, false),
             ("http://localhost:1420/", None, false),
+            ("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", None, true),
+            ("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0", DEV, true),
+            ("https://www.youtube-nocookie.com/", DEV, false),
+            ("https://www.youtube-nocookie.com/watch?v=x", DEV, false),
+            ("https://www.youtube-nocookie.com/embedx/x", DEV, false),
+            ("https://youtube-nocookie.com/embed/x", DEV, false),
+            ("https://www.youtube.com/embed/x", DEV, false),
+            ("http://www.youtube-nocookie.com/embed/x", DEV, false),
+            ("https://www.youtube-nocookie.com:444/embed/x", DEV, false),
+            // The default port is dropped by the parser, so this is the same URL as one with no port.
+            ("https://www.youtube-nocookie.com:443/embed/x", DEV, true),
+            ("https://www.youtube-nocookie.com.evil.com/embed/x", DEV, false),
+            ("https://user@www.youtube-nocookie.com/embed/x", DEV, false),
+            ("https://user:pw@www.youtube-nocookie.com/embed/x", DEV, false),
         ];
         for (url, dev_url, expected) in cases {
             let dev_url = dev_url.map(parse);

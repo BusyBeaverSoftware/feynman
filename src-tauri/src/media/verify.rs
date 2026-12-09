@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::ai::prompts::image_pick_system;
+use crate::ai::prompts::{image_pick_system, video_pick_system};
 use crate::ai::{AiClient, AiError, AiRequest, Effort, ImageInput, Role, StopReason};
 
 const SCHEMA: &str = include_str!("../../../schemas/image-pick-response.json");
@@ -31,19 +31,65 @@ pub async fn pick(
     thumbs: Vec<ImageInput>,
 ) -> Result<Option<usize>, AiError> {
     let count = thumbs.len();
+    let user = json!({ "alt": alt, "query": query, "imageCount": count }).to_string();
+    ask(client, model, image_pick_system(), user, thumbs, count).await
+}
+
+/// A video candidate as the grader sees it.
+pub struct VideoOption<'a> {
+    pub title: &'a str,
+    pub description: &'a str,
+    pub minutes: u64,
+}
+
+/// The longest description the grader is shown, in characters.
+const DESCRIPTION_CHARS: usize = 500;
+
+/// Makes one text-only grader call: which of `videos` best teaches `why`? `None` when none does,
+/// or the answer is not the index of one of them.
+pub async fn pick_video(
+    client: &dyn AiClient,
+    model: &str,
+    query: &str,
+    why: &str,
+    videos: &[VideoOption<'_>],
+) -> Result<Option<usize>, AiError> {
+    let shown: Vec<Value> = videos
+        .iter()
+        .map(|video| {
+            json!({
+                "title": video.title,
+                "description": video.description.chars().take(DESCRIPTION_CHARS).collect::<String>(),
+                "minutes": video.minutes,
+            })
+        })
+        .collect();
+    let user = json!({ "query": query, "why": why, "videos": shown }).to_string();
+    ask(client, model, video_pick_system(), user, Vec::new(), videos.len()).await
+}
+
+/// One low-effort grader call with the pick schema, and the index it answers, if it is one of `count`.
+async fn ask(
+    client: &dyn AiClient,
+    model: &str,
+    system: String,
+    user: String,
+    images: Vec<ImageInput>,
+    count: usize,
+) -> Result<Option<usize>, AiError> {
     let schema: Value = serde_json::from_str(SCHEMA).map_err(|error| unusable("invalid_schema", error.to_string()))?;
     let request = AiRequest {
         role: Role::Grader,
         model: model.to_owned(),
         effort: Effort::Low,
-        system: image_pick_system(),
-        user: json!({ "alt": alt, "query": query, "imageCount": count }).to_string(),
-        images: thumbs,
+        system,
+        user,
+        images,
         schema: Some(schema),
     };
     let result = client.send(request, &|_| {}).await?;
     match result.stop_reason {
-        StopReason::Refusal => return Err(unusable("refusal", "the grader refused to pick an image")),
+        StopReason::Refusal => return Err(unusable("refusal", "the grader refused to pick")),
         StopReason::MaxTokens => return Err(unusable("max_tokens", "the pick was cut off")),
         _ => {}
     }
@@ -115,5 +161,54 @@ mod tests {
         ] {
             assert!(picked(text, stop_reason).await.is_err(), "{stop_reason}: {text}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_video_pick_is_one_text_only_grader_call() {
+        let client = RecordedClient::new([sse_text_response(r#"{"bestIndex": 1}"#, "end_turn")]);
+        let long = "d".repeat(900);
+        let videos = [
+            VideoOption {
+                title: "One",
+                description: "first",
+                minutes: 4,
+            },
+            VideoOption {
+                title: "Two",
+                description: &long,
+                minutes: 6,
+            },
+        ];
+
+        let best = pick_video(&client, "grader-model", "prisms", "see refraction", &videos).await;
+
+        assert_eq!(best.expect("picked"), Some(1));
+        let sent = client.requests();
+        assert_eq!(sent.len(), 1);
+        assert_eq!((sent[0].role, sent[0].effort), (Role::Grader, Effort::Low));
+        assert_eq!(sent[0].system, video_pick_system());
+        assert!(sent[0].images.is_empty());
+        assert_eq!(sent[0].schema, Some(serde_json::from_str(SCHEMA).expect("JSON")));
+        assert_eq!(
+            serde_json::from_str::<Value>(&sent[0].user).expect("JSON"),
+            json!({"query": "prisms", "why": "see refraction", "videos": [
+                {"title": "One", "description": "first", "minutes": 4},
+                {"title": "Two", "description": "d".repeat(500), "minutes": 6},
+            ]})
+        );
+    }
+
+    #[tokio::test]
+    async fn a_video_pick_outside_the_candidates_is_none() {
+        let client = RecordedClient::new([sse_text_response(r#"{"bestIndex": 3}"#, "end_turn")]);
+        let videos = [VideoOption {
+            title: "One",
+            description: "",
+            minutes: 1,
+        }];
+
+        let best = pick_video(&client, "m", "q", "w", &videos).await;
+
+        assert_eq!(best.expect("answered"), None);
     }
 }

@@ -177,10 +177,11 @@ impl NarrationQueue {
     }
 }
 
-/// Sends a narration row to the queue and anything else to `other`.
+/// Sends a narration row to the queue, a video row to `video` and anything else to `other`.
 pub struct KindResolver {
     pub db: Db,
     pub queue: NarrationQueue,
+    pub video: Arc<dyn MediaResolver>,
     pub other: Arc<dyn MediaResolver>,
 }
 
@@ -192,6 +193,7 @@ impl MediaResolver for KindResolver {
                     self.queue.enqueue_lesson(&lesson_id);
                 }
             }
+            Ok(media) if media.kind == "video" => self.video.resolve(media_id),
             Ok(_) => self.other.resolve(media_id),
             Err(error) => eprintln!("feynman: could not read media {media_id}: {error}"),
         }
@@ -414,7 +416,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_retry_of_a_narration_row_goes_to_the_queue_and_other_rows_to_the_other_resolver() {
+    async fn a_retry_goes_to_the_resolver_of_the_rows_kind() {
         let setup = Setup::new(&["one"]);
         let narration = setup.rows()[0].id.clone();
         let image = repo_media::insert_pending(
@@ -426,18 +428,31 @@ mod tests {
             &json!({}),
         )
         .expect("image");
+        let video = repo_media::insert_pending(
+            &setup.db.conn().expect("lock"),
+            &setup.course,
+            &setup.lesson,
+            6,
+            "video",
+            &json!({}),
+        )
+        .expect("video");
         let other = Arc::new(Other::default());
+        let videos = Arc::new(Other::default());
         let resolver = KindResolver {
             db: setup.db.clone(),
             queue: NarrationQueue::start(setup.narrator("http://unused.invalid")),
+            video: Arc::clone(&videos) as Arc<dyn MediaResolver>,
             other: Arc::clone(&other) as Arc<dyn MediaResolver>,
         };
 
         resolver.resolve(&image);
+        resolver.resolve(&video);
         resolver.resolve(&narration);
         all_settled(&setup).await;
 
         assert_eq!(*other.0.lock().expect("lock"), [image]);
+        assert_eq!(*videos.0.lock().expect("lock"), [video]);
         let rows = setup.rows();
         assert_eq!(rows[0].status, "ready");
     }
