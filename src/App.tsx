@@ -4,14 +4,16 @@ import { ShortcutHelp } from "./keyboard/ShortcutHelp";
 import { useShortcut } from "./keyboard/useShortcut";
 import { Course } from "./screens/Course";
 import { Home } from "./screens/Home";
+import { Library } from "./screens/Library";
 import { Progress } from "./screens/Progress";
 import { Review } from "./screens/Review";
 import { Settings } from "./screens/Settings";
 import { en } from "./strings/en";
 
-// Only the screens that exist; Library adds itself.
+// Only the screens that exist.
 const RAIL_ENTRIES = [
   { to: "/", icon: "⌂", label: en.rail.home },
+  { to: "/library", icon: "☰", label: en.rail.library },
   { to: "/review", icon: "↻", label: en.rail.review },
   { to: "/progress", icon: "▦", label: en.rail.progress },
   { to: "/settings", icon: "⚙", label: en.rail.settings },
@@ -27,6 +29,7 @@ export function App() {
         <div className="screen">
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/library" element={<Library />} />
             <Route path="/review" element={<Review />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/settings" element={<Settings />} />
