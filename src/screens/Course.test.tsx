@@ -1,0 +1,338 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { GradeResult } from "../activities/core/types";
+import {
+  getCourse,
+  getLesson,
+  listActivities,
+  listAttempts,
+  listLessons,
+  saveAttempt,
+  touchCourseOpened,
+} from "../ipc/db";
+import { onProgress, type GenerationPhase, type GenerationProgress } from "../ipc/gen";
+import type { Activity, Attempt, Course as CourseRow, Lesson, LessonStatus } from "../ipc/types";
+import d2 from "../lesson/fixtures/lesson.d2.json";
+import { Course } from "./Course";
+
+vi.mock("../ipc/db");
+vi.mock("../ipc/gen");
+
+const course: CourseRow = {
+  id: "course-1",
+  query: "Why do screens mix red, green and blue?",
+  depth: 2,
+  title: d2.title,
+  status: "ready",
+  planJson: null,
+  reviewEnabled: false,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  lastOpenedAt: null,
+};
+
+function lessonRow(status: LessonStatus, contentJson: unknown = d2, id = "lesson-1"): Lesson {
+  return {
+    id,
+    courseId: course.id,
+    moduleIndex: 0,
+    lessonIndex: 0,
+    title: course.query,
+    status,
+    kind: "planned",
+    contentJson: status === "ready" || status === "completed" ? contentJson : null,
+    summary: null,
+    generatedAt: null,
+  };
+}
+
+/** The rows the backend saves for the fixture's activity blocks. */
+const rows: Activity[] = d2.blocks
+  .flatMap((block) => (block.activity ? [block.activity] : []))
+  .map((activity, position) => ({
+    id: `activity-${activity.key}`,
+    lessonId: "lesson-1",
+    key: activity.key,
+    type: activity.type,
+    schemaVersion: 1,
+    contentJson: activity,
+    assessmentKey: null,
+    position,
+  }));
+const MCQ_ID = "activity-primary-colours-of-light";
+
+const grade: GradeResult = {
+  rawScore: 0,
+  score: 0,
+  outcome: "incorrect",
+  feedback: "Saved feedback.",
+  grader: "deterministic",
+  reviewSeeds: [],
+};
+
+function attempt(attemptNumber: number, selected: string[], result: GradeResult = grade): Attempt {
+  return {
+    id: `attempt-${String(attemptNumber)}`,
+    activityId: MCQ_ID,
+    attemptNumber,
+    responseJson: { selected },
+    hintsUsed: 0,
+    confidence: null,
+    startedAt: "2026-01-01T00:00:00.000Z",
+    submittedAt: "2026-01-01T00:00:05.000Z",
+    resultJson: result,
+    score: result.score,
+    outcome: result.outcome,
+  };
+}
+
+let emit: (progress: GenerationProgress) => void;
+const unlisten = vi.fn();
+
+function progressed(phase: GenerationPhase, pct: number, message = "", courseId = course.id) {
+  return act(async () => {
+    emit({ courseId, lessonId: "lesson-1", phase, pct, message });
+    await Promise.resolve();
+  });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(getCourse).mockResolvedValue(course);
+  vi.mocked(touchCourseOpened).mockResolvedValue();
+  vi.mocked(listLessons).mockResolvedValue([lessonRow("ready")]);
+  vi.mocked(listActivities).mockResolvedValue(rows);
+  vi.mocked(listAttempts).mockResolvedValue([]);
+  vi.mocked(saveAttempt).mockResolvedValue(attempt(1, ["red"]));
+  vi.mocked(onProgress).mockImplementation((callback) => {
+    emit = callback;
+    return Promise.resolve(unlisten);
+  });
+});
+
+function renderReader(path = "/course/course-1") {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <button type="button">Elsewhere</button>
+      <Routes>
+        <Route path="/course/:courseId/:lessonId?" element={<Course />} />
+      </Routes>
+    </MemoryRouter>,
+    { wrapper: StrictMode },
+  );
+}
+
+const title = () => screen.findByRole("heading", { level: 1, name: d2.title });
+/** The card of the multiple-choice activity. */
+function mcq() {
+  const section = screen.getByText("Which of these are primary colours of light?").closest("section");
+  if (!section) throw new Error("no multiple-choice card");
+  return within(section);
+}
+
+async function answer(option: RegExp) {
+  fireEvent.click(mcq().getByRole("checkbox", { name: option }));
+  await act(async () => {
+    fireEvent.click(mcq().getByRole("button", { name: "Check" }));
+    await Promise.resolve();
+  });
+}
+
+describe("Course", () => {
+  it("follows a generating lesson and renders it when done, without moving focus", async () => {
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("generating")]);
+    vi.mocked(getLesson).mockResolvedValue(lessonRow("ready"));
+    renderReader();
+    expect(await screen.findByText("Generating the lesson…")).toHaveAttribute("role", "status");
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+
+    await progressed("writing", 10);
+    expect(screen.getByRole("status")).toHaveTextContent("writing (10%)");
+    await progressed("validating", 80);
+    expect(screen.getByRole("status")).toHaveTextContent("validating (80%)");
+    await progressed("done", 100, "", "another-course");
+    expect(screen.getByRole("status")).toHaveTextContent("validating (80%)");
+    expect(getLesson).not.toHaveBeenCalled();
+
+    await progressed("done", 100);
+
+    expect(await title()).toBeInTheDocument();
+    expect(getLesson).toHaveBeenCalledWith("lesson-1");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it("shows a failed lesson as an alert", async () => {
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("failed")]);
+    renderReader();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The lesson could not be generated.");
+  });
+
+  it("shows why a generation failed while it was being watched", async () => {
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("generating")]);
+    vi.mocked(getLesson).mockResolvedValue(lessonRow("failed"));
+    renderReader();
+    await screen.findByRole("status");
+
+    await progressed("failed", 100, "The model declined.");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The lesson could not be generated. The model declined.",
+    );
+  });
+
+  it("renders the blocks in order, and no media yet", async () => {
+    renderReader();
+    await title();
+
+    const article = screen.getByRole("article");
+    const text = article.textContent;
+    const positions = [
+      "Look closely at a white area",
+      "Key idea",
+      "Mixing light is",
+      "Why three, and why these three?",
+      "Which of these are primary colours of light?",
+      "A pixel has its red and blue subpixels",
+      "List what is emitting",
+      "Magenta.",
+      "Complete the sentence.",
+      "Paint behaves the other way round",
+    ].map((part) => text.indexOf(part));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(screen.getByRole("complementary")).toHaveTextContent("Key idea");
+    expect(within(screen.getByRole("region", { name: "Worked example" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: "Check" })).toHaveLength(2);
+    expect(text).not.toContain("Pairs of primaries add"); // the diagram's caption
+    expect(article.querySelector("img, video, iframe, svg")).toBeNull();
+    expect(touchCourseOpened).toHaveBeenCalledWith("course-1");
+  });
+
+  it("renders an assessment as a titled list of its activities", async () => {
+    const activities = rows.map((row) => row.contentJson);
+    const blocks = [{ kind: "assessment", title: "Check yourself", activities, passThreshold: 0.7 }];
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("ready", { ...d2, blocks })]);
+    renderReader();
+
+    const heading = await screen.findByRole("heading", { level: 2, name: "Check yourself" });
+    const section = heading.parentElement;
+    if (!section) throw new Error("no assessment section");
+    expect(within(section).getAllByRole("button", { name: "Check" })).toHaveLength(2);
+  });
+
+  it("shows an activity without a row as unsupported", async () => {
+    vi.mocked(listActivities).mockResolvedValue(rows.slice(1));
+    renderReader();
+    await title();
+
+    expect(screen.getByText("This activity type is not supported by this version of Feynman.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Check" })).toHaveLength(1);
+  });
+
+  it("shows nothing of a lesson whose content does not parse", async () => {
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("ready", { ...d2, blocks: [{ kind: "poem" }] })]);
+    renderReader();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This lesson cannot be shown");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
+  it("opens the lesson the route names", async () => {
+    const named = lessonRow("ready", { ...d2, title: "The second lesson" }, "lesson-2");
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("ready"), named]);
+    renderReader("/course/course-1/lesson-2");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "The second lesson" })).toBeInTheDocument();
+    expect(listActivities).toHaveBeenCalledWith("lesson-2");
+  });
+
+  it("says why a course could not be opened", async () => {
+    vi.mocked(getCourse).mockRejectedValue("no such course");
+    renderReader();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The course could not be opened: no such course");
+  });
+
+  it("saves one attempt for an answered activity", async () => {
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    expect(saveAttempt).toHaveBeenCalledTimes(1);
+    const saved = vi.mocked(saveAttempt).mock.calls[0]?.[0];
+    const result = saved?.resultJson as GradeResult;
+    expect(saved).toEqual({
+      activityId: MCQ_ID,
+      responseJson: { selected: ["red"] },
+      hintsUsed: 0,
+      confidence: null,
+      startedAt: expect.any(String) as string,
+      submittedAt: expect.any(String) as string,
+      resultJson: result,
+      score: result.score,
+      outcome: result.outcome,
+    });
+    expect(result).toMatchObject({ grader: "deterministic", outcome: "partial" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the grade on screen when the attempt cannot be saved", async () => {
+    vi.mocked(saveAttempt).mockRejectedValue("disk full");
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Your answer could not be saved: disk full");
+    expect(mcq().getByText("Partly correct")).toBeInTheDocument();
+  });
+
+  it("restores the latest attempt, and Try again starts the next one", async () => {
+    const latest: GradeResult = { ...grade, rawScore: 0.5, score: 0.5, outcome: "partial" };
+    vi.mocked(listAttempts).mockImplementation((id) =>
+      Promise.resolve(id === MCQ_ID ? [attempt(1, ["yellow"]), attempt(2, ["blue"], latest)] : []),
+    );
+    renderReader();
+    await title();
+
+    expect(mcq().getByText("Partly correct")).toBeInTheDocument();
+    expect(mcq().getByText("Saved feedback.")).toBeInTheDocument();
+    expect(mcq().getByRole("checkbox", { name: /Blue/ })).toBeChecked();
+    expect(mcq().getByRole("checkbox", { name: /Blue/ })).toBeDisabled();
+    expect(mcq().getByRole("checkbox", { name: /Yellow/ })).not.toBeChecked();
+    expect(saveAttempt).not.toHaveBeenCalled();
+
+    fireEvent.click(mcq().getByRole("button", { name: "Try again" }));
+    expect(mcq().queryByText("Saved feedback.")).not.toBeInTheDocument();
+    expect(mcq().getByRole("checkbox", { name: /Blue/ })).not.toBeChecked();
+    await answer(/Red/);
+
+    expect(saveAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("limits the reader column to 72 characters and leaves the tab order alone", async () => {
+    const { container } = renderReader();
+    await title();
+
+    expect(screen.getByRole("article")).toHaveStyle({ maxWidth: "72ch" });
+    const positive = [...container.querySelectorAll<HTMLElement>("[tabindex]")].filter(
+      (element) => element.tabIndex > 0,
+    );
+    expect(positive).toEqual([]);
+  });
+
+  it("stops listening when it is left", async () => {
+    const { unmount } = renderReader();
+    await title();
+    unlisten.mockClear(); // StrictMode's first effect run has already stopped its own listener
+
+    unmount();
+
+    expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+});

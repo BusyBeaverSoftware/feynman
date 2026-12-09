@@ -11,6 +11,8 @@ interface ActivityCardProps {
   activityId: string;
   content: ActivityContentBase<string>; // as stored; validated by the plugin's contentSchema
   priorAttemptCount: number; // 0 for a fresh activity
+  /** The latest saved attempt: the card opens graded with it, unless its response no longer parses. */
+  lastAttempt?: { response: unknown; result: GradeResult; hintsUsed: number };
   gradeContext: GradeContext;
   askConfidence: boolean;
   onAttempt(envelope: AttemptEnvelope<unknown>, result: GradeResult): void | Promise<void>;
@@ -52,15 +54,24 @@ type PluginCardProps = Omit<ActivityCardProps, "resolvePlugin"> & { plugin: AnyA
 
 function PluginCard(props: PluginCardProps) {
   const { plugin, content, askConfidence } = props;
-  const [response, setResponse] = useState<unknown>(() => plugin.initialResponse(content));
+  // Read once, on mount: what happens afterwards is this card's own state.
+  const [restored] = useState(() => {
+    if (!props.lastAttempt) return undefined;
+    const parsed = plugin.responseSchema.safeParse(props.lastAttempt.response);
+    return parsed.success ? { ...props.lastAttempt, response: parsed.data } : undefined;
+  });
+  const [response, setResponse] = useState<unknown>(() =>
+    restored ? restored.response : plugin.initialResponse(content),
+  );
   const [hintsRevealed, setHintsRevealed] = useState(0);
   const [confidence, setConfidence] = useState<Confidence>();
   const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
-  const [attemptNumber, setAttemptNumber] = useState(props.priorAttemptCount + 1);
+  // A restored card shows the last of the prior attempts; otherwise this is the next one.
+  const [attemptNumber, setAttemptNumber] = useState(props.priorAttemptCount + (restored ? 0 : 1));
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<GradeResult>();
+  const [result, setResult] = useState<GradeResult | undefined>(restored?.result);
   // Hints can still be revealed after grading; a self-grade is penalised only for those used before it.
-  const [gradedHints, setGradedHints] = useState(0);
+  const [gradedHints, setGradedHints] = useState(restored?.hintsUsed ?? 0);
   const [disputing, setDisputing] = useState(false);
   const [selfGrade, setSelfGrade] = useState<number>();
   const [failure, setFailure] = useState<string>();
