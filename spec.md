@@ -225,6 +225,12 @@ ALTER TABLE media ADD COLUMN block_index INTEGER;
 ALTER TABLE media ADD COLUMN failure TEXT CHECK (failure IN ('network','no_match'));
 ALTER TABLE media ADD COLUMN mime TEXT;
 CREATE UNIQUE INDEX media_block ON media(lesson_id, block_index, kind);
+
+-- 003_progress_views.sql defines the Progress screen's views (see Progress below).
+
+-- 004_activity_drafts.sql
+CREATE TABLE activity_drafts (activity_id TEXT PRIMARY KEY REFERENCES activities(id) ON DELETE CASCADE,
+  response_json TEXT NOT NULL, saved_at TEXT NOT NULL);
 ```
 
 Media files live at `media/<courseId>/<sha256>.<ext>` beside the database; deleting a course deletes its rows by cascade and its media directory in the same `delete_course` command. Chosen over JSON-per-course folders and an embedded document store (DEC-15). The front end never opens the database; it calls typed commands in `src/ipc/` that map one-to-one to `db/repo_*.rs` functions.
@@ -733,6 +739,7 @@ Worth having, designed for but not in v1; each fits the base contract without ch
 | DEC-42 | A media row is linked to its lesson block by `(lesson_id, block_index)` with the request left in `content_json`; the webview gets a file's bytes from the `read_media` command | Rewriting blocks to hold media ids (saved lessons would no longer match the block schema); Tauri's asset protocol (opens a file URL scope to the webview) | agent-decided | Platform & Stack » Local data store |
 | DEC-43 | Ship Piper as a resource directory (`/usr/lib/feynman/piper/`) run with `tokio::process`; user-decided (#28, 2026-12-09) | Tauri's `externalBin` (installs single files into `/usr/bin`, clashing with Debian's `piper` package); `tauri-plugin-shell` | user-decided | Platform & Stack » Media pipeline |
 | DEC-44 | Encode narration with a static libopus built from the bundled source, at 24 kHz through a hand-written linear resampler; user-decided (#28, 2026-12-09) | The system's libopus | user-decided | Platform & Stack » Media pipeline |
+| DEC-45 | Project drafts in an `activity_drafts` table, deleted when an attempt is saved; user-decided (#42, 2026-12-09) | Webview localStorage (outside the database and course deletion); no drafts | user-decided | Scope & Budget » Activity: project; Platform & Stack » Local data store |
 
 ## Risks
 
