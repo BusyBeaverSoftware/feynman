@@ -1,8 +1,10 @@
 //! Media resolution and narration (EPIC-05).
 
+pub mod commands;
 pub mod http;
 pub mod openverse;
 pub mod search;
+pub mod store;
 pub mod wikimedia;
 
 use serde_json::Value;
