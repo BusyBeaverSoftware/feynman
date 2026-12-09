@@ -274,6 +274,21 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **Images are resolved in the generation's own background task,** after it reports Done.
 - **No .deb rebuild or version bump.** The lesson reader shows no images until part 4.
 - **The plan file for ISSUE-024 stays `status: todo`** until part 4.
+
+## #18 just-in-time lessons (#100)
+
+Taken with part 2 (#100). The first five are the Planner's assumptions 2 to 6 on #18.
+
+- **Lesson 1 starts as soon as the plan is saved,** counted as an opened lesson, so lesson 2 is pre-fetched after it.
+- **A pre-fetch does not chain.** Only an opened lesson pre-fetches the next one. Opening a lesson that is ready or generating makes sure the next one is pre-fetched.
+- **A pre-fetch only starts a `pending` lesson.** A `failed` one waits for Retry (#20), so failures do not keep costing money.
+- **Cancelling** puts a depth-4/5 lesson back to `pending`; a cancelled plan, or a cancelled depth-2/3 lesson with its course, is `failed`. Each writes a "cancelled" log row and sends a `failed` event with "Generation was cancelled".
+- **A failed depth-4/5 lesson fails only that lesson.** The course stays `ready`.
+- **A plan is saved only while its course is `planning`,** so a plan that arrives as it is cancelled cannot bring the course back.
+- **Cancelling a course with nothing in flight does nothing:** no log row and no event.
+- **The just-in-time code and the registry are in `gen/jit.rs`.**
+- **No .deb rebuild or version bump.** Home still offers only depths 2 and 3.
+
 ## #30 review cards and FSRS scheduling (2026-12-08)
 
 - **Turning Add to review on also adds the cards of answers already given** (the issue's decision). The reader reads the lesson's attempts again at that moment and uses, for each activity, the latest attempt whose outcome is correct, partial or incorrect. Turning it off keeps the cards.
@@ -309,3 +324,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **The Piper archive has no licence file,** so the fetch script also downloads espeak-ng's `COPYING` (GPL-3.0) from its 1.52.0 tag, pinned by sha256.
 - **`encode_ogg_opus` takes the voice-rate PCM and resamples it itself,** because `OpusHead` records the voice's rate.
 - **tokio also has the `macros` feature** (`join!`): Piper's input is written while its output is read.
+
+## #77 Review screen (2026-12-09)
+
+- **The session list is fixed when the screen opens.** A card rated Again is not shown again in the same session; it comes back in a later one, when `listReviewSession()` finds it due.
+- **Space, 1–4 and S are the screen's own keys,** one listener in `Review.tsx`, not rows of `shortcuts.ts` (like the keys inside an activity). They skip typing targets and any modifier. Ctrl+R is the only new row (`open-review`).
+- **After revealing, focus moves to the back of the card** (not a rating button), so a second Space cannot rate. After a rating or a suspend, focus goes to the next card's Show answer button.
+- **A failed due count on Home hides the link** instead of showing an error; Review stays in the rail.

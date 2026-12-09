@@ -7,6 +7,7 @@ pub mod opus;
 pub mod piper;
 pub mod resolve;
 pub mod search;
+pub mod speakable;
 pub mod store;
 pub mod tts;
 pub mod verify;

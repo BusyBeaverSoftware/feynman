@@ -1,16 +1,17 @@
 //! Runs a generation in the background (spec: Platform & Stack » Generation pipeline): creates the
-//! course, calls the pipeline, saves what it returns and reports `gen://progress`. Then it resolves
-//! the lesson's images.
+//! course, calls the pipeline, saves what it returns and reports `gen://progress`. A lesson's images
+//! are resolved after it is reported done. Depth-4/5 courses continue in [`super::jit`].
 
 use std::sync::Arc;
 
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::AppHandle;
 
+use super::jit::{Context, Generations};
 use super::lesson::{generate_lesson_d23, LessonOutcome};
-use super::validate_ipc::{IpcValidator, PendingValidations};
+use super::validate_ipc::PendingValidations;
 use super::{LessonValidator, LogEntry, Phase};
 use crate::ai::prompts::activity_schema_version;
 use crate::ai::{Ai, AiClient, Role};
@@ -20,13 +21,13 @@ use crate::media::http::MediaHttp;
 use crate::media::resolve::{self, resolve_lesson_images};
 use crate::settings;
 
-const EVENT: &str = "gen://progress";
 /// The longest query, in characters: the limit of the Home box.
 const MAX_QUERY_CHARS: usize = 500;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProgressPhase {
+    Planning,
     Writing,
     Validating,
     Done,
@@ -38,15 +39,22 @@ pub enum ProgressPhase {
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
     pub course_id: String,
-    pub lesson_id: String,
+    /// Absent while a course is being planned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lesson_id: Option<String>,
     pub phase: ProgressPhase,
     pub pct: u8,
     pub message: String,
 }
 
-/// Checks the request and creates its course and lesson rows. Returns their ids.
-fn create_generation(conn: &Connection, query: &str, depth: u8) -> Result<(String, String), DbError> {
-    if !matches!(depth, 2 | 3) {
+/// Checks the request and creates its course row and, for depths 2 and 3, its lesson row. A depth-4
+/// or depth-5 course gets its lessons from its plan. Returns the ids.
+pub(super) fn create_generation(
+    conn: &Connection,
+    query: &str,
+    depth: u8,
+) -> Result<(String, Option<String>), DbError> {
+    if !matches!(depth, 2..=5) {
         return Err(DbError::Invalid(format!("depth {depth} cannot be generated yet")));
     }
     if query.is_empty() || query.chars().count() > MAX_QUERY_CHARS {
@@ -56,9 +64,14 @@ fn create_generation(conn: &Connection, query: &str, depth: u8) -> Result<(Strin
     }
     let transaction = conn.unchecked_transaction()?;
     let course = repo_courses::create_course(&transaction, query, i64::from(depth))?;
-    let lesson = repo_lessons::insert_lesson(&transaction, &course.id, 0, 0, query, "planned")?;
+    let lesson = if depth < 4 {
+        let lesson = repo_lessons::insert_lesson(&transaction, &course.id, 0, 0, query, "planned")?;
+        Some(lesson.id)
+    } else {
+        None
+    };
     transaction.commit()?;
-    Ok((course.id, lesson.id))
+    Ok((course.id, lesson))
 }
 
 fn text<'a>(value: &'a Value, field: &str) -> Result<&'a str, DbError> {
@@ -94,13 +107,16 @@ fn image_requests(lesson: &Value) -> impl Iterator<Item = (i64, &Value)> {
         .map(|(index, block)| (index, &block["request"]))
 }
 
-/// Saves a generated lesson, all of it or nothing.
-fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, lesson: &Value) -> Result<(), DbError> {
+/// Saves a generated lesson, all of it or nothing. A depth-2 or depth-3 lesson is its whole course,
+/// so it also gives the course its title and status; a depth-4/5 course has those from its plan.
+pub(super) fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, lesson: &Value) -> Result<(), DbError> {
     let transaction = conn.unchecked_transaction()?;
     repo_lessons::set_lesson_content(&transaction, lesson_id, lesson, text(lesson, "summary")?)?;
     repo_lessons::set_lesson_status(&transaction, lesson_id, "ready")?;
-    repo_courses::set_course_title_and_plan(&transaction, course_id, text(lesson, "title")?, None)?;
-    repo_courses::set_course_status(&transaction, course_id, "ready")?;
+    if repo_courses::get_course(&transaction, course_id)?.depth < 4 {
+        repo_courses::set_course_title_and_plan(&transaction, course_id, text(lesson, "title")?, None)?;
+        repo_courses::set_course_status(&transaction, course_id, "ready")?;
+    }
     for (index, request) in image_requests(lesson) {
         repo_media::insert_pending(&transaction, course_id, lesson_id, index, "image", request)?;
     }
@@ -124,18 +140,19 @@ fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, lesson: &Val
 }
 
 /// Where one generation reports to.
-struct Run<'a> {
-    db: &'a Db,
-    emit: &'a (dyn Fn(Progress) + Send + Sync),
-    course_id: &'a str,
-    lesson_id: &'a str,
+pub(super) struct Run<'a> {
+    pub(super) db: &'a Db,
+    pub(super) emit: &'a (dyn Fn(Progress) + Send + Sync),
+    pub(super) course_id: &'a str,
+    /// `None` for a course plan.
+    pub(super) lesson_id: Option<&'a str>,
 }
 
 impl Run<'_> {
-    fn progress(&self, phase: ProgressPhase, pct: u8, message: &str) {
+    pub(super) fn progress(&self, phase: ProgressPhase, pct: u8, message: &str) {
         (self.emit)(Progress {
             course_id: self.course_id.to_owned(),
-            lesson_id: self.lesson_id.to_owned(),
+            lesson_id: self.lesson_id.map(str::to_owned),
             phase,
             pct,
             message: message.to_owned(),
@@ -143,13 +160,13 @@ impl Run<'_> {
     }
 
     /// Writes to `generation_log`. A failure is only printed: there is nowhere else to report it.
-    fn log(&self, entries: &[LogEntry]) {
+    pub(super) fn log(&self, entries: &[LogEntry]) {
         for entry in entries {
             let written = with_conn(self.db, |conn| {
                 repo_generation_log::insert_log(
                     conn,
                     Some(self.course_id),
-                    Some(self.lesson_id),
+                    self.lesson_id,
                     entry.level,
                     &entry.message,
                     Some(entry.detail.clone()),
@@ -164,7 +181,7 @@ impl Run<'_> {
         }
     }
 
-    fn log_error(&self, message: &str) {
+    pub(super) fn log_error(&self, message: &str) {
         self.log(&[LogEntry {
             level: "error",
             message: message.to_owned(),
@@ -172,11 +189,14 @@ impl Run<'_> {
         }]);
     }
 
-    /// Marks the lesson and course `failed` and reports why. Both rows are gone if the course was
-    /// deleted meanwhile, which is only printed.
-    fn fail(&self, reason: &str) {
+    /// Marks the course, and its lesson if it has one, `failed` and reports why: for a generation the
+    /// course cannot do without. The rows are gone if the course was deleted meanwhile, which is only
+    /// printed.
+    pub(super) fn fail(&self, reason: &str) {
         let marked = with_conn(self.db, |conn| {
-            repo_lessons::set_lesson_status(conn, self.lesson_id, "failed")?;
+            if let Some(lesson_id) = self.lesson_id {
+                repo_lessons::set_lesson_status(conn, lesson_id, "failed")?;
+            }
             repo_courses::set_course_status(conn, self.course_id, "failed")
         });
         if let Err(error) = marked {
@@ -186,7 +206,7 @@ impl Run<'_> {
     }
 
     /// Logs an error the pipeline did not log itself, then fails.
-    fn abort(&self, reason: &str) {
+    pub(super) fn abort(&self, reason: &str) {
         self.log_error(reason);
         self.fail(reason);
     }
@@ -209,13 +229,12 @@ pub async fn run_generation(
         db,
         emit,
         course_id,
-        lesson_id,
+        lesson_id: Some(lesson_id),
     };
+    // The caller has already claimed the lesson (`generating`); the task must not write that
+    // status itself, or it could undo a cancel that reset the lesson before the task first ran.
     // The lock is released when this returns, before anything is awaited.
-    let model = with_conn(db, |conn| {
-        repo_lessons::set_lesson_status(conn, lesson_id, "generating")?;
-        settings::model_for(conn, Role::Planner)
-    });
+    let model = with_conn(db, |conn| settings::model_for(conn, Role::Planner));
     let model = match model {
         Ok(model) => model,
         Err(error) => return run.abort(&error),
@@ -244,7 +263,7 @@ pub async fn run_generation(
 /// [`run_generation`], then the saved lesson's images: the lesson is reported done before any of
 /// them is looked for. A failed generation saved no image rows.
 #[allow(clippy::too_many_arguments)] // as `run_generation`, with what media needs
-async fn generate_with_media(
+pub(super) async fn generate_with_media(
     db: &Db,
     client: &dyn AiClient,
     validator: &dyn LessonValidator,
@@ -260,44 +279,22 @@ async fn generate_with_media(
     resolve_lesson_images(db, client, http, lesson_id, emit_media).await;
 }
 
-/// Creates a course for `query` and generates it in the background. Returns the course id at once.
+/// Creates a course for `query` and generates it in the background: the lesson of a depth-2/3 course,
+/// the plan of a depth-4/5 one. Returns the course id at once.
 #[tauri::command]
 pub async fn start_generation(
     app: AppHandle,
     db: tauri::State<'_, Db>,
     ai: tauri::State<'_, Ai>,
     pending: tauri::State<'_, Arc<PendingValidations>>,
+    generations: tauri::State<'_, Generations>,
     query: String,
     depth: u8,
 ) -> Result<String, String> {
     let query = query.trim().to_owned();
     let (course_id, lesson_id) = with_conn(&db, |conn| create_generation(conn, &query, depth))?;
-    let client = Arc::clone(&ai.0);
-    let validator = IpcValidator::new(app.clone(), Arc::clone(&pending));
-    let id = course_id.clone();
-    tauri::async_runtime::spawn(async move {
-        let emit = |progress: Progress| {
-            if let Err(error) = app.emit(EVENT, progress) {
-                eprintln!("feynman: could not emit {EVENT}: {error}");
-            }
-        };
-        let emit_media = resolve::emitter(app.clone());
-        let db = app.state::<Db>();
-        let http = app.state::<MediaHttp>();
-        generate_with_media(
-            &db,
-            &*client,
-            &validator,
-            &http,
-            &emit,
-            &emit_media,
-            &id,
-            &lesson_id,
-            &query,
-            depth,
-        )
-        .await;
-    });
+    let context = Context::of(app, &ai, &pending);
+    generations.start_course(&context, &course_id, lesson_id, query, depth)?;
     Ok(course_id)
 }
 
@@ -315,6 +312,7 @@ mod tests {
     use crate::ai::BoxFuture;
     use crate::db::repo_generation_log::Log;
     use crate::db::test_support::{memory_db, TempDir};
+    use crate::gen::validate_ipc::IpcValidator;
     use crate::gen::{GenError, LessonCheck};
     use crate::media::resolve::tests as media;
 
@@ -385,6 +383,7 @@ mod tests {
 
     async fn run(db: Db, client: &RecordedClient, validator: &dyn LessonValidator, depth: u8) -> Ran {
         let (course_id, lesson_id) = create_generation(&db.conn().expect("lock"), QUERY, depth).expect("created");
+        let lesson_id = lesson_id.expect("a lesson");
         let events = Mutex::new(Vec::new());
         let emit = |progress| events.lock().expect("lock").push(progress);
         run_generation(&db, client, validator, &emit, &course_id, &lesson_id, QUERY, depth).await;
@@ -557,6 +556,7 @@ mod tests {
         let dir = TempDir::new();
         let db = Db::open_in_memory(&dir.0).expect("database");
         let (course_id, lesson_id) = create_generation(&db.conn().expect("lock"), QUERY, 2).expect("created");
+        let lesson_id = lesson_id.expect("a lesson");
         let emit = |progress: Progress| {
             if progress.phase == ProgressPhase::Done {
                 seen.lock().expect("lock").push("done".to_owned());
@@ -706,6 +706,7 @@ mod tests {
     async fn a_course_deleted_while_generating_is_logged_without_panicking() {
         let db = memory_db();
         let (course_id, lesson_id) = create_generation(&db.conn().expect("lock"), QUERY, 2).expect("created");
+        let lesson_id = lesson_id.expect("a lesson");
         let client = RecordedClient::new([answer(&fixture(D2))]);
 
         run_generation(&db, &client, &Deleting(&db), &|_| {}, &course_id, &lesson_id, QUERY, 2).await;
@@ -726,10 +727,25 @@ mod tests {
 
         let course = repo_courses::get_course(&conn, &course_id).expect("course");
         assert_eq!((course.status.as_str(), course.depth), ("planning", 3));
-        let lesson = repo_lessons::get_lesson(&conn, &lesson_id).expect("lesson");
+        let lesson = repo_lessons::get_lesson(&conn, &lesson_id.expect("a lesson")).expect("lesson");
         assert_eq!((lesson.module_index, lesson.lesson_index), (0, 0));
         assert_eq!(lesson.title, longest);
         assert_eq!((lesson.status.as_str(), lesson.kind.as_str()), ("pending", "planned"));
+    }
+
+    #[test]
+    fn a_new_course_of_depth_four_or_five_has_no_lesson_yet() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+
+        for depth in [4, 5] {
+            let (course_id, lesson_id) = create_generation(&conn, QUERY, depth).expect("created");
+
+            let course = repo_courses::get_course(&conn, &course_id).expect("course");
+            assert_eq!((course.status.as_str(), course.depth), ("planning", i64::from(depth)));
+            assert_eq!(lesson_id, None);
+        }
+        assert_eq!(count(&conn, "lessons"), 0);
     }
 
     #[test]
@@ -738,7 +754,7 @@ mod tests {
         let conn = db.conn().expect("lock");
         let too_long = "q".repeat(MAX_QUERY_CHARS + 1);
 
-        for (query, depth) in [(QUERY, 0), (QUERY, 1), (QUERY, 4), (QUERY, 5), ("", 2), (&too_long, 2)] {
+        for (query, depth) in [(QUERY, 0), (QUERY, 1), (QUERY, 6), ("", 2), (&too_long, 2)] {
             let result = create_generation(&conn, query, depth);
 
             assert!(matches!(result, Err(DbError::Invalid(_))), "{depth} {}", query.len());

@@ -41,6 +41,7 @@ pub fn run() {
                 emit: Arc::new(media::resolve::emitter(app.handle().clone())),
             })));
             app.manage(Arc::new(gen::validate_ipc::PendingValidations::default()));
+            app.manage(gen::jit::Generations::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -73,6 +74,8 @@ pub fn run() {
             media::commands::read_media,
             media::commands::retry_media,
             gen::orchestrator::start_generation,
+            gen::jit::generate_lesson,
+            gen::jit::cancel_generation,
             gen::validate_ipc::validate_lesson_result,
         ])
         .run(tauri::generate_context!())
