@@ -1451,7 +1451,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_second_request_for_the_same_objectives_returns_the_existing_lesson() {
-        let (client, test) = recorded([answer(&fixture(D3))]);
+        let (client, test) = recorded([answer(&fixture(D3)), answer(&fixture(D3))]);
         let (course_id, lessons) = test.planned(4);
         let ask = |after: &str, wanted: &[&str]| {
             test.generations
@@ -1463,14 +1463,17 @@ mod tests {
         test.idle().await;
         let after_ready = ask(&lessons[1], &["a", "b"]).expect("started");
 
-        assert_eq!((&again, &after_ready), (&first, &first));
+        assert_eq!(again, first);
+        // After another lesson the same objectives get a lesson of their own.
+        assert_ne!(after_ready, first);
+        test.idle().await;
         assert_eq!(
             repo_lessons::list_lessons(&test.conn(), &course_id)
                 .expect("listed")
                 .len(),
-            4
+            5
         );
-        assert_eq!(client.requests().len(), 1);
+        assert_eq!(client.requests().len(), 2);
     }
 
     #[tokio::test]

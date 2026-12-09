@@ -93,23 +93,39 @@ pub fn get_request(conn: &Connection, lesson_id: &str) -> Result<Option<Remedial
     Ok(found.pop())
 }
 
-/// The course's remedial lesson for exactly these objectives that is `pending`, `generating` or
-/// `ready`: a second request for the same keys leads to it instead of adding another.
-pub fn find_open_remedial(conn: &Connection, course_id: &str, keys: &[String]) -> Result<Option<Lesson>, DbError> {
+/// The remedial lesson for exactly these objectives that sits directly after `after` (in the
+/// unbroken run of remedial rows that follows it in its module) and is `pending`, `generating` or
+/// `ready`: a second request for the same keys after the same lesson leads to it instead of adding
+/// another.
+pub fn find_open_remedial(conn: &Connection, after: &Lesson, keys: &[String]) -> Result<Option<Lesson>, DbError> {
     let wanted = normalized_keys(keys);
-    let ids = query_all(
+    let following = query_all(
         conn,
-        "SELECT lessons.id, remedial_requests.objective_keys_json FROM lessons
-         JOIN remedial_requests ON remedial_requests.lesson_id = lessons.id
-         WHERE lessons.course_id = ?1 AND lessons.kind = 'remedial'
-           AND lessons.status IN ('pending', 'generating', 'ready')
-         ORDER BY lessons.module_index, lessons.lesson_index",
-        [course_id],
-        |row| Ok((row.get::<_, String>(0)?, strings(row.get(1)?)?)),
+        "SELECT lessons.id, lessons.kind, lessons.status,
+                (SELECT objective_keys_json FROM remedial_requests WHERE lesson_id = lessons.id) AS keys_json
+         FROM lessons
+         WHERE lessons.course_id = ?1 AND lessons.module_index = ?2 AND lessons.lesson_index > ?3
+         ORDER BY lessons.lesson_index",
+        rusqlite::params![after.course_id, after.module_index, after.lesson_index],
+        |row| {
+            let stored: Option<String> = row.get("keys_json")?;
+            Ok((
+                row.get::<_, String>("id")?,
+                row.get::<_, String>("kind")?,
+                row.get::<_, String>("status")?,
+                stored.map(strings).transpose()?,
+            ))
+        },
     )?;
-    let found = ids.into_iter().find(|(_, stored)| normalized_keys(stored) == wanted);
+    let found = following
+        .into_iter()
+        .take_while(|(_, kind, _, _)| kind == "remedial")
+        .find(|(_, _, status, stored)| {
+            matches!(status.as_str(), "pending" | "generating" | "ready")
+                && stored.as_ref().is_some_and(|stored| normalized_keys(stored) == wanted)
+        });
     found
-        .map(|(id, _)| super::repo_lessons::get_lesson(conn, &id))
+        .map(|(id, ..)| super::repo_lessons::get_lesson(conn, &id))
         .transpose()
 }
 
@@ -284,7 +300,9 @@ mod tests {
         let db = memory_db();
         let conn = db.conn().expect("lock");
         let course = create_course(&conn, "q", 5).expect("course").id;
-        let first = insert_lesson(&conn, &course, 0, 0, "a", "planned").expect("lesson").id;
+        let first_lesson = insert_lesson(&conn, &course, 0, 0, "a", "planned").expect("lesson");
+        let later = insert_lesson(&conn, &course, 0, 1, "c", "planned").expect("lesson");
+        let first = first_lesson.id.clone();
         let remedial = insert_remedial_after(&conn, &first, "r").expect("remedial").id;
         let request = RemedialRequest {
             objective_keys: keys(&["a", "b"]),
@@ -292,12 +310,18 @@ mod tests {
         };
         save_request(&conn, &remedial, &request).expect("saved");
         let find = |wanted: &[&str]| {
-            find_open_remedial(&conn, &course, &keys(wanted))
+            find_open_remedial(&conn, &first_lesson, &keys(wanted))
                 .expect("read")
                 .map(|l| l.id)
         };
 
         assert_eq!(find(&["b", "a", "a"]), Some(remedial.clone()));
+        // Only the lesson it follows leads to it: not the planned lesson after it, not another module.
+        let later = crate::db::repo_lessons::get_lesson(&conn, &later.id).expect("lesson");
+        assert_eq!(
+            find_open_remedial(&conn, &later, &keys(&["a", "b"])).expect("read"),
+            None
+        );
         assert_eq!(find(&["a"]), None);
         for status in ["generating", "ready"] {
             set_lesson_status(&conn, &remedial, status).expect("status");

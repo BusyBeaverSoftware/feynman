@@ -182,7 +182,7 @@ pub(super) fn add_remedial_lesson(
     if after.course_id != course_id {
         return Err(DbError::Invalid("the lesson belongs to another course".to_owned()));
     }
-    if let Some(open) = repo_suggestions::find_open_remedial(conn, course_id, &keys)? {
+    if let Some(open) = repo_suggestions::find_open_remedial(conn, &after, &keys)? {
         return Ok((open, false));
     }
     let course = repo_courses::get_course(conn, course_id)?;
