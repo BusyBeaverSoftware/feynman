@@ -43,6 +43,8 @@ export const en = {
     unreadable: "This lesson cannot be shown",
     saveFailed: (cause: string) => reason("Your answer could not be saved", cause),
     noSuchLesson: "the course has no such lesson",
+    addToReview: "Add to review",
+    reviewFailed: (cause: string) => reason("Add to review failed", cause),
   },
 
   settings: {
