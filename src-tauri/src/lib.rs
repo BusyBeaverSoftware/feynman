@@ -124,6 +124,9 @@ pub fn run() {
             media::commands::narrate_lesson,
             gen::orchestrator::start_generation,
             gen::jit::generate_lesson,
+            gen::jit::generate_remedial_lesson,
+            db::commands::dismiss_suggestion,
+            db::commands::list_suggestion_dismissals,
             gen::jit::cancel_generation,
             gen::validate_ipc::validate_lesson_result,
             #[cfg(debug_assertions)]

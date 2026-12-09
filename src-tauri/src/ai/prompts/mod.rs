@@ -11,6 +11,7 @@ const GRADER: &str = include_str!("grader.md");
 const IMAGE_PICK: &str = include_str!("image_pick.md");
 const LESSON: &str = include_str!("lesson.md");
 const QUICK: &str = include_str!("quick.md");
+const REMEDIAL: &str = include_str!("remedial.md");
 const VIDEO_PICK: &str = include_str!("video_pick.md");
 const MANIFEST: &str = include_str!("../../../../schemas/generation-manifest.json");
 
@@ -113,6 +114,12 @@ pub fn lesson_system(depth: u8) -> String {
 /// When the manifest has no such depth.
 pub fn course_lesson_system(depth: u8) -> String {
     fill_lesson(COURSE_LESSON, depth)
+}
+
+/// The system prompt of a remedial lesson. Its limits are in the prompt's own words; the activity
+/// types are depth 3's.
+pub fn remedial_system() -> String {
+    fill_lesson(REMEDIAL, 3)
 }
 
 /// The system prompt for the plan of a course of this depth.
@@ -237,6 +244,23 @@ mod tests {
         ] {
             assert!(three.contains(line), "{line}");
         }
+    }
+
+    #[test]
+    fn the_remedial_prompt_states_its_limits_and_lists_depth_threes_activity_types() {
+        let prompt = remedial_system();
+
+        assert_eq!(prompt.as_bytes(), remedial_system().as_bytes());
+        for line in [
+            "600 to 1200.",
+            "(blocks of kind \"activity\"): 3 to 5.",
+            "Assessment blocks: none.",
+            "\n### mcq\n",
+        ] {
+            assert!(prompt.contains(line), "{line}");
+        }
+        let (template_part, _) = prompt.split_once("## Activity types").expect("has the section");
+        assert!(!template_part.contains("{{"));
     }
 
     #[test]

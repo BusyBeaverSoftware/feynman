@@ -15,8 +15,9 @@ use super::orchestrator::{
     run_generation, run_quick_answer, save_lesson, Progress, ProgressPhase, QuickText, Run, TEXT_EVENT,
 };
 use super::plan::{generate_plan, PlanOutcome};
+use super::remediate::{add_remedial_lesson, run_remedial_lesson};
 use super::validate_ipc::{IpcValidator, PendingValidations};
-use super::{LessonValidator, Phase};
+use super::{LessonProfile, LessonValidator, Phase};
 use crate::ai::prompts::course_lesson_system;
 use crate::ai::{Ai, AiClient, AiRequest, Effort, Role};
 use crate::db::commands::with_conn;
@@ -145,40 +146,44 @@ pub async fn run_plan(
     None
 }
 
+/// A planned lesson and its place in the plan: its module and its rank among the module's planned
+/// lessons, which is what addresses `plan_json` (`lesson_index` also counts remedial lessons).
+type Placed<'a> = (&'a repo_lessons::Lesson, (i64, i64));
+
 /// The user message of one lesson of a course: the question, the plan, what the earlier lessons
 /// taught and which lesson to write.
 fn lesson_message(
     query: &str,
     plan: &Value,
-    lesson: &repo_lessons::Lesson,
-    earlier: &[repo_lessons::Lesson],
+    (lesson, (module_position, lesson_position)): Placed<'_>,
+    earlier: &[Placed<'_>],
     final_lesson: bool,
 ) -> Result<String, DbError> {
     let missing = || DbError::Invalid("the course plan does not have this lesson".to_owned());
-    let module_index = usize::try_from(lesson.module_index).map_err(|_| missing())?;
-    let lesson_index = usize::try_from(lesson.lesson_index).map_err(|_| missing())?;
+    let module_index = usize::try_from(module_position).map_err(|_| missing())?;
+    let lesson_index = usize::try_from(lesson_position).map_err(|_| missing())?;
     let module = &plan["modules"][module_index];
     let planned = module["lessons"].get(lesson_index).ok_or_else(missing)?;
 
     let mut message = format!("{query}\n\n## Course plan\n\n{plan}\n");
     if !earlier.is_empty() {
         message.push_str("\n## Earlier lessons\n\n");
-        for done in earlier {
+        for (done, (done_module, done_lesson)) in earlier {
             let summary = done.summary.as_deref().unwrap_or_default();
             let summary = summary.split_whitespace().collect::<Vec<_>>().join(" ");
             message.push_str(&format!(
                 "- Module {}, lesson {}, \"{}\": {summary}\n",
-                done.module_index + 1,
-                done.lesson_index + 1,
+                done_module + 1,
+                done_lesson + 1,
                 done.title
             ));
         }
     }
     message.push_str(&format!(
         "\n## Write this lesson\n\nModule {}: {}\nLesson {}: {}\n",
-        lesson.module_index + 1,
+        module_position + 1,
         module["title"].as_str().unwrap_or_default(),
-        lesson.lesson_index + 1,
+        lesson_position + 1,
         lesson.title
     ));
     for field in ["objectiveKeys", "plannedActivityTypes", "estimatedMinutes"] {
@@ -193,16 +198,14 @@ fn lesson_message(
     Ok(message)
 }
 
-/// Whether `lesson` is the last lesson of the last module of `plan`.
-fn is_final_lesson(plan: &Value, lesson: &repo_lessons::Lesson) -> bool {
+/// Whether the lesson at this plan position is the last lesson of the last module of `plan`.
+fn is_final_lesson(plan: &Value, (module_position, lesson_position): (i64, i64)) -> bool {
     let Some(modules) = plan["modules"].as_array().filter(|modules| !modules.is_empty()) else {
         return false;
     };
     let last = modules.len() - 1;
     let lessons = modules[last]["lessons"].as_array().map_or(0, Vec::len);
-    usize::try_from(lesson.module_index) == Ok(last)
-        && lessons > 0
-        && usize::try_from(lesson.lesson_index) == Ok(lessons - 1)
+    usize::try_from(module_position) == Ok(last) && lessons > 0 && usize::try_from(lesson_position) == Ok(lessons - 1)
 }
 
 /// The writer's request for a lesson of a planned course, the course's depth and whether the
@@ -218,14 +221,21 @@ fn lesson_request(conn: &Connection, course_id: &str, lesson_id: &str) -> Result
         .plan_json
         .ok_or_else(|| DbError::Invalid("the course has no plan".to_owned()))?;
     let lesson = repo_lessons::get_lesson(conn, lesson_id)?;
+    let position = repo_lessons::plan_position(conn, &lesson)?
+        .ok_or_else(|| DbError::Invalid("a remedial lesson is not part of the course plan".to_owned()))?;
     let earlier = repo_lessons::earlier_summaries(conn, lesson_id)?;
-    let final_lesson = depth == 5 && is_final_lesson(&plan, &lesson);
+    let mut placed = Vec::with_capacity(earlier.len());
+    for done in &earlier {
+        // `earlier_summaries` only returns planned lessons, which all have a position.
+        placed.extend(repo_lessons::plan_position(conn, done)?.map(|at| (done, at)));
+    }
+    let final_lesson = depth == 5 && is_final_lesson(&plan, position);
     let request = AiRequest {
         role: Role::Writer,
         model: settings::model_for(conn, Role::Writer)?,
         effort: Effort::Medium,
         system: course_lesson_system(depth),
-        user: lesson_message(&course.query, &plan, &lesson, &earlier, final_lesson)?,
+        user: lesson_message(&course.query, &plan, (&lesson, position), &placed, final_lesson)?,
         schema: None, // `lesson::generate_lesson` sets the depth's schema
         images: vec![],
     };
@@ -250,9 +260,16 @@ async fn write_course_lesson(
         Phase::Writing => run.progress(ProgressPhase::Writing, 10, "Writing the lesson"),
         Phase::Validating => run.progress(ProgressPhase::Validating, 80, "Checking the lesson"),
     };
-    let outcome = lesson::generate_lesson(client, validator, request, depth, final_lesson, &on_phase)
-        .await
-        .map_err(|error| logged(error.to_string()))?;
+    let outcome = lesson::generate_lesson(
+        client,
+        validator,
+        request,
+        LessonProfile::Depth(depth),
+        final_lesson,
+        &on_phase,
+    )
+    .await
+    .map_err(|error| logged(error.to_string()))?;
     match outcome {
         LessonOutcome::Ready { lesson, log, .. } => {
             run.log(&log); // the warnings are already in it
@@ -312,6 +329,8 @@ enum Job {
     Plan { query: String, depth: u8 },
     /// One lesson of a planned course.
     CourseLesson { lesson_id: String },
+    /// One remedial lesson, of a course of any depth.
+    Remedial { lesson_id: String },
 }
 
 /// What a finished job leads to.
@@ -346,9 +365,10 @@ fn spawn_media(context: &Context, lesson_id: &str) {
 impl Job {
     fn lesson_id(&self) -> Option<&str> {
         match self {
-            Job::Quick { lesson_id, .. } | Job::Whole { lesson_id, .. } | Job::CourseLesson { lesson_id } => {
-                Some(lesson_id)
-            }
+            Job::Quick { lesson_id, .. }
+            | Job::Whole { lesson_id, .. }
+            | Job::CourseLesson { lesson_id }
+            | Job::Remedial { lesson_id } => Some(lesson_id),
             Job::Plan { .. } => None,
         }
     }
@@ -402,6 +422,15 @@ impl Job {
                     }
                 }
             }
+            Job::Remedial { lesson_id } => {
+                match run_remedial_lesson(db, &**client, &**validator, &**emit, course_id, &lesson_id).await {
+                    Ok(true) => spawn_media(context, &lesson_id),
+                    Ok(false) => {}
+                    Err(error) => eprintln!("feynman: could not mark lesson {lesson_id} failed: {error}"),
+                }
+                // The lesson after it was pre-fetched with the one before.
+                Then::Nothing
+            }
         }
     }
 }
@@ -428,8 +457,13 @@ struct Tasks {
 /// course, and a course still being planned, become `failed`.
 fn mark_cancelled(conn: &Connection, course_id: &str, lesson_id: Option<&str>) -> Result<(), DbError> {
     let course = repo_courses::get_course(conn, course_id)?;
+    // A remedial lesson is an extra, whatever the depth: it can be asked for again.
+    let remedial = match lesson_id {
+        Some(lesson_id) => repo_lessons::get_lesson(conn, lesson_id)?.kind == "remedial",
+        None => false,
+    };
     match lesson_id {
-        Some(lesson_id) if course.depth >= 4 => {
+        Some(lesson_id) if course.depth >= 4 || remedial => {
             repo_lessons::reset_if_generating(conn, lesson_id, "pending")?;
         }
         Some(lesson_id) => {
@@ -501,17 +535,22 @@ impl Generations {
             entry.chain |= chain;
             return Ok(());
         }
-        let (course_id, claimed) = with_conn(&context.db, |conn| {
-            let course_id = repo_lessons::get_lesson(conn, lesson_id)?.course_id;
-            Ok((course_id, repo_lessons::claim_lesson(conn, lesson_id)?))
+        let (course_id, remedial, claimed) = with_conn(&context.db, |conn| {
+            let lesson = repo_lessons::get_lesson(conn, lesson_id)?;
+            Ok((
+                lesson.course_id,
+                lesson.kind == "remedial",
+                repo_lessons::claim_lesson(conn, lesson_id)?,
+            ))
         })?;
-        if claimed {
-            let job = Job::CourseLesson {
-                lesson_id: lesson_id.to_owned(),
-            };
-            self.spawn(tasks, context, course_id, job, chain);
-        } else if chain {
-            self.prefetch_after(tasks, context, lesson_id)?;
+        let lesson_id = lesson_id.to_owned();
+        if claimed && remedial {
+            // Nothing is pre-fetched after a remedial lesson, opened or not.
+            self.spawn(tasks, context, course_id, Job::Remedial { lesson_id }, false);
+        } else if claimed {
+            self.spawn(tasks, context, course_id, Job::CourseLesson { lesson_id }, chain);
+        } else if chain && !remedial {
+            self.prefetch_after(tasks, context, &lesson_id)?;
         }
         Ok(())
     }
@@ -556,21 +595,47 @@ impl Generations {
         Ok(())
     }
 
-    /// The learner opened a lesson of a depth-4/5 course: generates it if it needs it and sees that
-    /// the next one is pre-fetched. Returns at once.
+    /// The learner opened a lesson of a depth-4/5 course, or a remedial lesson of any course:
+    /// generates it if it needs it and, for a planned lesson, sees that the next one is pre-fetched.
+    /// Returns at once.
     ///
     /// # Errors
     ///
-    /// For an unknown lesson, or one of a course of another depth.
+    /// For an unknown lesson, or a planned one of a course of another depth.
     pub fn open_lesson(&self, context: &Context, lesson_id: &str) -> Result<(), String> {
-        let depth = with_conn(&context.db, |conn| {
-            let course_id = repo_lessons::get_lesson(conn, lesson_id)?.course_id;
-            Ok(repo_courses::get_course(conn, &course_id)?.depth)
+        let (depth, remedial) = with_conn(&context.db, |conn| {
+            let lesson = repo_lessons::get_lesson(conn, lesson_id)?;
+            Ok((
+                repo_courses::get_course(conn, &lesson.course_id)?.depth,
+                lesson.kind == "remedial",
+            ))
         })?;
-        if !matches!(depth, 4 | 5) {
+        if !remedial && !matches!(depth, 4 | 5) {
             return Err("only depth 4–5 lessons are generated on demand".to_owned());
         }
         self.start_lesson(&mut self.lock(), context, lesson_id, true)
+    }
+
+    /// The learner asked for a remedial lesson after `after_lesson_id`: inserts it and starts writing
+    /// it, or, when one for these objectives is already `pending`, `generating` or `ready`, uses that
+    /// one. Returns the lesson's id at once.
+    ///
+    /// # Errors
+    ///
+    /// For no objectives, or a lesson that is unknown or of another course.
+    pub fn start_remedial(
+        &self,
+        context: &Context,
+        course_id: &str,
+        after_lesson_id: &str,
+        objective_keys: &[String],
+    ) -> Result<String, String> {
+        let mut tasks = self.lock();
+        let (lesson, _) = with_conn(&context.db, |conn| {
+            add_remedial_lesson(conn, course_id, after_lesson_id, objective_keys)
+        })?;
+        self.start_lesson(&mut tasks, context, &lesson.id, false)?;
+        Ok(lesson.id)
     }
 
     /// Stops every generation of a course and records it. Finished lessons are left as they are.
@@ -624,6 +689,26 @@ pub fn generate_lesson(
     generations.open_lesson(&Context::of(app, &ai, &pending), &lesson_id)
 }
 
+/// Inserts a remedial lesson after a lesson, for the objectives the learner is weak at, and writes
+/// it in the background. Returns its id at once.
+#[tauri::command(async)]
+pub fn generate_remedial_lesson(
+    app: AppHandle,
+    ai: tauri::State<'_, Ai>,
+    pending: tauri::State<'_, Arc<PendingValidations>>,
+    generations: tauri::State<'_, Generations>,
+    course_id: String,
+    lesson_id: String,
+    objective_keys: Vec<String>,
+) -> Result<String, String> {
+    generations.start_remedial(
+        &Context::of(app, &ai, &pending),
+        &course_id,
+        &lesson_id,
+        &objective_keys,
+    )
+}
+
 /// Stops every generation of a course that is in flight.
 #[tauri::command(async)]
 pub fn cancel_generation(
@@ -650,7 +735,7 @@ mod tests {
     use crate::db::test_support::memory_db;
     use crate::db::{repo_activities, repo_media};
     use crate::gen::orchestrator::create_generation;
-    use crate::gen::{GenError, LessonCheck};
+    use crate::gen::{GenError, LessonCheck, LessonProfile};
     use crate::media::imagegen::FakeGenerator;
     use crate::media::resolve::tests as media;
     use crate::secrets::MemoryStore;
@@ -660,6 +745,7 @@ mod tests {
     const PLAN_D4: &str = include_str!("../../../src/lesson/fixtures/course-plan.d4.json");
     const PLAN_D5: &str = include_str!("../../../src/lesson/fixtures/course-plan.d5.json");
     const D2: &str = include_str!("../../../src/lesson/fixtures/lesson.d2.json");
+    const D3: &str = include_str!("../../../src/lesson/fixtures/lesson.d3.json");
     const D4: &str = include_str!("../../../src/lesson/fixtures/lesson.d4.json");
     const D5: &str = include_str!("../../../src/lesson/fixtures/lesson.d5.json");
     const REFUSAL: &str = include_str!("../../tests/fixtures/sse/refusal.sse");
@@ -669,7 +755,7 @@ mod tests {
     struct Accepting;
 
     impl LessonValidator for Accepting {
-        fn validate<'a>(&'a self, _: &'a Value, _: u8) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
+        fn validate<'a>(&'a self, _: &'a Value, _: LessonProfile) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
             Box::pin(async { Ok(LessonCheck::default()) })
         }
     }
@@ -1249,6 +1335,217 @@ mod tests {
             (ProgressPhase::Failed, Some(&lessons[1]), CANCELLED)
         );
         assert_eq!(client.sent(), 2);
+    }
+
+    fn keys(keys: &[&str]) -> Vec<String> {
+        keys.iter().map(|key| (*key).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_remedial_row_before_a_planned_lesson_does_not_move_its_plan_entry() {
+        let (_, test) = recorded(Vec::<String>::new());
+        let (course_id, lessons) = test.planned(5);
+        let module = |id: &str| test.lesson(id).module_index;
+        let last = lessons.len() - 1;
+        assert_eq!(module(&lessons[last - 1]), module(&lessons[last]), "same module");
+        repo_lessons::insert_remedial_after(&test.conn(), &lessons[0], "r1").expect("inserted");
+        repo_lessons::insert_remedial_after(&test.conn(), &lessons[last - 1], "r2").expect("inserted");
+
+        let third = lesson_request(&test.conn(), &course_id, &lessons[2]).expect("request");
+        let final_one = lesson_request(&test.conn(), &course_id, &lessons[last]).expect("request");
+
+        assert!(third.0.user.ends_with(
+            "Lesson 3: Catching light\nobjectiveKeys: [\"light-capture\"]\nplannedActivityTypes: [\"mcq\",\"short_answer\"]\nestimatedMinutes: 12\n"
+        ), "{}", third.0.user);
+        assert!(third
+            .0
+            .user
+            .contains("Module 1: Where it happens\nLesson 3: Catching light"));
+        assert!(!third.2, "not the final lesson");
+        assert!(final_one.2, "the project rule still names the plan's last lesson");
+        assert!(final_one
+            .0
+            .user
+            .contains("Include exactly one activity of type project"));
+        let second = repo_lessons::list_lessons(&test.conn(), &course_id).expect("listed")[1]
+            .id
+            .clone();
+        let remedial = test.lesson(&second);
+        assert_eq!(remedial.kind, "remedial");
+        assert!(
+            lesson_request(&test.conn(), &course_id, &remedial.id).is_err(),
+            "no plan entry"
+        );
+    }
+
+    #[test]
+    fn earlier_lessons_are_labelled_with_their_plan_positions_around_a_remedial_row() {
+        let (_, test) = recorded(Vec::<String>::new());
+        let (course_id, lessons) = test.planned(5);
+        for (id, summary) in [(&lessons[0], "first"), (&lessons[1], "second")] {
+            repo_lessons::set_lesson_content(&test.conn(), id, &json!({}), summary).expect("content");
+        }
+        let remedial = repo_lessons::insert_remedial_after(&test.conn(), &lessons[0], "r").expect("inserted");
+        repo_lessons::set_lesson_content(&test.conn(), &remedial.id, &json!({}), "remedial").expect("content");
+
+        let (request, ..) = lesson_request(&test.conn(), &course_id, &lessons[2]).expect("request");
+
+        assert!(
+            request.user.contains(
+                "- Module 1, lesson 1, \"Inside a leaf\": first\n- Module 1, lesson 2, \"The chloroplast\": second\n"
+            ),
+            "{}",
+            request.user
+        );
+        assert!(!request.user.contains("remedial"));
+    }
+
+    #[tokio::test]
+    async fn a_remedial_lesson_is_written_by_the_planner_with_its_own_prompt_and_nothing_follows() {
+        let (client, test) = recorded([answer(&fixture(D3))]);
+        settings::update(&test.conn(), "models.planner", &json!("my-planner")).expect("stored");
+        let (course_id, lessons) = test.planned(5);
+
+        let id = test
+            .generations
+            .start_remedial(&test.context, &course_id, &lessons[0], &keys(&["light-capture"]))
+            .expect("started");
+        test.idle().await;
+
+        let saved = test.lesson(&id);
+        assert_eq!((saved.kind.as_str(), saved.status.as_str()), ("remedial", "ready"));
+        assert_eq!(saved.content_json, Some(fixture(D3)));
+        assert_eq!(test.lesson(&lessons[1]).module_index, saved.module_index);
+        assert_eq!(saved.lesson_index, 1);
+        let requests = client.requests();
+        assert_eq!(requests.len(), 1, "no pre-fetch");
+        assert_eq!(
+            (requests[0].role, requests[0].model.as_str()),
+            (Role::Planner, "my-planner")
+        );
+        assert_eq!(
+            requests[0].schema,
+            Some(fixture(include_str!("../../../schemas/lesson.d3.json")))
+        );
+        assert_eq!(requests[0].system, crate::ai::prompts::remedial_system());
+        assert!(
+            requests[0]
+                .user
+                .contains("## Objectives to repair\n\n- light-capture: "),
+            "{}",
+            requests[0].user
+        );
+        assert_eq!(
+            test.statuses(&course_id)
+                .iter()
+                .filter(|status| *status == "pending")
+                .count(),
+            test.statuses(&course_id).len() - 1
+        );
+        // Opening it again changes nothing, and still pre-fetches nothing.
+        test.open(&id);
+        test.idle().await;
+        assert_eq!(client.requests().len(), 1);
+        assert_eq!(test.course(&course_id).status, "ready");
+    }
+
+    #[tokio::test]
+    async fn a_second_request_for_the_same_objectives_returns_the_existing_lesson() {
+        let (client, test) = recorded([answer(&fixture(D3))]);
+        let (course_id, lessons) = test.planned(4);
+        let ask = |after: &str, wanted: &[&str]| {
+            test.generations
+                .start_remedial(&test.context, &course_id, after, &keys(wanted))
+        };
+
+        let first = ask(&lessons[0], &["b", "a"]).expect("started");
+        let again = ask(&lessons[0], &["a", "b", "a"]).expect("started");
+        test.idle().await;
+        let after_ready = ask(&lessons[1], &["a", "b"]).expect("started");
+
+        assert_eq!((&again, &after_ready), (&first, &first));
+        assert_eq!(
+            repo_lessons::list_lessons(&test.conn(), &course_id)
+                .expect("listed")
+                .len(),
+            4
+        );
+        assert_eq!(client.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_remedial_request_without_objectives_or_for_another_courses_lesson_is_rejected() {
+        let (client, test) = recorded(Vec::<String>::new());
+        let (course_id, lessons) = test.planned(4);
+        let (other_course, other_lessons) = test.planned(4);
+        let ask = |course: &str, after: &str, wanted: &[&str]| {
+            test.generations
+                .start_remedial(&test.context, course, after, &keys(wanted))
+        };
+
+        assert!(ask(&course_id, &lessons[0], &[]).is_err());
+        assert!(ask(&course_id, &lessons[0], &[""]).is_err());
+        assert!(ask(&course_id, &other_lessons[0], &["a"]).is_err());
+        assert!(ask(&other_course, &lessons[0], &["a"]).is_err());
+        assert!(ask(&course_id, "nope", &["a"]).is_err());
+
+        for course in [&course_id, &other_course] {
+            assert_eq!(
+                repo_lessons::list_lessons(&test.conn(), course).expect("listed").len(),
+                3
+            );
+        }
+        assert_eq!(test.running(), 0);
+        assert!(client.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_remedial_lesson_resets_it_to_pending_even_in_a_depth_three_course() {
+        let (client, test) = hanging([answer(&fixture(D3))]);
+        let (course_id, lesson_id) = create_generation(&test.conn(), QUERY, 3).expect("created");
+        let lesson_id = lesson_id.expect("a lesson");
+        let id = test
+            .generations
+            .start_remedial(&test.context, &course_id, &lesson_id, &keys(&["a"]))
+            .expect("started");
+        until(|| client.sent() == 1).await;
+        assert_eq!(test.lesson(&id).status, "generating");
+
+        let mut handles = test.generations.cancel(&test.context, &course_id);
+
+        assert!(handles.remove(0).await.is_err());
+        assert_eq!(test.lesson(&id).status, "pending");
+        assert_eq!(test.course(&course_id).status, "planning", "the course is not failed");
+        assert_eq!(test.cancelled_logs(&course_id), [Some(id.clone())]);
+        // Asking again for the same objectives uses the pending row and writes it.
+        client.release.notify_one();
+        let again = test
+            .generations
+            .start_remedial(&test.context, &course_id, &lesson_id, &keys(&["a"]))
+            .expect("started");
+        test.idle().await;
+        assert_eq!((again, test.lesson(&id).status), (id, "ready".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn opening_a_failed_remedial_lesson_writes_it_again() {
+        let (client, test) = recorded([REFUSAL.to_owned(), answer(&fixture(D3))]);
+        let (course_id, lessons) = test.planned(4);
+        let id = test
+            .generations
+            .start_remedial(&test.context, &course_id, &lessons[0], &keys(&["a"]))
+            .expect("started");
+        test.idle().await;
+        assert_eq!(test.lesson(&id).status, "failed");
+        assert_eq!(test.course(&course_id).status, "ready", "only the lesson fails");
+
+        test.open(&id);
+        test.idle().await;
+
+        assert_eq!(test.lesson(&id).status, "ready");
+        assert_eq!(client.requests().len(), 2);
+        assert_eq!(test.lesson(&lessons[1]).status, "pending", "nothing pre-fetched");
+        // A failed row is not an open one: asking for the same objectives again adds a lesson.
     }
 
     #[tokio::test]

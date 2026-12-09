@@ -6,7 +6,7 @@ use jsonschema::{ValidationError, Validator};
 use serde_json::{json, Value};
 
 use super::repair::{self, BLOCKS};
-use super::{GenError, Issue, LessonCheck, LessonValidator, LogEntry, Phase};
+use super::{GenError, Issue, LessonCheck, LessonProfile, LessonValidator, LogEntry, Phase};
 use crate::ai::prompts::lesson_system;
 use crate::ai::{AiClient, AiRequest, MessageResult, Role, StopReason};
 
@@ -118,7 +118,7 @@ struct Checked {
 struct Checker<'a> {
     schema: Schema,
     validator: &'a dyn LessonValidator,
-    depth: u8,
+    profile: LessonProfile,
     /// Whether this is the course's last lesson, the only one with a project.
     final_lesson: bool,
 }
@@ -162,7 +162,7 @@ impl Checker<'_> {
     async fn lesson(&self, lesson: &Value) -> Result<LessonCheck, GenError> {
         let errors = self.schema.errors(lesson);
         if errors.is_empty() {
-            let mut check = self.validator.validate(lesson, self.depth).await?;
+            let mut check = self.validator.validate(lesson, self.profile).await?;
             check.errors.extend(project_issues(lesson, self.final_lesson));
             Ok(check)
         } else {
@@ -241,19 +241,20 @@ pub async fn generate_lesson_d23(
         images: vec![],
         schema: None, // `generate_lesson` sets the depth's schema
     };
-    generate_lesson(client, validator, request, depth, false, on_phase).await
+    generate_lesson(client, validator, request, LessonProfile::Depth(depth), false, on_phase).await
 }
 
-/// Generates a lesson of depth 2 to 5 from `request`, whose schema is replaced by the depth's. It
-/// costs one call, or two when the first answer is invalid.
+/// Generates a lesson from `request`, whose schema is replaced by the profile's: a depth's, or the
+/// depth-3 schema for a remedial lesson. It costs one call, or two when the first answer is invalid.
 pub async fn generate_lesson(
     client: &dyn AiClient,
     validator: &dyn LessonValidator,
     mut request: AiRequest,
-    depth: u8,
+    profile: LessonProfile,
     final_lesson: bool,
     on_phase: &(dyn Fn(Phase) + Send + Sync),
 ) -> Result<LessonOutcome, GenError> {
+    let depth = profile.depth();
     let text = match depth {
         2 => SCHEMA_D2,
         3 => SCHEMA_D3,
@@ -266,7 +267,7 @@ pub async fn generate_lesson(
     let checker = Checker {
         schema: checks,
         validator,
-        depth,
+        profile,
         final_lesson,
     };
 
@@ -333,7 +334,7 @@ mod tests {
     #[derive(Default)]
     struct StubValidator {
         checks: Mutex<VecDeque<LessonCheck>>,
-        seen: Mutex<Vec<(Value, u8)>>,
+        seen: Mutex<Vec<(Value, LessonProfile)>>,
     }
 
     impl StubValidator {
@@ -350,9 +351,13 @@ mod tests {
     }
 
     impl LessonValidator for StubValidator {
-        fn validate<'a>(&'a self, lesson: &'a Value, depth: u8) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
+        fn validate<'a>(
+            &'a self,
+            lesson: &'a Value,
+            profile: LessonProfile,
+        ) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
             Box::pin(async move {
-                self.seen.lock().expect("lock").push((lesson.clone(), depth));
+                self.seen.lock().expect("lock").push((lesson.clone(), profile));
                 let check = self.checks.lock().expect("lock").pop_front();
                 Ok(check.expect("StubValidator: no check left"))
             })
@@ -495,9 +500,16 @@ mod tests {
             schema: None,
         };
         let validator = StubValidator::new([passing(), passing(), passing()]);
-        generate_lesson(client, &validator, request, 5, final_lesson, &|_| {})
-            .await
-            .expect("generated")
+        generate_lesson(
+            client,
+            &validator,
+            request,
+            LessonProfile::Depth(5),
+            final_lesson,
+            &|_| {},
+        )
+        .await
+        .expect("generated")
     }
 
     #[tokio::test]
@@ -585,7 +597,10 @@ mod tests {
                 schema: Some(fixture(SCHEMA_D2)),
             }]
         );
-        assert_eq!(*validator.seen.lock().expect("lock"), [(fixture(D2), 2)]);
+        assert_eq!(
+            *validator.seen.lock().expect("lock"),
+            [(fixture(D2), LessonProfile::Depth(2))]
+        );
         assert_eq!(*phases.lock().expect("lock"), [Phase::Writing, Phase::Validating]);
     }
 
@@ -629,9 +644,16 @@ mod tests {
                 schema: None,
             };
 
-            let outcome = generate_lesson(&client, &validator, request.clone(), depth, false, &|_| {})
-                .await
-                .expect("generated");
+            let outcome = generate_lesson(
+                &client,
+                &validator,
+                request.clone(),
+                LessonProfile::Depth(depth),
+                false,
+                &|_| {},
+            )
+            .await
+            .expect("generated");
 
             assert_eq!(expect_ready(outcome).0, fixture(text));
             assert_eq!(
@@ -642,7 +664,10 @@ mod tests {
                     ..request
                 }]
             );
-            assert_eq!(*validator.seen.lock().expect("lock"), [(fixture(text), depth)]);
+            assert_eq!(
+                *validator.seen.lock().expect("lock"),
+                [(fixture(text), LessonProfile::Depth(depth))]
+            );
         }
     }
 
@@ -700,6 +725,73 @@ mod tests {
         assert!(client.requests()[1]
             .user
             .contains("wrong at /blocks/4/activity/options"));
+    }
+
+    fn remedial_request() -> AiRequest {
+        AiRequest {
+            role: Role::Planner,
+            model: MODEL.to_owned(),
+            effort: Role::Planner.default_effort(),
+            system: crate::ai::prompts::remedial_system(),
+            user: QUERY.to_owned(),
+            images: vec![],
+            schema: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_remedial_lesson_uses_the_depth_three_schema_and_shows_the_validator_its_profile() {
+        let client = RecordedClient::new([answer(&fixture(D3))]);
+        let validator = StubValidator::new([passing()]);
+
+        let outcome = generate_lesson(
+            &client,
+            &validator,
+            remedial_request(),
+            LessonProfile::Remedial,
+            false,
+            &|_| {},
+        )
+        .await
+        .expect("generated");
+
+        assert_eq!(expect_ready(outcome).0, fixture(D3));
+        let sent = client.requests();
+        assert_eq!(sent[0].schema, Some(fixture(SCHEMA_D3)));
+        assert_eq!(sent[0].system, crate::ai::prompts::remedial_system());
+        assert_eq!(
+            *validator.seen.lock().expect("lock"),
+            [(fixture(D3), LessonProfile::Remedial)]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_remedial_lesson_over_its_limits_is_repaired_and_then_loses_the_block_that_breaks_them() {
+        let client = RecordedClient::new([answer(&fixture(D3)), answer(&fixture(D3))]);
+        let broken = errors(&["/blocks/4/activity"]);
+        let validator = StubValidator::new([broken.clone(), broken, passing()]);
+
+        let outcome = generate_lesson(
+            &client,
+            &validator,
+            remedial_request(),
+            LessonProfile::Remedial,
+            false,
+            &|_| {},
+        )
+        .await
+        .expect("generated");
+
+        let (lesson, _, log) = expect_ready(outcome);
+        assert_eq!(client.requests().len(), 2);
+        assert_eq!(
+            lesson["blocks"].as_array().map(Vec::len),
+            Some(fixture(D3)["blocks"].as_array().expect("blocks").len() - 1)
+        );
+        assert_eq!(
+            messages(&log),
+            [("warn", "repair call"), ("warn", "dropped an invalid block")]
+        );
     }
 
     #[tokio::test]

@@ -6,6 +6,7 @@ pub mod lesson;
 pub mod orchestrator;
 pub mod plan;
 pub mod quick;
+pub mod remediate;
 pub mod repair;
 pub mod validate_ipc;
 
@@ -55,8 +56,29 @@ pub enum GenError {
     Validator(String),
 }
 
+/// The limits a generated lesson is held to: a depth's, or a remedial lesson's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LessonProfile {
+    Depth(u8),
+    /// A remedial lesson: the depth-3 schema inside the remedial limits.
+    Remedial,
+}
+
+impl LessonProfile {
+    /// The depth whose schema the lesson is written to.
+    pub fn depth(self) -> u8 {
+        match self {
+            LessonProfile::Depth(depth) => depth,
+            LessonProfile::Remedial => 3,
+        }
+    }
+}
+
 /// The checks the JSON Schema cannot express: the front end's `validate_lesson`.
 pub trait LessonValidator: Send + Sync {
-    fn validate<'a>(&'a self, lesson: &'a serde_json::Value, depth: u8)
-        -> BoxFuture<'a, Result<LessonCheck, GenError>>;
+    fn validate<'a>(
+        &'a self,
+        lesson: &'a serde_json::Value,
+        profile: LessonProfile,
+    ) -> BoxFuture<'a, Result<LessonCheck, GenError>>;
 }

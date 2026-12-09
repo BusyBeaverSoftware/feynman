@@ -108,6 +108,52 @@ pub fn reset_if_generating(conn: &Connection, id: &str, to: &str) -> Result<bool
     Ok(changed == 1)
 }
 
+/// Inserts a `remedial` lesson in status `pending` right after `lesson_id`, in the same module: the
+/// lessons after it move up by one. This is the only code that creates a `remedial` row.
+///
+/// `UNIQUE (course_id, module_index, lesson_index)` is checked row by row, so the shift goes in two
+/// steps: to the negative of the new index, which no row has, then back to positive.
+pub fn insert_remedial_after(conn: &Connection, lesson_id: &str, title: &str) -> Result<Lesson, DbError> {
+    let transaction = conn.unchecked_transaction()?;
+    let after = get_lesson(&transaction, lesson_id)?;
+    transaction.execute(
+        "UPDATE lessons SET lesson_index = -(lesson_index + 1)
+         WHERE course_id = ?1 AND module_index = ?2 AND lesson_index > ?3",
+        params![after.course_id, after.module_index, after.lesson_index],
+    )?;
+    let inserted = insert_lesson(
+        &transaction,
+        &after.course_id,
+        after.module_index,
+        after.lesson_index + 1,
+        title,
+        "remedial",
+    )?;
+    transaction.execute(
+        "UPDATE lessons SET lesson_index = -lesson_index
+         WHERE course_id = ?1 AND module_index = ?2 AND lesson_index < 0",
+        params![after.course_id, after.module_index],
+    )?;
+    transaction.commit()?;
+    Ok(inserted)
+}
+
+/// Where a planned lesson sits in the course plan: its module and its rank among the module's
+/// `planned` lessons. That is the address into `plan_json`, which `lesson_index` is not once a
+/// remedial lesson sits between planned ones. `None` for a remedial lesson, which the plan does not have.
+pub fn plan_position(conn: &Connection, lesson: &Lesson) -> Result<Option<(i64, i64)>, DbError> {
+    if lesson.kind != "planned" {
+        return Ok(None);
+    }
+    let rank = conn.query_row(
+        "SELECT COUNT(*) FROM lessons
+         WHERE course_id = ?1 AND module_index = ?2 AND kind = 'planned' AND lesson_index < ?3",
+        params![lesson.course_id, lesson.module_index, lesson.lesson_index],
+        |row| row.get(0),
+    )?;
+    Ok(Some((lesson.module_index, rank)))
+}
+
 /// The planned lesson that follows this one in reading order.
 pub fn next_planned_lesson(conn: &Connection, lesson_id: &str) -> Result<Option<Lesson>, DbError> {
     let mut next = query_all(
@@ -303,6 +349,155 @@ mod tests {
         assert_eq!(summaries(&c), ["first", "second"]);
         assert_eq!(summaries(&b), ["first"]);
         assert!(summaries(&a).is_empty());
+    }
+
+    /// A course's titles in reading order.
+    fn titles(conn: &Connection, course: &str) -> Vec<String> {
+        let lessons = list_lessons(conn, course).expect("listed");
+        lessons.into_iter().map(|lesson| lesson.title).collect()
+    }
+
+    /// A course of planned lessons a, b, c in module 0 and d in module 1.
+    fn two_modules(conn: &Connection) -> (String, Vec<String>) {
+        let course = create_course(conn, "q", 5).expect("course").id;
+        let ids = [(0, 0, "a"), (0, 1, "b"), (0, 2, "c"), (1, 0, "d")].map(|(module, lesson, title)| {
+            insert_lesson(conn, &course, module, lesson, title, "planned")
+                .expect("ok")
+                .id
+        });
+        (course, ids.to_vec())
+    }
+
+    #[test]
+    fn a_remedial_lesson_goes_right_after_the_lesson_and_shifts_the_rest_of_its_module() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let (course, ids) = two_modules(&conn);
+
+        let remedial = insert_remedial_after(&conn, &ids[0], "r").expect("inserted");
+
+        assert_eq!(
+            (remedial.kind.as_str(), remedial.status.as_str()),
+            ("remedial", "pending")
+        );
+        assert_eq!((remedial.module_index, remedial.lesson_index), (0, 1));
+        assert_eq!(titles(&conn, &course), ["a", "r", "b", "c", "d"]);
+        let places: Vec<(i64, i64)> = list_lessons(&conn, &course)
+            .expect("listed")
+            .iter()
+            .map(|lesson| (lesson.module_index, lesson.lesson_index))
+            .collect();
+        assert_eq!(
+            places,
+            [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0)],
+            "no gap, other module untouched"
+        );
+    }
+
+    #[test]
+    fn two_remedial_lessons_in_a_row_and_one_after_a_modules_last_lesson() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let (course, ids) = two_modules(&conn);
+
+        let first = insert_remedial_after(&conn, &ids[0], "r1").expect("inserted");
+        insert_remedial_after(&conn, &first.id, "r2").expect("after the remedial one");
+        insert_remedial_after(&conn, &ids[2], "r3").expect("after the last lesson of the module");
+        insert_remedial_after(&conn, &ids[3], "r4").expect("after the only lesson of the last module");
+
+        assert_eq!(titles(&conn, &course), ["a", "r1", "r2", "b", "c", "r3", "d", "r4"]);
+    }
+
+    #[test]
+    fn inserting_leaves_the_next_planned_lesson_and_plan_positions_as_planned() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let (_, ids) = two_modules(&conn);
+        let position = |id: &str| plan_position(&conn, &get_lesson(&conn, id).expect("read")).expect("position");
+        assert_eq!(position(&ids[1]), Some((0, 1)));
+
+        let remedial = insert_remedial_after(&conn, &ids[0], "r").expect("inserted");
+
+        let next = next_planned_lesson(&conn, &ids[0])
+            .expect("read")
+            .map(|lesson| lesson.id);
+        assert_eq!(next, Some(ids[1].clone()));
+        assert_eq!(position(&ids[1]), Some((0, 1)));
+        assert_eq!(position(&ids[2]), Some((0, 2)));
+        assert_eq!(position(&ids[3]), Some((1, 0)));
+        assert_eq!(position(&remedial.id), None);
+        assert_eq!(
+            get_lesson(&conn, &ids[1]).expect("read").lesson_index,
+            2,
+            "the stored index did move"
+        );
+    }
+
+    #[test]
+    fn a_remedial_lesson_for_an_unknown_lesson_changes_nothing() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let (course, _) = two_modules(&conn);
+
+        assert!(matches!(
+            insert_remedial_after(&conn, "nope", "r"),
+            Err(DbError::NotFound(_))
+        ));
+        assert_eq!(titles(&conn, &course), ["a", "b", "c", "d"]);
+    }
+
+    /// The only code that creates a `remedial` row is `insert_remedial_after`: no other non-test
+    /// source mentions the kind as text, so nothing else can pass it to `insert_lesson` or SQL.
+    #[test]
+    fn only_insert_remedial_after_inserts_remedial_rows() {
+        fn sources(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).expect("directory") {
+                let path = entry.expect("entry").path();
+                if path.is_dir() {
+                    sources(&path, found);
+                } else if path.extension().is_some_and(|extension| extension == "rs") {
+                    found.push(path);
+                }
+            }
+        }
+        let mut files = Vec::new();
+        sources(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut files,
+        );
+
+        let mut mentions = Vec::new();
+        for file in files {
+            let text = std::fs::read_to_string(&file).expect("source");
+            // Everything after the first `#[cfg(test)]` is test code in this repository's layout.
+            let code = text.split("#[cfg(test)]").next().unwrap_or_default();
+            for (number, line) in code.lines().enumerate() {
+                let is_comment = line.trim_start().starts_with("//");
+                if !is_comment && (line.contains("\"remedial\"") || line.contains("'remedial'")) {
+                    let name = file.file_name().expect("name").to_string_lossy().into_owned();
+                    mentions.push((name, number + 1, line.trim().to_owned()));
+                }
+            }
+        }
+
+        // Reading the kind is fine: comparing it, selecting by it, or naming it in the validate payload.
+        let reads = [
+            "== \"remedial\"",
+            "!= \"remedial\"",
+            "kind = 'remedial'",
+            "then_some(\"remedial\")",
+        ];
+        let writes: Vec<&(String, usize, String)> = mentions
+            .iter()
+            .filter(|(_, _, line)| !reads.iter().any(|read| line.contains(read)))
+            .collect();
+        assert_eq!(
+            writes.len(),
+            1,
+            "something besides insert_remedial_after writes the kind: {writes:?}"
+        );
+        assert_eq!(writes[0].0, "repo_lessons.rs");
+        assert_eq!(writes[0].2, "\"remedial\",");
     }
 
     #[test]

@@ -146,7 +146,9 @@ pub(super) fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, l
     let transaction = conn.unchecked_transaction()?;
     repo_lessons::set_lesson_content(&transaction, lesson_id, lesson, text(lesson, "summary")?)?;
     repo_lessons::set_lesson_status(&transaction, lesson_id, "ready")?;
-    if repo_courses::get_course(&transaction, course_id)?.depth < 4 {
+    // A remedial lesson is not its course's lesson: it leaves the course's title and status alone.
+    let planned = repo_lessons::get_lesson(&transaction, lesson_id)?.kind == "planned";
+    if planned && repo_courses::get_course(&transaction, course_id)?.depth < 4 {
         repo_courses::set_course_title_and_plan(&transaction, course_id, text(lesson, "title")?, None)?;
         repo_courses::set_course_status(&transaction, course_id, "ready")?;
     }
@@ -387,7 +389,7 @@ mod tests {
     use crate::db::repo_generation_log::Log;
     use crate::db::test_support::memory_db;
     use crate::gen::validate_ipc::IpcValidator;
-    use crate::gen::{GenError, LessonCheck};
+    use crate::gen::{GenError, LessonCheck, LessonProfile};
 
     const D2: &str = include_str!("../../../src/lesson/fixtures/lesson.d2.json");
     const D3: &str = include_str!("../../../src/lesson/fixtures/lesson.d3.json");
@@ -400,7 +402,7 @@ mod tests {
     struct Accepting;
 
     impl LessonValidator for Accepting {
-        fn validate<'a>(&'a self, _: &'a Value, _: u8) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
+        fn validate<'a>(&'a self, _: &'a Value, _: LessonProfile) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
             Box::pin(async { Ok(LessonCheck::default()) })
         }
     }
@@ -876,7 +878,7 @@ mod tests {
     struct Deleting<'a>(&'a Db);
 
     impl LessonValidator for Deleting<'_> {
-        fn validate<'a>(&'a self, _: &'a Value, _: u8) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
+        fn validate<'a>(&'a self, _: &'a Value, _: LessonProfile) -> BoxFuture<'a, Result<LessonCheck, GenError>> {
             Box::pin(async {
                 let conn = self.0.conn().expect("the lock is free during validation");
                 conn.execute("DELETE FROM courses", []).expect("deleted");
