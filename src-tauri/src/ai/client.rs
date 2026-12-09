@@ -446,13 +446,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_refused_connection_is_a_network_error() {
-        // Bind then drop, so nothing is listening on the port.
-        let address = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|listener| listener.local_addr())
-            .expect("a free port");
         let server = MockServer::start().await;
         let mut client = client(&server);
-        client.base_url = format!("http://{address}/v1/messages");
+        // Port 0 is reserved: nothing can listen on it, so no other process can take it.
+        client.base_url = "http://127.0.0.1:0/v1/messages".to_owned();
 
         let result = send(&client, Role::Planner).await;
 
