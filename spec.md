@@ -662,7 +662,7 @@ The Review screen shows due cards one at a time (front, `Space` to reveal back, 
 
 ### Progress statistics
 
-The Progress screen (`src/screens/Progress.tsx`) shows, computed by SQL views defined in `migrations/002_progress_views.sql`: per course — lessons completed / total, latest assessment scores, and mastery per objective as a horizontal bar with the number printed; overall — cards due today and over the next 7 days, reviews per day for the last 30 days (a bar chart), total study time (sum of attempt durations plus reading time, where reading time is recorded when a lesson is open and the window is focused, capped at 10 minutes of idle per block), and month-to-date and all-time API spend by provider. No streaks, badges or goals (Style & Feel » Feel and comparables).
+The Progress screen (`src/screens/Progress.tsx`) shows, computed by SQL views defined in `migrations/003_progress_views.sql`: per course — lessons completed / total, latest assessment scores, and mastery per objective as a horizontal bar with the number printed; overall — cards due today and over the next 7 days, reviews per day for the last 30 days (a bar chart), total study time (sum of attempt durations plus reading time, where reading time is recorded when a lesson is open and the window is focused, capped at 10 minutes of idle per block), and month-to-date and all-time API spend by provider. No streaks, badges or goals (Style & Feel » Feel and comparables).
 
 ### v1 feature list, budgets and cut order
 

@@ -2,6 +2,7 @@
 
 pub mod commands;
 pub mod http;
+pub mod narrate;
 pub mod openverse;
 pub mod opus;
 pub mod piper;

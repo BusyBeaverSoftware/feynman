@@ -9,6 +9,7 @@ use super::repo_attempts::{self, Attempt, AttemptResult, NewAttempt, PendingAtte
 use super::repo_courses::{self, Course};
 use super::repo_lessons::{self, Lesson};
 use super::repo_mastery::{self, ObjectiveMastery};
+use super::repo_progress;
 use super::repo_review::{self, NewReviewCard, ReviewSessionCard};
 use super::{Db, DbError};
 
@@ -145,6 +146,11 @@ pub fn set_card_suspended(db: tauri::State<'_, Db>, id: String, suspended: bool)
 #[tauri::command(async)]
 pub fn count_due_cards(db: tauri::State<'_, Db>) -> Result<i64, String> {
     with_conn(&db, repo_review::count_due_cards)
+}
+
+#[tauri::command(async)]
+pub fn get_progress(db: tauri::State<'_, Db>) -> Result<repo_progress::Progress, String> {
+    with_conn(&db, repo_progress::get_progress)
 }
 
 #[tauri::command(async)]
