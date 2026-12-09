@@ -6,7 +6,7 @@ depends_on: [ISSUE-005, ISSUE-002, ISSUE-008]
 estimate: M
 labels: [courses-every-depth, feature, cost]
 spec_ordinal: 18
-status: todo
+status: done
 github: "#22"
 ---
 

@@ -188,3 +188,12 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **A recent course shows the stored status word** (`planning`, `ready`, `failed`, `archived`) as it is, and is not updated while Home stays open.
 - **The rail is laid out with a few inline styles.** Theme and focus-ring styling are #11.
 - **The plan file stays `status: todo`.** This issue says not to touch it, although #8 left it for this one to close.
+
+## #22 cost confirm and spend on Home and Settings (2026-12-08)
+
+- **Learn stays disabled until the estimates and the thresholds have loaded.** A quick click could otherwise start an expensive generation unasked.
+- **If either cannot be read, Learn starts with no confirm step** and an alert says why. The issue sets this for a failed estimate; unreadable settings are treated the same way.
+- **Changing the query or the depth withdraws the confirm step.** The learner confirms what is on screen when they press Learn.
+- **Every depth shows its estimate, also the disabled ones,** as part of the radio's description.
+- **Home and Settings read the spend when they open;** it does not update while the screen stays open.
+
