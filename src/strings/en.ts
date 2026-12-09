@@ -85,6 +85,7 @@ export const en = {
     openFailed: (cause: string) => reason("The course could not be opened", cause),
     opening: "Opening the course…",
     generating: "Generating the lesson…",
+    planning: "Planning the course…",
     generatingPhase: (phase: string, pct: number) => `Generating the lesson: ${phase} (${String(pct)}%)`,
     generationFailed: "The lesson could not be generated.",
     unreadable: "This lesson cannot be shown",

@@ -16,7 +16,7 @@ import {
   touchCourseOpened,
   updateAttemptResult,
 } from "../ipc/db";
-import { onProgress, type GenerationPhase, type GenerationProgress } from "../ipc/gen";
+import { generateLesson, onProgress, type GenerationPhase, type GenerationProgress } from "../ipc/gen";
 import { listLessonMedia, onMediaUpdated, readMedia, retryMedia } from "../ipc/media";
 import { getSettings, type AppSettings } from "../ipc/settings";
 import { addReviewCards, setCourseReviewEnabled } from "../ipc/review";
@@ -316,6 +316,62 @@ describe("Course", () => {
     });
 
     expect(getLesson).not.toHaveBeenCalled();
+  });
+
+  describe("depth 4 and 5 courses", () => {
+    const deep = { ...course, depth: 4 };
+
+    it("asks for a pending lesson once, and never for depth 2 or 3", async () => {
+      vi.mocked(getCourse).mockResolvedValue(deep);
+      vi.mocked(listLessons).mockResolvedValue([lessonRow("pending")]);
+      vi.mocked(generateLesson).mockResolvedValue();
+      const first = renderReader();
+      await screen.findByText("Generating the lesson…");
+      expect(generateLesson).toHaveBeenCalledExactlyOnceWith("lesson-1");
+      first.unmount();
+
+      vi.mocked(generateLesson).mockClear();
+      vi.mocked(getCourse).mockResolvedValue({ ...course, depth: 3 });
+      vi.mocked(listLessons).mockResolvedValue([lessonRow("pending")]);
+      renderReader();
+      await screen.findByText("Generating the lesson…");
+      expect(generateLesson).not.toHaveBeenCalled();
+    });
+
+    it("shows the planning status, then loads the first lesson after the plan is done", async () => {
+      vi.mocked(getCourse).mockResolvedValue({ ...deep, status: "planning" });
+      vi.mocked(listLessons).mockResolvedValue([]);
+      vi.mocked(generateLesson).mockResolvedValue();
+      renderReader();
+      expect(await screen.findByText("Planning the course…")).toHaveAttribute("role", "status");
+
+      vi.mocked(listLessons).mockResolvedValue([lessonRow("generating")]);
+      await act(async () => {
+        emit({ courseId: course.id, phase: "done", pct: 100, message: "" });
+        await Promise.resolve();
+      });
+
+      expect(await screen.findByText(/Generating the lesson/)).toBeInTheDocument();
+      expect(generateLesson).toHaveBeenCalledExactlyOnceWith("lesson-1");
+    });
+
+    it("shows an alert for a failed course with no lessons", async () => {
+      vi.mocked(getCourse).mockResolvedValue({ ...deep, status: "failed" });
+      vi.mocked(listLessons).mockResolvedValue([]);
+      renderReader();
+
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.queryByText(/no such lesson/)).toBeNull();
+    });
+
+    it("shows a rejected generate_lesson as the load failure", async () => {
+      vi.mocked(getCourse).mockResolvedValue(deep);
+      vi.mocked(listLessons).mockResolvedValue([lessonRow("pending")]);
+      vi.mocked(generateLesson).mockRejectedValue(new Error("no key"));
+      renderReader();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("no key");
+    });
   });
 
   it("shows a failed lesson as an alert", async () => {
