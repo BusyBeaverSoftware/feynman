@@ -11,6 +11,7 @@ const GRADER: &str = include_str!("grader.md");
 const IMAGE_PICK: &str = include_str!("image_pick.md");
 const LESSON: &str = include_str!("lesson.md");
 const QUICK: &str = include_str!("quick.md");
+const VIDEO_PICK: &str = include_str!("video_pick.md");
 const MANIFEST: &str = include_str!("../../../../schemas/generation-manifest.json");
 
 /// The parts of `schemas/generation-manifest.json` the prompts state and the plan check reads.
@@ -83,6 +84,11 @@ pub fn grader_system() -> String {
 /// The system prompt of every call that picks an image.
 pub fn image_pick_system() -> String {
     IMAGE_PICK.to_owned()
+}
+
+/// The system prompt of every call that picks a video.
+pub fn video_pick_system() -> String {
+    VIDEO_PICK.to_owned()
 }
 
 /// The system prompt of a depth-1 quick answer.

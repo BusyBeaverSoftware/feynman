@@ -118,6 +118,15 @@ fn image_requests(lesson: &Value) -> impl Iterator<Item = (i64, &Value)> {
         .map(|(index, block)| (index, &block["request"]))
 }
 
+/// Each video block's index and request.
+fn video_requests(lesson: &Value) -> impl Iterator<Item = (i64, &Value)> {
+    let blocks = lesson["blocks"].as_array().into_iter().flatten();
+    (0..)
+        .zip(blocks)
+        .filter(|(_, block)| block["kind"] == "video")
+        .map(|(index, block)| (index, &block["request"]))
+}
+
 /// Each narrated text block's index and speakable text. A block with nothing left to say (only
 /// code, say) is skipped.
 fn narrations(lesson: &Value) -> impl Iterator<Item = (i64, String)> + '_ {
@@ -144,7 +153,14 @@ pub(super) fn save_lesson(conn: &Connection, course_id: &str, lesson_id: &str, l
     for (index, request) in image_requests(lesson) {
         repo_media::insert_pending(&transaction, course_id, lesson_id, index, "image", request)?;
     }
-    let voice = settings::load(&transaction)?.tts_voice;
+    let settings = settings::load(&transaction)?;
+    // With videos off, the block has no row and shows nothing.
+    if settings.media_video_enabled {
+        for (index, request) in video_requests(lesson) {
+            repo_media::insert_pending(&transaction, course_id, lesson_id, index, "video", request)?;
+        }
+    }
+    let voice = settings.tts_voice;
     for (index, text) in narrations(lesson) {
         let request = json!({ "text": text, "voice": voice });
         repo_media::insert_pending(&transaction, course_id, lesson_id, index, "narration", &request)?;

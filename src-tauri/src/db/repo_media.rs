@@ -29,6 +29,8 @@ pub struct Media {
     /// Why a `failed` row failed: `network` or `no_match`.
     pub failure: Option<String>,
     pub mime: Option<String>,
+    /// The title of a video, for its offline view.
+    pub title: Option<String>,
 }
 
 fn from_row(row: &Row<'_>) -> Result<Media, DbError> {
@@ -48,6 +50,7 @@ fn from_row(row: &Row<'_>) -> Result<Media, DbError> {
         sha256: row.get("sha256")?,
         failure: row.get("failure")?,
         mime: row.get("mime")?,
+        title: row.get("title")?,
     })
 }
 
@@ -136,6 +139,12 @@ pub fn set_ready(
     expect_row(changed, id)
 }
 
+/// Records a row's title, in the same lock as [`set_ready`].
+pub fn set_title(conn: &Connection, id: &str, title: &str) -> Result<(), DbError> {
+    let changed = conn.execute("UPDATE media SET title = ?2 WHERE id = ?1", params![id, title])?;
+    expect_row(changed, id)
+}
+
 pub fn set_failed(conn: &Connection, id: &str, failure: Option<&str>) -> Result<(), DbError> {
     let changed = conn.execute(
         "UPDATE media SET status = 'failed', failure = ?2 WHERE id = ?1",
@@ -219,6 +228,7 @@ pub(crate) mod tests {
                 sha256: None,
                 failure: None,
                 mime: None,
+                title: None,
             }
         );
     }
@@ -236,9 +246,36 @@ pub(crate) mod tests {
                 "id": id, "courseId": course, "lessonId": lesson, "blockIndex": 0, "kind": "image",
                 "status": "pending", "requestJson": {}, "localPath": null, "remoteUrl": null,
                 "source": null, "license": null, "attribution": null, "sha256": null,
-                "failure": null, "mime": null,
+                "failure": null, "mime": null, "title": null,
             })
         );
+    }
+
+    #[test]
+    fn a_title_is_stored_beside_the_ready_row() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let (course, lesson) = lesson(&conn);
+        let id = insert_pending(&conn, &course, &lesson, 0, "video", &json!({})).expect("inserted");
+
+        set_ready(
+            &conn,
+            &id,
+            "p",
+            "s",
+            "image/jpeg",
+            Some("https://e"),
+            Some("youtube"),
+            None,
+            Some("Chan"),
+        )
+        .expect("ready");
+        set_title(&conn, &id, "How a prism works").expect("title");
+
+        let row = get(&conn, &id).expect("read");
+        assert_eq!(row.title.as_deref(), Some("How a prism works"));
+        assert_eq!(row.status, "ready");
+        assert!(set_title(&conn, "missing", "x").is_err());
     }
 
     #[test]

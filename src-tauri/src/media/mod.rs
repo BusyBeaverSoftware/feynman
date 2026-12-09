@@ -15,6 +15,7 @@ pub mod tts;
 pub mod verify;
 pub mod voice;
 pub mod wikimedia;
+pub mod youtube;
 
 use serde_json::Value;
 
@@ -39,6 +40,9 @@ pub enum MediaError {
     /// The request failed, timed out, or was not answered with a success status and JSON.
     #[error("network: {0}")]
     Network(String),
+    /// The YouTube Data API's daily quota is used up.
+    #[error("youtube quotaExceeded")]
+    QuotaExceeded,
 }
 
 /// A string field of an API response, trimmed; `None` when it is missing or blank.
