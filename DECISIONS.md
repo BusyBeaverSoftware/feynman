@@ -235,6 +235,12 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **No shortcut acts from inside the help overlay,** which is modal: Tab stays on Close, and Escape or Close dismisses it.
 - **The overlay has only the layout it needs to cover the window.** Theme and focus-ring styling are #11.
 
+## #19 Library screen (2026-12-08)
+
+- **Only a `ready` course can be archived**, so Restore always knows the earlier status. Failed and still-generating courses can be deleted instead.
+- **The rows are not re-sorted or reloaded after Archive or Restore;** the status changes in place.
+- **A failed delete leaves the confirmation open,** so it can be tried again.
+
 ## #24 lesson media, part 1: the foundation (#102) (2026-12-08)
 
 - **A media row is linked to its block by `(lesson_id, block_index)`, and `content_json` keeps the request** (DEC-42). Saved lessons still match the block schema. Rows saved before this have no link and get no data migration (pre-1.0).
