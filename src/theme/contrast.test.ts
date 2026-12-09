@@ -49,7 +49,9 @@ const BODY_TEXT: readonly Pair[] = [
   ...SURFACES.map((surface) => ["text", surface] as const),
   ["text-muted", "bg"],
   ["text-muted", "surface"],
+  ["text-muted", "surface-sunken"], // the ungraded and pending badges
   ["accent", "bg"], // links
+  ["accent", "surface-sunken"], // links in a callout
   ["accent", "surface"],
   ["on-accent", "accent"], // the primary button's label
   ["correct", "correct-bg"], // outcome badges
@@ -80,6 +82,7 @@ const NON_TEXT: readonly Pair[] = [
   ...SURFACES.map((surface) => ["control-border", surface] as const),
   ["disabled-text", "bg"],
   ["disabled-text", "surface"],
+  ["disabled-text", "surface-sunken"], // a disabled button's label
 ];
 
 function expectContrast(tokens: Map<string, string>, [fg, bg]: Pair, minimum: number) {
