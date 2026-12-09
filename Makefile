@@ -1,7 +1,7 @@
 # The gate (spec: Tooling » Lint, format and typecheck gate). `make check` must pass before every commit.
 CARGO_MANIFEST := --manifest-path src-tauri/Cargo.toml
 
-.PHONY: check fast-check format hooks dev deb
+.PHONY: check fast-check format hooks dev deb lab-security
 
 check: fast-check
 	cargo clippy $(CARGO_MANIFEST) --all-targets -- -D warnings
@@ -34,3 +34,9 @@ deb:
 	npm run tauri build -- --bundles deb --config src-tauri/tauri.release.conf.json
 	@deb="src-tauri/target/release/bundle/deb/feynman_$$(node -p "require('./package.json').version")_amd64.deb"; \
 	test -f "$$deb" && echo "$$deb"
+
+# Proves the lab sandbox's security in the real debug binary under a virtual compositor (spec: Platform & Stack » Lab
+# runtimes and sandboxing); prints PASS/FAIL per criterion. Not part of the gate; any change under `src/labs/sandbox/`
+# or to `src-tauri/src/nav_guard.rs` must run `make lab-security`.
+lab-security:
+	scripts/lab-security.sh
