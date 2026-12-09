@@ -1,6 +1,6 @@
 // The Home screen (spec: Product Type » Screens and navigation): ask for a course, or reopen a recent one.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { DepthLevel } from "../activities/core/types";
 import { DEPTH_LEVELS } from "../depth/levels";
 import { estimateCost, monthToDateSpend } from "../ipc/cost";
@@ -9,6 +9,7 @@ import { startGeneration } from "../ipc/gen";
 import { hasSecret } from "../ipc/secrets";
 import { getSettings, type AppSettings } from "../ipc/settings";
 import type { Course } from "../ipc/types";
+import { useShortcut } from "../keyboard/useShortcut";
 import { formatEstimate, formatUsd, needsConfirm } from "./cost";
 
 // The depths that can be generated so far; EPIC-04 adds the others.
@@ -35,6 +36,13 @@ export function Home() {
   const [confirming, setConfirming] = useState(false);
   const learnRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const queryBox = useRef<HTMLInputElement>(null);
+  // Set by Ctrl+K, both from another screen and on this one.
+  const focusQuery = (useLocation().state as { focusQuery?: number } | null)?.focusQuery;
+
+  useEffect(() => {
+    if (focusQuery !== undefined) queryBox.current?.focus();
+  }, [focusQuery]);
 
   useEffect(() => {
     hasSecret("anthropic").then(setHasKey, (reason: unknown) => {
@@ -83,15 +91,42 @@ export function Home() {
     }
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    // Enter in the box must not get past a disabled button.
-    if (!canLearn) return;
+  function selectDepth(level: DepthLevel) {
+    if (!ENABLED_DEPTHS.includes(level) || level === depth) return;
+    setDepth(level);
+    setConfirming(false);
+  }
+
+  // The one way in for Learn, Enter and Ctrl+Enter, so that none of them gets past the confirm step.
+  function submit() {
     if (estimate !== undefined && settings && needsConfirm(estimate, settings["cost.confirmAboveUsd"])) {
       setConfirming(true);
     } else {
       void learn();
     }
+  }
+
+  useShortcut("depth-1", () => {
+    selectDepth(1);
+  });
+  useShortcut("depth-2", () => {
+    selectDepth(2);
+  });
+  useShortcut("depth-3", () => {
+    selectDepth(3);
+  });
+  useShortcut("depth-4", () => {
+    selectDepth(4);
+  });
+  useShortcut("depth-5", () => {
+    selectDepth(5);
+  });
+  useShortcut("submit", submit, canLearn);
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    // Enter in the box must not get past a disabled button.
+    if (canLearn) submit();
   }
 
   function confirm() {
@@ -116,6 +151,7 @@ export function Home() {
         <p>
           <label htmlFor="query">What do you want to learn?</label>{" "}
           <input
+            ref={queryBox}
             id="query"
             type="text"
             maxLength={500}
@@ -142,8 +178,7 @@ export function Home() {
                   checked={depth === level.depth}
                   disabled={!enabled}
                   onChange={() => {
-                    setDepth(level.depth);
-                    setConfirming(false);
+                    selectDepth(level.depth);
                   }}
                 />{" "}
                 <label htmlFor={id}>{level.name}</label>{" "}

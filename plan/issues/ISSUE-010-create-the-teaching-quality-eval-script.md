@@ -6,7 +6,7 @@ depends_on: [ISSUE-006]
 estimate: M
 labels: [quality-floor, test, generation]
 spec_ordinal: 21
-status: todo
+status: done
 github: "#10"
 ---
 

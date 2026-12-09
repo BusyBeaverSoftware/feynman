@@ -19,6 +19,8 @@ import { Course } from "./Course";
 
 vi.mock("../ipc/db");
 vi.mock("../ipc/gen");
+// jsdom cannot lay out SVG, so the fixture's diagram is not really drawn.
+vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), parse: vi.fn(), render: vi.fn() } }));
 
 const course: CourseRow = {
   id: "course-1",
@@ -184,7 +186,7 @@ describe("Course", () => {
     );
   });
 
-  it("renders the blocks in order, and no media yet", async () => {
+  it("renders the blocks in order, and no image or video yet", async () => {
     renderReader();
     await title();
 
@@ -194,6 +196,7 @@ describe("Course", () => {
       "Look closely at a white area",
       "Key idea",
       "Mixing light is",
+      "Pairs of primaries add", // the diagram's caption
       "Why three, and why these three?",
       "Which of these are primary colours of light?",
       "A pixel has its red and blue subpixels",
@@ -207,7 +210,6 @@ describe("Course", () => {
     expect(screen.getByRole("complementary")).toHaveTextContent("Key idea");
     expect(within(screen.getByRole("region", { name: "Worked example" })).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getAllByRole("button", { name: "Check" })).toHaveLength(2);
-    expect(text).not.toContain("Pairs of primaries add"); // the diagram's caption
     expect(article.querySelector("img, video, iframe, svg")).toBeNull();
     expect(touchCourseOpened).toHaveBeenCalledWith("course-1");
   });
@@ -334,5 +336,52 @@ describe("Course", () => {
     unmount();
 
     expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Course keyboard shortcuts", () => {
+  const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
+  const blocks = () => Array.from(screen.getByRole("article").querySelectorAll<HTMLElement>("[data-block]"));
+
+  it("moves focus between the blocks that show something with J and K", async () => {
+    renderReader();
+    await title();
+    const shown = blocks();
+    expect(shown).toHaveLength(d2.blocks.filter(({ kind }) => !["diagram", "image", "video"].includes(kind)).length);
+    for (const block of shown) expect(block).not.toBeEmptyDOMElement();
+
+    press("j");
+    expect(shown[0]).toHaveFocus();
+    press("j");
+    expect(shown[1]).toHaveFocus();
+    press("k");
+    expect(shown[0]).toHaveFocus();
+    press("k");
+    expect(shown[0]).toHaveFocus(); // nothing before the first
+
+    shown.at(-1)?.focus();
+    press("j");
+    expect(shown.at(-1)).toHaveFocus(); // nothing after the last
+  });
+
+  it("moves on from the block that holds the focused control", async () => {
+    renderReader();
+    await title();
+    const hint = mcq().getByRole("button", { name: /^Hint/ });
+    const index = blocks().findIndex((block) => block.contains(hint));
+    hint.focus();
+
+    press("j");
+    expect(blocks()[index + 1]).toHaveFocus();
+  });
+
+  it("leaves J alone on a checkbox", async () => {
+    renderReader();
+    await title();
+    const [checkbox] = mcq().getAllByRole("checkbox");
+    checkbox?.focus();
+
+    press("j");
+    expect(checkbox).toHaveFocus();
   });
 });

@@ -203,6 +203,47 @@ describe("Home", () => {
     ]);
   });
 
+  const pressAlt = (digit: number) =>
+    fireEvent.keyDown(queryBox(), { key: String(digit), code: `Digit${String(digit)}`, altKey: true });
+  const pressCtrlEnter = () => fireEvent.keyDown(queryBox(), { key: "Enter", ctrlKey: true });
+
+  it("selects an enabled depth with Alt and its number", async () => {
+    await renderHome();
+
+    pressAlt(2);
+    expect(depthRadio("Explainer")).toBeChecked();
+    pressAlt(3);
+    expect(depthRadio("Lesson")).toBeChecked();
+  });
+
+  it.each([1, 4, 5])("ignores Alt+%i while that depth is disabled", async (digit) => {
+    await renderHome();
+    pressAlt(digit);
+    expect(depthRadio("Lesson")).toBeChecked();
+  });
+
+  it("starts Learn on Ctrl+Enter, once", async () => {
+    vi.mocked(startGeneration).mockReturnValue(new Promise(() => undefined));
+    await renderHome();
+    type("TCP");
+    pressCtrlEnter();
+    pressCtrlEnter();
+
+    expect(startGeneration).toHaveBeenCalledExactlyOnceWith("TCP", 3);
+  });
+
+  it.each([
+    ["the query is empty", true, ""],
+    ["there is no key", false, "TCP"],
+  ])("ignores Ctrl+Enter while %s", async (_case, hasKey, query) => {
+    vi.mocked(hasSecret).mockResolvedValue(hasKey);
+    await renderHome();
+    type(query);
+    pressCtrlEnter();
+
+    expect(startGeneration).not.toHaveBeenCalled();
+  });
+
   describe("cost", () => {
     // Depths 4 and 5 cannot be chosen yet, so the chosen depth's estimate is mocked high.
     const expensive = () => vi.mocked(estimateCost).mockResolvedValue(2.4);
@@ -247,9 +288,21 @@ describe("Home", () => {
       expect(startGeneration).not.toHaveBeenCalled();
     });
 
+    it("asks before Ctrl+Enter too, and a second press does not stand in for Confirm", async () => {
+      expensive();
+      await renderHome();
+      type("TCP");
+      pressCtrlEnter();
+      pressCtrlEnter();
+
+      expect(confirmPanel()).toBeInTheDocument();
+      expect(startGeneration).not.toHaveBeenCalled();
+    });
+
     it.each([
       ["the query", () => type("UDP")],
       ["the depth", () => fireEvent.click(depthRadio("Explainer"))],
+      ["the depth by shortcut", () => pressAlt(2)],
     ])("withdraws the question when %s changes", async (_, change) => {
       expensive();
       await askToLearn();

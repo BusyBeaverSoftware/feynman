@@ -181,6 +181,34 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **The in-process test sandbox runs the Worker source in `node:vm`**, so that a module that never returns can be interrupted in a test.
 - **No .deb rebuild or version bump.** The plugin is not registered and nothing in the app runs a simulation yet.
 
+## #25 Mermaid diagrams and KaTeX maths (2026-12-08)
+
+- **The whitespace and digit guards apply to single `$` only.** `$$` may stand on lines of its own, which is how display maths is usually written; applying the guards to it would reject that.
+- **A display formula is limited by Markdown's blocks:** no blank line, and no line that starts a block (a lone `=` or `-` makes a heading, `- ` or `+ ` a list).
+- **A diagram's links lose their address.** Strict mode keeps `click … href`, sequence `link` and `<a>` in labels, and a click would navigate the app's webview away (the #72 rule for Markdown).
+- **Accepted risk for now: a diagram can still fetch an image URL** (an `img:` node shape or an `<img>` in a label). Mermaid loads it while drawing, so cleaning the SVG cannot stop it; a CSP would.
+- **`suppressErrorRendering` exists in the installed Mermaid (12.4.1)**, so there is no leftover element to remove.
+- **No .deb rebuild or version bump.** Nothing in the UI leads to the reader until Home (#73).
+## #10 teaching-quality eval (2026-12-08)
+
+- **The lessons come from the app's own Rust generator** (the user's choice, option A on #10): `src-tauri/examples/eval.rs` calls `generate_lesson_d23`. `scripts/eval.ts` stays the entry point named by spec.md "Tooling » Test strategy" and makes no Claude call. `src-tauri/examples/` is not in spec.md's repository layout.
+- **The front end's `validateLesson()` is skipped** (pass-through validator, part of option A). A lesson can show an activity the app would drop; the rating covers that.
+- **The ten queries**, in `eval/queries.json`; change them there:
+  - `science-1`: How do vaccines train the immune system?
+  - `science-2`: Why is the sky blue, and why are sunsets red?
+  - `programming-1`: How do I use SQL joins to combine data from two tables?
+  - `programming-2`: Teach me to write recursive functions in Python
+  - `history-1`: Why did the Western Roman Empire fall?
+  - `history-2`: How did the printing press change Europe?
+  - `maths-1`: How do I solve a quadratic equation by completing the square?
+  - `maths-2`: How do I do long division of polynomials?
+  - `practical-1`: How do I sharpen a kitchen knife on a whetstone?
+  - `practical-2`: How do I make and stick to a monthly household budget?
+- **The rating page renders text blocks with the app's Markdown settings** (no HTML, images or links) and shows every other block as JSON. It also shows the title, summary and objectives.
+- **A failed query is still written out and still rated.**
+- **The cost total counts finished responses only.** A response whose stream breaks reports no final usage, so what it cost is not in the total.
+- **No .deb rebuild or version bump.** The app is unchanged.
+
 ## #73 Home screen and left rail (2026-12-08)
 
 - **PLACEHOLDER: Home starts at depth 3 (Lesson).** The issue sets it as a stand-in; the choice is not remembered between visits.
@@ -189,6 +217,13 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **The rail is laid out with a few inline styles.** Theme and focus-ring styling are #11.
 - **The plan file stays `status: todo`.** This issue says not to touch it, although #8 left it for this one to close.
 
+## #9 global shortcuts and help overlay (2026-12-08)
+
+- **J or K with focus outside every block goes to the first block.** At the first and last block they stay put. Media blocks, which show nothing yet, are not stops.
+- **H needs focus inside the activity's card.** A block reached with J is outside it, so Tab into the activity first. As J and K do, H does nothing on a radio button or checkbox.
+- **No shortcut acts from inside the help overlay,** which is modal: Tab stays on Close, and Escape or Close dismisses it.
+- **The overlay has only the layout it needs to cover the window.** Theme and focus-ring styling are #11.
+
 ## #22 cost confirm and spend on Home and Settings (2026-12-08)
 
 - **Learn stays disabled until the estimates and the thresholds have loaded.** A quick click could otherwise start an expensive generation unasked.
@@ -196,4 +231,4 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **Changing the query or the depth withdraws the confirm step.** The learner confirms what is on screen when they press Learn.
 - **Every depth shows its estimate, also the disabled ones,** as part of the radio's description.
 - **Home and Settings read the spend when they open;** it does not update while the screen stays open.
-
+- **Ctrl+Enter takes the same path as Learn,** so it asks too, and pressing it again does not confirm. Alt and a number withdraws the confirm step when it changes the depth.
