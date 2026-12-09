@@ -17,6 +17,9 @@ const gradeContext: GradeContext = {
 const plugin = definePlugin(fixturePlugin);
 const STARTED = "2026-01-02T03:04:05.000Z";
 
+/** The name of the outcome badge's icon (OutcomeBadge.tsx), if a badge is shown. */
+const badgeIcon = () => document.querySelector(".outcome-badge svg")?.getAttribute("data-icon");
+
 function renderCard(overrides: Partial<Props> = {}) {
   const onAttempt = vi.fn<Props["onAttempt"]>();
   const props: Props = {
@@ -80,7 +83,7 @@ describe("ActivityCard", () => {
     await click("Check");
 
     expect(screen.getByText("Correct")).toBeInTheDocument();
-    expect(screen.getByText("✓")).toHaveAttribute("aria-hidden", "true");
+    expect(badgeIcon()).toBe("check");
     expect(screen.getByText("That matches.")).toBeInTheDocument();
     expect(screen.getByText(fixtureContent.explanation)).toBeInTheDocument();
     expect(button("Try again")).toBeEnabled();
@@ -89,11 +92,11 @@ describe("ActivityCard", () => {
   });
 
   it.each<[Outcome, string, string]>([
-    ["correct", "✓", "Correct"],
-    ["partial", "◐", "Partly correct"],
-    ["incorrect", "✗", "Not quite"],
-    ["ungraded", "•", "Self-checked"],
-    ["pending", "…", "Grading"],
+    ["correct", "check", "Correct"],
+    ["partial", "half-circle", "Partly correct"],
+    ["incorrect", "cross", "Not quite"],
+    ["ungraded", "dot", "Self-checked"],
+    ["pending", "ellipsis", "Grading"],
   ])("badges a %s result with %s %s", async (outcome, icon, word) => {
     const graded: GradeResult = {
       rawScore: 0,
@@ -108,7 +111,7 @@ describe("ActivityCard", () => {
     await click("Check");
 
     expect(screen.getByText(word)).toBeInTheDocument();
-    expect(screen.getByText(icon)).toHaveAttribute("aria-hidden", "true");
+    expect(badgeIcon()).toBe(icon);
   });
 
   it("reveals hints one at a time, in order, then hides the button", () => {
@@ -417,7 +420,7 @@ describe("ActivityCard Disagree", () => {
       overriddenByLearner: true,
       reviewSeeds: aiResult.reviewSeeds,
     });
-    expect(screen.getByText(outcome === "partial" ? "◐" : "✗")).toBeInTheDocument();
+    expect(badgeIcon()).toBe(outcome === "partial" ? "half-circle" : "cross");
     expect(screen.getByText("The grader says no.")).toBeInTheDocument();
     expect(disagree()).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Your grade" })).not.toBeInTheDocument();
@@ -430,7 +433,7 @@ describe("ActivityCard Disagree", () => {
     choose("Correct");
     await click("Use my grade");
 
-    expect(screen.getByText("✓")).toBeInTheDocument();
+    expect(badgeIcon()).toBe("check");
   });
 
   it("starts closed and unchosen on the next attempt", async () => {

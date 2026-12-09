@@ -6,7 +6,7 @@ depends_on: [ISSUE-003, ISSUE-008]
 estimate: M
 labels: [quality-floor, feature, ui, a11y]
 spec_ordinal: 26
-status: todo
+status: done
 github: "#11"
 ---
 
