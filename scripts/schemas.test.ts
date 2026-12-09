@@ -41,7 +41,15 @@ describe("checked-in schemas", () => {
   it("match a fresh `npm run gen:schemas`", async () => {
     const files = await generateSchemas();
     expect([...files.keys()]).toEqual(
-      expect.arrayContaining(["lesson.d2.json", "lesson.d3.json", "generation-manifest.json"]),
+      expect.arrayContaining([
+        "lesson.d2.json",
+        "lesson.d3.json",
+        "lesson.d4.json",
+        "lesson.d5.json",
+        "course-plan.d4.json",
+        "course-plan.d5.json",
+        "generation-manifest.json",
+      ]),
     );
     expect(schemaDrift(files, SCHEMAS_DIR)).toEqual([]);
   });
@@ -49,10 +57,31 @@ describe("checked-in schemas", () => {
   it.each([
     ["lesson.d2.json", ["fill_blank", "flashcards", "mcq", "short_answer"]],
     ["lesson.d3.json", ACTIVITY_PLUGINS.map((plugin) => plugin.type).sort()],
+    ["lesson.d4.json", ACTIVITY_PLUGINS.map((plugin) => plugin.type).sort()],
+    ["lesson.d5.json", ACTIVITY_PLUGINS.map((plugin) => plugin.type).sort()],
   ])("%s is allow-listed and lists its depth's activity types", (fileName, types) => {
     const schema = readSchema(fileName);
     expect(findDisallowedKeywords(schema)).toEqual([]);
     expect(activityTypes(schema)).toEqual(types);
+  });
+
+  it.each([
+    [4, false],
+    [5, true],
+  ] as const)("course-plan.d%i.json is allow-listed and follows its depth", (depth, hasProject) => {
+    const schema = readSchema(`course-plan.d${String(depth)}.json`);
+    expect(findDisallowedKeywords(schema)).toEqual([]);
+    const types = { type: "string", enum: DEPTH_LEVELS[depth].allowedActivityTypes };
+    expect(schema).toMatchObject({
+      required: ["title", "summary", "depth", "objectives", "modules", "finalAssessment"],
+      properties: {
+        depth: { const: depth },
+        modules: {
+          items: { properties: { lessons: { items: { properties: { plannedActivityTypes: { items: types } } } } } },
+        },
+      },
+    });
+    expect(JSON.stringify(schema).includes('"project":')).toBe(hasProject);
   });
 
   it("include an allow-listed grader response schema", () => {
@@ -96,6 +125,10 @@ describe("schema generator", () => {
     "activity.fixture.json",
     "lesson.d2.json",
     "lesson.d3.json",
+    "lesson.d4.json",
+    "lesson.d5.json",
+    "course-plan.d4.json",
+    "course-plan.d5.json",
     "ai-grade-response.json",
     "generation-manifest.json",
   ];

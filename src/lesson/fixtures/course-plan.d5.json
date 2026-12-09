@@ -1,0 +1,116 @@
+{
+  "title": "Photosynthesis",
+  "summary": "How plants turn light, water and carbon dioxide into sugar, what limits the process and how plants adapt it to their climate.",
+  "depth": 5,
+  "objectives": [
+    {
+      "key": "cell-parts",
+      "text": "Identify the main parts of a plant cell."
+    },
+    {
+      "key": "light-capture",
+      "text": "Explain how chlorophyll captures light."
+    },
+    {
+      "key": "light-reactions",
+      "text": "Describe what the light reactions produce."
+    },
+    {
+      "key": "carbon-fixation",
+      "text": "Explain how carbon dioxide is built into sugar."
+    },
+    {
+      "key": "limiting-factors",
+      "text": "Predict which factor limits the rate of photosynthesis."
+    },
+    {
+      "key": "plant-adaptations",
+      "text": "Compare how C3, C4 and CAM plants save water."
+    }
+  ],
+  "modules": [
+    {
+      "title": "Where it happens",
+      "lessons": [
+        {
+          "title": "Inside a leaf",
+          "objectiveKeys": ["cell-parts"],
+          "plannedActivityTypes": ["mcq", "matching"],
+          "estimatedMinutes": 10
+        },
+        {
+          "title": "The chloroplast",
+          "objectiveKeys": ["cell-parts"],
+          "plannedActivityTypes": ["fill_blank", "flashcards"],
+          "estimatedMinutes": 10
+        },
+        {
+          "title": "Catching light",
+          "objectiveKeys": ["light-capture"],
+          "plannedActivityTypes": ["mcq", "short_answer"],
+          "estimatedMinutes": 12
+        }
+      ]
+    },
+    {
+      "title": "The two stages",
+      "lessons": [
+        {
+          "title": "Splitting water",
+          "objectiveKeys": ["light-reactions"],
+          "plannedActivityTypes": ["ordering", "mcq"],
+          "estimatedMinutes": 15
+        },
+        {
+          "title": "Making energy carriers",
+          "objectiveKeys": ["light-reactions"],
+          "plannedActivityTypes": ["categorize", "short_answer"],
+          "estimatedMinutes": 15
+        },
+        {
+          "title": "The Calvin cycle",
+          "objectiveKeys": ["carbon-fixation"],
+          "plannedActivityTypes": ["ordering", "teach_back"],
+          "estimatedMinutes": 15
+        }
+      ]
+    },
+    {
+      "title": "Rates and adaptations",
+      "lessons": [
+        {
+          "title": "Limiting factors",
+          "objectiveKeys": ["limiting-factors"],
+          "plannedActivityTypes": ["categorize", "mcq"],
+          "estimatedMinutes": 12
+        },
+        {
+          "title": "Saving water",
+          "objectiveKeys": ["plant-adaptations"],
+          "plannedActivityTypes": ["matching", "flashcards"],
+          "estimatedMinutes": 12
+        },
+        {
+          "title": "Putting it together",
+          "objectiveKeys": ["carbon-fixation", "limiting-factors"],
+          "plannedActivityTypes": ["short_answer", "teach_back"],
+          "estimatedMinutes": 15
+        }
+      ]
+    }
+  ],
+  "finalAssessment": {
+    "objectiveKeys": [
+      "cell-parts",
+      "light-capture",
+      "light-reactions",
+      "carbon-fixation",
+      "limiting-factors",
+      "plant-adaptations"
+    ],
+    "itemCount": 20
+  },
+  "project": {
+    "brief": "Design an experiment that measures how light intensity changes the rate of photosynthesis in pondweed, and explain what result you expect."
+  }
+}

@@ -181,7 +181,7 @@ interface ImageRequest { query: string; alt: string; purpose: 'illustrative' | '
 interface VideoRequest { query: string; maxMinutes: number; why: string }
 ```
 
-The orchestrator replaces every `ImageRequest`/`VideoRequest` with a `media` row id after saving; the front end renders the row.
+`content_json` keeps every `ImageRequest`/`VideoRequest` as generated. When the orchestrator saves a lesson it creates a `media` row for the block, linked by `(lesson_id, block_index)`; the front end renders the row of that block (DEC-42).
 
 ### Local data store
 
@@ -218,6 +218,13 @@ CREATE TABLE cost_events (id TEXT PRIMARY KEY, course_id TEXT REFERENCES courses
   cache_read_tokens INTEGER, cache_write_tokens INTEGER, units INTEGER, usd REAL NOT NULL);
 CREATE TABLE generation_log (id TEXT PRIMARY KEY, course_id TEXT, lesson_id TEXT, at TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL, detail_json TEXT);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
+
+-- 002_media_link.sql
+ALTER TABLE media ADD COLUMN lesson_id TEXT REFERENCES lessons(id) ON DELETE CASCADE;
+ALTER TABLE media ADD COLUMN block_index INTEGER;
+ALTER TABLE media ADD COLUMN failure TEXT CHECK (failure IN ('network','no_match'));
+ALTER TABLE media ADD COLUMN mime TEXT;
+CREATE UNIQUE INDEX media_block ON media(lesson_id, block_index, kind);
 ```
 
 Media files live at `media/<courseId>/<sha256>.<ext>` beside the database; deleting a course deletes its rows by cascade and its media directory in the same `delete_course` command. Chosen over JSON-per-course folders and an embedded document store (DEC-15). The front end never opens the database; it calls typed commands in `src/ipc/` that map one-to-one to `db/repo_*.rs` functions.
@@ -723,6 +730,7 @@ Worth having, designed for but not in v1; each fits the base contract without ch
 | DEC-39 | Usable slice first, and a fixed cut order: project, simulation_lab, image generation, progress stats, adaptive, teach_back, categorize | No cut order (scope slips silently) | agent-decided | Scope & Budget » v1 feature list, budgets and cut order |
 | DEC-40 | Defer label_diagram, guided_problem, audio_response; exclude Socratic dialogue | Include all in v1 | agent-decided | Scope & Budget » Deferred activity types |
 | DEC-41 | Deny non-app navigations with a URL allowlist in Tauri's on_navigation hook | Per-frame rules (wry passes the hook no frame identity); relying on CSP (does not cover navigation) | agent-decided | Platform & Stack » Lab runtimes and sandboxing |
+| DEC-42 | A media row is linked to its lesson block by `(lesson_id, block_index)` with the request left in `content_json`; the webview gets a file's bytes from the `read_media` command | Rewriting blocks to hold media ids (saved lessons would no longer match the block schema); Tauri's asset protocol (opens a file URL scope to the webview) | agent-decided | Platform & Stack » Local data store |
 
 ## Risks
 
