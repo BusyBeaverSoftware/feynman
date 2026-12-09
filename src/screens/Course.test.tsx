@@ -11,6 +11,7 @@ import {
   listLessons,
   saveAttempt,
   touchCourseOpened,
+  updateAttemptResult,
 } from "../ipc/db";
 import { onProgress, type GenerationPhase, type GenerationProgress } from "../ipc/gen";
 import type { Activity, Attempt, Course as CourseRow, Lesson, LessonStatus } from "../ipc/types";
@@ -328,6 +329,55 @@ describe("Course", () => {
     await answer(/Red/);
 
     expect(saveAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a self-grade onto the attempt it replaces, without a new attempt", async () => {
+    vi.mocked(listAttempts).mockImplementation((id) =>
+      Promise.resolve(id === MCQ_ID ? [attempt(1, ["red"], { ...grade, grader: "ai" })] : []),
+    );
+    vi.mocked(updateAttemptResult).mockResolvedValue(attempt(1, ["red"]));
+    renderReader();
+    await title();
+
+    await act(async () => {
+      fireEvent.click(mcq().getByRole("button", { name: "Disagree" }));
+      await Promise.resolve();
+    });
+    fireEvent.click(mcq().getByRole("radio", { name: "Correct" }));
+    await act(async () => {
+      fireEvent.click(mcq().getByRole("button", { name: "Use my grade" }));
+      await Promise.resolve();
+    });
+
+    expect(updateAttemptResult).toHaveBeenCalledTimes(1);
+    const [activityId, attemptNumber, result] = vi.mocked(updateAttemptResult).mock.calls[0] ?? [];
+    expect(activityId).toBe(MCQ_ID);
+    expect(attemptNumber).toBe(1);
+    expect(result?.resultJson).toMatchObject({ grader: "self", overriddenByLearner: true, outcome: "correct" });
+    expect(result).toMatchObject({ score: 1, outcome: "correct" });
+    expect(saveAttempt).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says so when a self-grade cannot be saved", async () => {
+    vi.mocked(listAttempts).mockImplementation((id) =>
+      Promise.resolve(id === MCQ_ID ? [attempt(1, ["red"], { ...grade, grader: "ai" })] : []),
+    );
+    vi.mocked(updateAttemptResult).mockRejectedValue("not found");
+    renderReader();
+    await title();
+
+    await act(async () => {
+      fireEvent.click(mcq().getByRole("button", { name: "Disagree" }));
+      await Promise.resolve();
+    });
+    fireEvent.click(mcq().getByRole("radio", { name: "Correct" }));
+    await act(async () => {
+      fireEvent.click(mcq().getByRole("button", { name: "Use my grade" }));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Your answer could not be saved: not found");
   });
 
   it("limits the reader column to 72 characters and leaves the tab order alone", async () => {
