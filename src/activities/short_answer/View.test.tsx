@@ -75,16 +75,17 @@ describe("ShortAnswerView", () => {
   );
 
   it.each([
-    [1, "✓ Correct"],
-    [0, "✗ Not accepted"],
+    [1, "Correct"],
+    [0, "Not quite"],
   ])("says in words how a rawScore of %i was graded", (rawScore, words) => {
     renderView({ mode: "graded", result: graded(rawScore) });
-    expect(screen.getByText(words)).toBeInTheDocument();
+    const mark = screen.getByText(words).closest(".outcome-mark");
+    expect(mark?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
   it("shows no verdict while answering", () => {
     renderView({ result: graded(1) });
-    expect(screen.queryByText(/Correct|Not accepted/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Correct|Not quite/)).not.toBeInTheDocument();
   });
 
   it("submits on Ctrl+Enter in an ActivityCard, once something is typed", async () => {
@@ -119,7 +120,7 @@ describe("ShortAnswerView", () => {
     await pressCtrlEnter();
     expect(onAttempt).toHaveBeenCalledTimes(1);
     expect(onAttempt.mock.calls[0]?.[0]).toMatchObject({ response: { text: "9.81" } });
-    expect(screen.getByText("✓ Correct")).toBeInTheDocument();
+    expect(screen.getAllByText("Correct")).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(input()).toHaveValue("");

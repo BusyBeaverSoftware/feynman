@@ -2,6 +2,7 @@
 import { useId, type KeyboardEvent } from "react";
 import { InlineMarkdown } from "../../lesson/Markdown";
 import { seededShuffle } from "../core/shuffle";
+import { OutcomeMark } from "../core/OutcomeBadge";
 import type { ActivityViewProps } from "../core/types";
 import type { McqContent, McqResponse } from "./schema";
 
@@ -66,7 +67,9 @@ export function McqView(props: ActivityViewProps<McqContent, McqResponse>) {
             </label>
             {mode === "graded" && selected && (
               <>
-                <p>{option.correct ? "✓ correct" : "✗ incorrect"}</p>
+                <p>
+                  <OutcomeMark outcome={option.correct ? "correct" : "incorrect"} />
+                </p>
                 <InlineMarkdown text={option.rationale} />
               </>
             )}

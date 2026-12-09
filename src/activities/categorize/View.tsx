@@ -1,5 +1,6 @@
 // The answer area of a categorize activity: an unsorted pool and one region per category.
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { OutcomeMark } from "../core/OutcomeBadge";
 import type { ActivityViewProps } from "../core/types";
 import type { CategorizeContent, CategorizeResponse } from "./schema";
 
@@ -36,10 +37,10 @@ export function CategorizeView(props: ActivityViewProps<CategorizeContent, Categ
     else if (category) place(itemKey, category.key);
   }
 
-  function verdict(item: Item): string {
-    if (placement.get(item.key) === item.categoryKey) return "✓";
+  function verdict(item: Item): ReactNode {
+    if (placement.get(item.key) === item.categoryKey) return <OutcomeMark outcome="correct" />;
     const label = content.categories.find((category) => category.key === item.categoryKey)?.label;
-    return `✗ belongs in ${String(label)}`;
+    return <OutcomeMark outcome="incorrect"> (belongs in {String(label)})</OutcomeMark>;
   }
 
   /** `position` is 0 for the pool: ids are built from it, as a key may hold spaces. */

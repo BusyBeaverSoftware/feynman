@@ -308,3 +308,28 @@ legend {
   color: var(--color-text-muted);
   background: var(--color-surface-sunken);
 }
+
+/* ---- Outcome marks: the inline, per-item form of the badge ---- */
+
+.outcome-mark svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
+.outcome-mark--correct {
+  color: var(--color-correct);
+}
+
+.outcome-mark--partial {
+  color: var(--color-partial);
+}
+
+.outcome-mark--incorrect {
+  color: var(--color-incorrect);
+}
+
+.outcome-mark--ungraded,
+.outcome-mark--pending {
+  color: var(--color-text-muted);
+}
