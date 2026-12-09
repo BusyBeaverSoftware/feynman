@@ -236,6 +236,10 @@ CREATE TABLE activity_drafts (activity_id TEXT PRIMARY KEY REFERENCES activities
 -- a project's file deliverable, with lesson_id NULL and request_json {"name": <file name>}.
 -- kind TEXT NOT NULL CHECK (kind IN ('image','video','narration','file')), every other column unchanged;
 -- media_block is created again.
+
+-- 006_reading_time.sql
+ALTER TABLE lessons ADD COLUMN reading_ms INTEGER NOT NULL DEFAULT 0;
+-- and recreates the view `progress_study_ms` so that study time also sums `lessons.reading_ms`.
 ```
 
 Media files live at `media/<courseId>/<sha256>.<ext>` beside the database; deleting a course deletes its rows by cascade and its media directory in the same `delete_course` command. Chosen over JSON-per-course folders and an embedded document store (DEC-15). The front end never opens the database; it calls typed commands in `src/ipc/` that map one-to-one to `db/repo_*.rs` functions.
@@ -673,7 +677,7 @@ The Review screen shows due cards one at a time (front, `Space` to reveal back, 
 
 ### Progress statistics
 
-The Progress screen (`src/screens/Progress.tsx`) shows, computed by SQL views defined in `migrations/003_progress_views.sql`: per course — lessons completed / total, latest assessment scores, and mastery per objective as a horizontal bar with the number printed; overall — cards due today and over the next 7 days, reviews per day for the last 30 days (a bar chart), total study time (sum of attempt durations plus reading time, where reading time is recorded when a lesson is open and the window is focused, capped at 10 minutes of idle per block), and month-to-date and all-time API spend by provider. No streaks, badges or goals (Style & Feel » Feel and comparables).
+The Progress screen (`src/screens/Progress.tsx`) shows, computed by SQL views defined in `migrations/003_progress_views.sql`: per course — lessons completed / total, latest assessment scores, and mastery per objective as a horizontal bar with the number printed; overall — cards due today and over the next 7 days, reviews per day for the last 30 days (a bar chart), total study time (sum of attempt durations plus reading time, where reading time is recorded when a lesson is open and the window is focused, stored per lesson in `lessons.reading_ms`; after 10 minutes without key, pointer or scroll input the clock stops until the next input), and month-to-date and all-time API spend by provider. No streaks, badges or goals (Style & Feel » Feel and comparables).
 
 ### v1 feature list, budgets and cut order
 
@@ -746,6 +750,7 @@ Worth having, designed for but not in v1; each fits the base contract without ch
 | DEC-44 | Encode narration with a static libopus built from the bundled source, at 24 kHz through a hand-written linear resampler; user-decided (#28, 2026-12-09) | The system's libopus | user-decided | Platform & Stack » Media pipeline |
 | DEC-45 | Project drafts in an `activity_drafts` table, deleted when an attempt is saved; user-decided (#42, 2026-12-09) | Webview localStorage (outside the database and course deletion); no drafts | user-decided | Scope & Budget » Activity: project; Platform & Stack » Local data store |
 | DEC-46 | Project files are picked with `tauri-plugin-dialog`, opened from Rust so no path crosses IPC; user-decided (#42, 2026-12-09) | HTML file input (bytes through IPC); no file deliverables | user-decided | Scope & Budget » Activity: project; Platform & Stack » Local data store |
+| DEC-47 | Reading time in a lessons.reading_ms column; counting stops after 10 minutes without input, not per block; user-decided (#135, 2026-12-09) | A per-day reading_time table; per-block 10-minute caps; no reading time in v1 | user-decided | Scope & Budget » Progress statistics; Platform & Stack » Local data store |
 
 ## Risks
 

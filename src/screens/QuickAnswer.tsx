@@ -6,7 +6,7 @@ import type { DepthLevel } from "../activities/core/types";
 import { DEPTH_LEVELS } from "../depth/levels";
 import { getCourse, getLesson, listLessons, touchCourseOpened } from "../ipc/db";
 import { GENERATABLE_DEPTHS, onProgress, onQuickText, startGeneration } from "../ipc/gen";
-import type { Course } from "../ipc/types";
+import type { Course, Media } from "../ipc/types";
 import { LessonView } from "../lesson/LessonView";
 import { Markdown } from "../lesson/Markdown";
 import { lessonSchemaForDepth, type Lesson as LessonContent } from "../lesson/schema";
@@ -25,6 +25,9 @@ type Shown =
   | { kind: "ready"; content: LessonContent };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Quick answers carry no media rows. */
+const NO_MEDIA: ReadonlyMap<number, Media> = new Map();
 
 export function QuickAnswer() {
   const { courseId = "" } = useParams();
@@ -135,7 +138,13 @@ function Answer({ courseId }: { courseId: string }) {
       {shown?.kind === "failed" && <p role="alert">{t.failed(shown.message)}</p>}
       {shown?.kind === "unreadable" && <p role="alert">{t.unreadable}</p>}
       {shown?.kind === "ready" && (
-        <LessonView lesson={shown.content} renderActivity={() => null} assessmentItem={() => undefined} />
+        <LessonView
+          lesson={shown.content}
+          renderActivity={() => null}
+          assessmentItem={() => undefined}
+          media={NO_MEDIA}
+          onRetryMedia={() => undefined}
+        />
       )}
       <section aria-labelledby="go-deeper">
         <h2 id="go-deeper">{t.deeperHeading}</h2>

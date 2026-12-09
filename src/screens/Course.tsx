@@ -32,6 +32,7 @@ import type { Activity, Attempt, Course as CourseRow, Draft, Lesson, Media } fro
 import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
 import { LessonView } from "../lesson/LessonView";
 import { NarrationBar } from "../lesson/NarrationBar";
+import { useReadingTime } from "../lesson/useReadingTime";
 import { useLessonMedia } from "../lesson/useLessonMedia";
 import { useNarration } from "../lesson/useNarration";
 import { useShortcut } from "../keyboard/useShortcut";
@@ -196,6 +197,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     };
   }, [courseId, lessonId]);
 
+  useReadingTime(shown?.kind === "ready" ? shown.lessonId : undefined);
   const narrationMedia = useLessonMedia(shown?.kind === "ready" ? shown.lessonId : undefined);
   const narration = useNarration(narrationMedia);
   useShortcut(
