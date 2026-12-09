@@ -26,9 +26,9 @@ import {
 } from "../ipc/db";
 import { onProgress, type GenerationProgress } from "../ipc/gen";
 import { createGradeContext } from "../ipc/grading";
-import { attachProjectFile } from "../ipc/media";
+import { attachProjectFile, listLessonMedia, onMediaUpdated, retryMedia } from "../ipc/media";
 import { setCourseReviewEnabled } from "../ipc/review";
-import type { Activity, Attempt, Course as CourseRow, Draft, Lesson } from "../ipc/types";
+import type { Activity, Attempt, Course as CourseRow, Draft, Lesson, Media } from "../ipc/types";
 import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
 import { LessonView } from "../lesson/LessonView";
 import { NarrationBar } from "../lesson/NarrationBar";
@@ -92,6 +92,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
   const [saveFailure, setSaveFailure] = useState<string>();
   const [reviewFailure, setReviewFailure] = useState<string>();
   const [course, setCourse] = useState<CourseRow>();
+  const [media, setMedia] = useState<ReadonlyMap<number, Media>>(new Map());
   // Also in a ref: an answer still being graded must see a review toggle made in the meantime.
   const courseRef = useRef<CourseRow>();
 
@@ -103,6 +104,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
   useEffect(() => {
     let ignore = false; // StrictMode runs this twice: the first run's results are dropped
     let unlisten: (() => void) | undefined;
+    let mediaUnlisten: (() => void) | undefined;
     let target: { lessonId: string; depth: DepthLevel } | undefined;
     const gradeContext = createGradeContext();
 
@@ -118,6 +120,16 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       else unlisten = stop;
     });
 
+    // The media event is apart from gen://progress: that one reloads the lesson. Rows of another lesson are ignored.
+    const mediaListening = onMediaUpdated((row) => {
+      if (ignore || row.lessonId === null || row.blockIndex === null || row.lessonId !== target?.lessonId) return;
+      const { blockIndex } = row;
+      setMedia((current) => new Map(current).set(blockIndex, row));
+    }).then((stop) => {
+      if (ignore) stop();
+      else mediaUnlisten = stop;
+    });
+
     /** Loads run one after another, so that an older one never overwrites a newer one. */
     function enqueue(load: () => Promise<void>) {
       queue = queue.then(load).catch((error: unknown) => {
@@ -128,6 +140,12 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     async function show(lesson: Lesson, depth: DepthLevel) {
       const next = await readLesson(lesson, depth, gradeContext);
       if (!ignore) setShown(next);
+      // After the text is shown: a pending image never holds the lesson back.
+      if (next.kind === "ready") {
+        // A reloaded lesson may place its images elsewhere, so rows of the old text must not linger.
+        setMedia(new Map());
+        await loadMedia(lesson.id);
+      }
     }
 
     async function open() {
@@ -144,6 +162,25 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       await show(lesson, target.depth);
     }
 
+    /** Rows from events win over the list, because every change emits an event. */
+    async function loadMedia(forLesson: string) {
+      await mediaListening;
+      let rows: Media[];
+      try {
+        rows = await listLessonMedia(forLesson);
+      } catch (error) {
+        // Images are extra: the lesson stays readable without them.
+        console.error("list_lesson_media failed", error);
+        return;
+      }
+      if (ignore) return;
+      setMedia((current) => {
+        const next = new Map(current);
+        for (const row of rows) if (row.blockIndex !== null && !next.has(row.blockIndex)) next.set(row.blockIndex, row);
+        return next;
+      });
+    }
+
     async function refresh(changedLessonId: string) {
       if (target?.lessonId !== changedLessonId) return;
       await show(await getLesson(changedLessonId), target.depth);
@@ -154,12 +191,13 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     return () => {
       ignore = true;
       unlisten?.();
+      mediaUnlisten?.();
       gradeContext.labs.dispose();
     };
   }, [courseId, lessonId]);
 
-  const media = useLessonMedia(shown?.kind === "ready" ? shown.lessonId : undefined);
-  const narration = useNarration(media);
+  const narrationMedia = useLessonMedia(shown?.kind === "ready" ? shown.lessonId : undefined);
+  const narration = useNarration(narrationMedia);
   useShortcut(
     "narration",
     narration.toggle,
@@ -250,6 +288,17 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     });
   }
 
+  function retryImage(row: Media) {
+    const { blockIndex } = row;
+    if (blockIndex === null) return;
+    // The backend only announces the end of the run, so show "pending" now: no second click starts a second paid run.
+    setMedia((current) => new Map(current).set(blockIndex, { ...row, status: "pending", failure: null }));
+    retryMedia(row.id).catch((error: unknown) => {
+      console.error("retry_media failed", error);
+      setMedia((current) => new Map(current).set(blockIndex, row));
+    });
+  }
+
   async function saveOverride(activityId: string, attemptNumber: number, result: GradeResult) {
     setSaveFailure(undefined);
     try {
@@ -334,6 +383,8 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
             lesson={shown.content}
             renderActivity={(activity, take) => renderActivity(activity, shown.activities, shown.gradeContext, take)}
             assessmentItem={(activity) => assessmentItem(activity, shown.activities)}
+            media={media}
+            onRetryMedia={retryImage}
             activeBlockIndex={narration.activeBlockIndex}
           />
           <NarrationBar lessonId={shown.lessonId} narration={narration} />

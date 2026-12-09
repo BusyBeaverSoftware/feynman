@@ -80,7 +80,15 @@ describe("DiagramBlock", () => {
         { kind: "text", markdown: "After the diagram.", narrate: false },
       ],
     };
-    render(<LessonView lesson={lesson} renderActivity={() => null} assessmentItem={() => undefined} />);
+    render(
+      <LessonView
+        lesson={lesson}
+        renderActivity={() => null}
+        assessmentItem={() => undefined}
+        media={new Map()}
+        onRetryMedia={vi.fn()}
+      />,
+    );
 
     expect(await screen.findByText("Diagram source")).toBeInTheDocument();
     expect(screen.getByText("Before the diagram.")).toBeInTheDocument();

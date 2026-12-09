@@ -1,9 +1,11 @@
 // The reader column: a lesson's blocks, in order.
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import type { Media } from "../ipc/types";
 import { useShortcut } from "../keyboard/useShortcut";
 import { AssessmentBlock, type RenderActivity } from "./AssessmentBlock";
 import { CalloutBlock } from "./CalloutBlock";
 import { DiagramBlock } from "./DiagramBlock";
+import { ImageBlock } from "./ImageBlock";
 import type { Block, Lesson } from "./schema";
 import { TextBlock } from "./TextBlock";
 import { WorkedExampleBlock } from "./WorkedExampleBlock";
@@ -12,13 +14,17 @@ interface LessonViewProps {
   lesson: Lesson;
   renderActivity: RenderActivity;
   assessmentItem: ComponentProps<typeof AssessmentBlock>["assessmentItem"];
+  /** The media rows by block index; empty where a screen has none. */
+  media: ReadonlyMap<number, Media>;
+  onRetryMedia: (media: Media) => void;
   /** The block being narrated: marked, and kept in view without taking focus. */
   activeBlockIndex?: number;
 }
 
 function renderBlock(
   block: Block,
-  { renderActivity, assessmentItem }: Omit<LessonViewProps, "lesson" | "activeBlockIndex">,
+  index: number,
+  { renderActivity, assessmentItem, media, onRetryMedia }: Omit<LessonViewProps, "lesson" | "activeBlockIndex">,
 ): ReactNode {
   switch (block.kind) {
     case "text":
@@ -34,6 +40,7 @@ function renderBlock(
     case "diagram":
       return <DiagramBlock mermaid={block.mermaid} caption={block.caption} />;
     case "image":
+      return <ImageBlock block={block} media={media.get(index)} onRetry={onRetryMedia} />;
     case "video":
       return null; // EPIC-05 renders media
   }
@@ -74,7 +81,7 @@ export function LessonView({ lesson, activeBlockIndex, ...activities }: LessonVi
     <article ref={article} className="lesson">
       <h1>{lesson.title}</h1>
       {lesson.blocks.map((block, index) => {
-        const rendered = renderBlock(block, activities);
+        const rendered = renderBlock(block, index, activities);
         // A block that shows nothing must not be a stop for J and K.
         if (rendered === null) return null;
         return (
