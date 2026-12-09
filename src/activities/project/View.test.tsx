@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ActivityViewProps } from "../core/types";
 import validFixture from "./fixtures/project.json";
@@ -56,10 +56,54 @@ describe("ProjectView", () => {
     rerender(view({ mode: "graded" }));
     for (const box of screen.getAllByRole("textbox")) expect(box).toBeDisabled();
   });
-  it("says a file deliverable is not available", () => {
+  describe("a file deliverable", () => {
     const withFile = { ...content, deliverables: [{ key: "doc", description: "A file", kind: "file" as const }] };
-    render(view({ content: withFile }));
-    expect(screen.getByText("File upload is not available yet.")).toBeInTheDocument();
+    const choose = () => screen.getByRole("button", { name: "Choose file…" });
+
+    it("reports the picked file through onChange and shows its name", async () => {
+      const onChange = vi.fn();
+      const pickFile = vi.fn().mockResolvedValue({ mediaId: "m1", name: "notes.txt" });
+      render(view({ content: withFile, onChange, pickFile }));
+      fireEvent.click(choose());
+      await waitFor(() => {
+        expect(onChange).toHaveBeenCalledWith({
+          deliverables: { doc: { file: { name: "notes.txt", mediaId: "m1" } } },
+        });
+      });
+      expect(projectResponseSchema.safeParse(onChange.mock.calls[0]?.[0]).success).toBe(true);
+    });
+    it("shows the chosen file name", () => {
+      const response = { deliverables: { doc: { file: { name: "notes.txt", mediaId: "m1" } } } };
+      render(view({ content: withFile, response, pickFile: vi.fn() }));
+      expect(screen.getByText("notes.txt")).toBeInTheDocument();
+    });
+    it("changes nothing when the dialog is cancelled", async () => {
+      const onChange = vi.fn();
+      const pickFile = vi.fn().mockResolvedValue(null);
+      render(view({ content: withFile, onChange, pickFile }));
+      fireEvent.click(choose());
+      await waitFor(() => {
+        expect(pickFile).toHaveBeenCalled();
+      });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+    it("shows the message of a rejected pick", async () => {
+      const pickFile = vi.fn().mockRejectedValue(new Error("the file is larger than the limit of 100 MB"));
+      render(view({ content: withFile, pickFile }));
+      fireEvent.click(choose());
+      expect(await screen.findByRole("alert")).toHaveTextContent("larger than the limit of 100 MB");
+    });
+    it("is disabled without a picker, while busy and when not answering", () => {
+      const { rerender } = render(view({ content: withFile }));
+      expect(choose()).toBeDisabled();
+      rerender(view({ content: withFile, pickFile: vi.fn(), busy: true }));
+      expect(choose()).toBeDisabled();
+      rerender(view({ content: withFile, pickFile: vi.fn(), mode: "graded" }));
+      expect(choose()).toBeDisabled();
+      rerender(view({ content: withFile, pickFile: vi.fn() }));
+      expect(choose()).toBeEnabled();
+    });
   });
 });
 
@@ -78,5 +122,15 @@ describe("projectPlugin.canSubmit", () => {
         deliverables: { ...filled.deliverables, calc: { code: { language: "ts", content: " " } } },
       }),
     ).toBe(false);
+  });
+});
+
+describe("projectPlugin.canSubmit with a file deliverable", () => {
+  const withFile = { ...content, deliverables: [{ key: "doc", description: "A file", kind: "file" as const }] };
+  it("needs the file", () => {
+    expect(projectPlugin.canSubmit(withFile, { deliverables: {} })).toBe(false);
+    expect(
+      projectPlugin.canSubmit(withFile, { deliverables: { doc: { file: { name: "a.txt", mediaId: "m" } } } }),
+    ).toBe(true);
   });
 });

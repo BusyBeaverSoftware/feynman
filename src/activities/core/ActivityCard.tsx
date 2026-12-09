@@ -22,6 +22,8 @@ interface ActivityCardProps {
   draft?: unknown;
   /** Saves the current response as the activity's draft; shown only for plugins with `savesDrafts`. */
   onSaveDraft?(response: unknown): Promise<void>;
+  /** Lets a plugin's View attach a file to this activity; passed through as `pickFile`. */
+  pickFile?: () => Promise<{ mediaId: string; name: string } | null>;
   /** The learner replaced the grade of an attempt with their own. */
   onOverride?(attemptNumber: number, result: GradeResult): void | Promise<void>;
   resolvePlugin?: (type: string) => AnyActivityPlugin | undefined;
@@ -203,6 +205,7 @@ function PluginCard(props: PluginCardProps) {
         mode={result ? "graded" : "answering"}
         busy={busy}
         result={result}
+        pickFile={props.pickFile}
         onChange={(next) => {
           setResponse(next);
           setDraftStatus(undefined); // the saved draft no longer matches what is shown

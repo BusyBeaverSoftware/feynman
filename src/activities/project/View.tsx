@@ -16,6 +16,18 @@ export function ProjectView(props: ActivityViewProps<ProjectContent, ProjectResp
     props.onChange({ ...response, deliverables: { ...response.deliverables, [key]: value } });
   };
 
+  const [pickError, setPickError] = useState<string>();
+  // A cancelled dialog changes nothing; a rejected one shows why.
+  const choose = async (key: string) => {
+    setPickError(undefined);
+    try {
+      const file = await props.pickFile?.();
+      if (file) update(key, { file });
+    } catch (error) {
+      setPickError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   return (
     <section>
       <Markdown text={content.brief} />
@@ -40,9 +52,20 @@ export function ProjectView(props: ActivityViewProps<ProjectContent, ProjectResp
         const given = response.deliverables[d.key];
         if (d.kind === "file") {
           return (
-            <div key={d.key}>
+            <div key={d.key} style={column}>
               <p>{d.description}</p>
-              <p>File upload is not available yet.</p>
+              <div>
+                <button
+                  type="button"
+                  disabled={disabled || !props.pickFile}
+                  onClick={() => {
+                    void choose(d.key);
+                  }}
+                >
+                  Choose file…
+                </button>{" "}
+                {given?.file && <span>{given.file.name}</span>}
+              </div>
             </div>
           );
         }
@@ -91,6 +114,7 @@ export function ProjectView(props: ActivityViewProps<ProjectContent, ProjectResp
           </label>
         );
       })}
+      {pickError && <p role="alert">{pickError}</p>}
     </section>
   );
 }

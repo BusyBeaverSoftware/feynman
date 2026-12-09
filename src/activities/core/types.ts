@@ -71,6 +71,8 @@ export interface GradeContext {
   aiGrade(req: AiGradeRequest): Promise<AiGradeResponse>; // Tauri command grade_with_ai, grader role
   labs: LabRuntimeHost; // runtime graders only
   online: boolean;
+  /** Text of a stored file for the grader; `null` when it is too large or not UTF-8. Optional so other plugins' test contexts need not change. */
+  readMediaText?(mediaId: string): Promise<string | null>;
 }
 
 export interface AiGradeRequest {
@@ -100,6 +102,8 @@ export interface ActivityViewProps<C, R> {
   result?: GradeResult;
   busy: boolean; // grading in flight: inputs disabled
   onChange(next: R): void; // must only be called with a response that passes responseSchema
+  /** Opens the backend's file dialog for this activity; `null` when cancelled. Set by ActivityCard when the screen supplies it. */
+  pickFile?: () => Promise<{ mediaId: string; name: string } | null>;
 }
 
 /** Props of a plugin's own self-grading area, shown by ActivityCard after Disagree. */

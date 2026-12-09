@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { AiGradeRequest, AiGradeResponse, GradeContext } from "../activities/core/types";
 import { createLabRuntimeHost } from "../labs/host";
 import { defaultSandboxFactory } from "../labs/iframe";
+import { readMediaText } from "./media";
 
 /** One grader call. Rejects when the call fails or its response is unusable. */
 export function aiGrade(request: AiGradeRequest): Promise<AiGradeResponse> {
@@ -13,6 +14,7 @@ export function aiGrade(request: AiGradeRequest): Promise<AiGradeResponse> {
 export function createGradeContext(): GradeContext {
   return {
     aiGrade,
+    readMediaText,
     labs: createLabRuntimeHost(defaultSandboxFactory),
     get online() {
       return navigator.onLine;

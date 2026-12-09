@@ -223,7 +223,7 @@ mod tests {
         let attached = attach_file(&db, &activity, &path).expect("attached");
 
         assert_eq!(attached.name, "Notes.TXT");
-        let media = repo_media::get(&*db.conn().expect("lock"), &attached.media_id).expect("row");
+        let media = repo_media::get(&db.conn().expect("lock"), &attached.media_id).expect("row");
         assert_eq!((media.kind.as_str(), media.status.as_str()), ("file", "ready"));
         assert_eq!((media.course_id.as_str(), media.lesson_id), (course.as_str(), None));
         assert_eq!(media.request_json, json!({"name": "Notes.TXT"}));
