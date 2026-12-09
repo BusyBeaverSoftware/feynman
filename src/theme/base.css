@@ -329,6 +329,43 @@ legend {
   background: var(--color-surface-sunken);
 }
 
+/* ---- The Progress screen ---- */
+
+.progress-objectives {
+  list-style: none;
+  padding: 0;
+}
+
+.progress-objectives meter {
+  width: 12rem;
+  vertical-align: middle;
+}
+
+/* Thirty bars on a shared baseline; the count is in each bar's label and in the total above. */
+.progress-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 6rem;
+  margin: var(--space-3) 0;
+  padding: 0 0 1px;
+  list-style: none;
+  border-bottom: 1px solid var(--color-control-border);
+}
+
+.progress-bars li {
+  flex: 1 1 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.progress-bar {
+  width: 100%;
+  background: var(--color-accent);
+  border-radius: 2px 2px 0 0;
+}
+
 /* ---- Outcome marks: the inline, per-item form of the badge ---- */
 
 .outcome-mark svg {

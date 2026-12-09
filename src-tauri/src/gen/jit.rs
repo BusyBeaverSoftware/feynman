@@ -20,6 +20,7 @@ use crate::ai::{Ai, AiClient, AiRequest, Effort, Role};
 use crate::db::commands::with_conn;
 use crate::db::{repo_courses, repo_generation_log, repo_lessons, Db, DbError};
 use crate::media::http::MediaHttp;
+use crate::media::narrate::NarrationQueue;
 use crate::media::resolve;
 use crate::settings;
 
@@ -44,11 +45,24 @@ impl Context {
     pub(super) fn of(app: AppHandle, ai: &Ai, pending: &Arc<PendingValidations>) -> Self {
         let db = app.state::<Db>().inner().clone();
         let validator = Arc::new(IpcValidator::new(app.clone(), Arc::clone(pending)));
+        let queue = app.state::<NarrationQueue>().inner().clone();
+        let narrate_db = db.clone();
         let http = app.state::<MediaHttp>().inner().clone();
         let emit_media = resolve::emitter(app.clone());
         let emit = move |progress: Progress| {
+            let done = (progress.phase == ProgressPhase::Done)
+                .then(|| progress.lesson_id.clone())
+                .flatten();
             if let Err(error) = app.emit(EVENT, progress) {
                 eprintln!("feynman: could not emit {EVENT}: {error}");
+            }
+            // After `done`, so that the lesson shows before any narration starts.
+            if let Some(lesson_id) = done {
+                match with_conn(&narrate_db, settings::load) {
+                    Ok(settings) if settings.tts_auto_narrate => queue.enqueue_lesson(&lesson_id),
+                    Ok(_) => {}
+                    Err(error) => eprintln!("feynman: could not read the narration setting: {error}"),
+                }
             }
         };
         Self {
@@ -886,11 +900,19 @@ mod tests {
         .await;
 
         assert!(matches!(then, Then::Chain(_)));
-        let media = repo_media::list_for_lesson(&test.conn(), &lessons[0]).expect("listed");
+        let media: Vec<_> = repo_media::list_for_lesson(&test.conn(), &lessons[0])
+            .expect("listed")
+            .into_iter()
+            .filter(|row| row.kind == "image")
+            .collect();
         assert_eq!(media.len(), 1);
         until(|| seen.lock().expect("lock").len() == IMAGE_ORDER.len()).await;
         assert_eq!(*seen.lock().expect("lock"), IMAGE_ORDER);
-        let media = repo_media::list_for_lesson(&test.conn(), &lessons[0]).expect("listed");
+        let media: Vec<_> = repo_media::list_for_lesson(&test.conn(), &lessons[0])
+            .expect("listed")
+            .into_iter()
+            .filter(|row| row.kind == "image")
+            .collect();
         assert_eq!(media[0].status, "ready");
     }
 

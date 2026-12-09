@@ -136,6 +136,17 @@ pub fn fail_stale_pending(conn: &Connection, kind: &str) -> Result<(), DbError> 
     Ok(())
 }
 
+/// The lessons that have a `pending` row of this kind, oldest first.
+pub fn lessons_with_pending(conn: &Connection, kind: &str) -> Result<Vec<String>, DbError> {
+    query_all(
+        conn,
+        "SELECT lesson_id FROM media WHERE status = 'pending' AND kind = ?1 AND lesson_id IS NOT NULL
+         GROUP BY lesson_id ORDER BY MIN(rowid)",
+        [kind],
+        |row| Ok(row.get(0)?),
+    )
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use serde_json::json;
@@ -338,5 +349,22 @@ pub(crate) mod tests {
         delete_course(&conn, &dir.0, &second_course).expect("deleted");
 
         assert!(matches!(get(&conn, &b), Err(DbError::NotFound(_))));
+    }
+
+    #[test]
+    fn the_lessons_with_a_pending_row_of_a_kind_are_listed_once() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let (course, first) = lesson(&conn);
+        let (other_course, second) = lesson(&conn);
+        for block in [0, 1] {
+            insert_pending(&conn, &course, &first, block, "narration", &json!({})).expect("inserted");
+        }
+        insert_pending(&conn, &course, &first, 2, "image", &json!({})).expect("inserted");
+        let done = insert_pending(&conn, &other_course, &second, 0, "narration", &json!({})).expect("inserted");
+        set_failed(&conn, &done, None).expect("failed");
+
+        assert_eq!(lessons_with_pending(&conn, "narration").expect("listed"), [first]);
+        assert!(lessons_with_pending(&conn, "audio").expect("listed").is_empty());
     }
 }
