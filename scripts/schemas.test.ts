@@ -100,6 +100,12 @@ describe("checked-in schemas", () => {
     });
   });
 
+  it("include an allow-listed image pick response schema", () => {
+    const schema = readSchema("image-pick-response.json");
+    expect(findDisallowedKeywords(schema)).toEqual([]);
+    expect(schema).toMatchObject({ required: ["bestIndex"], additionalProperties: false });
+  });
+
   it("describe the depth levels and every plugin in the manifest", () => {
     expect(readSchema("generation-manifest.json")).toEqual({
       depthLevels: DEPTH_LEVELS,
@@ -134,6 +140,7 @@ describe("schema generator", () => {
     "course-plan.d4.json",
     "course-plan.d5.json",
     "ai-grade-response.json",
+    "image-pick-response.json",
     "generation-manifest.json",
   ];
 

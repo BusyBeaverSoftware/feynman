@@ -41,6 +41,19 @@ impl Role {
     }
 }
 
+/// The user message: the text alone, or the images and then the text.
+fn content(req: &AiRequest) -> Value {
+    if req.images.is_empty() {
+        return json!(req.user);
+    }
+    let images = req.images.iter().map(|image| {
+        let source = json!({"type": "base64", "media_type": image.media_type, "data": image.base64});
+        json!({"type": "image", "source": source})
+    });
+    let text = json!({"type": "text", "text": req.user});
+    images.chain([text]).collect()
+}
+
 /// The request body. `thinking` is omitted so it stays adaptive, and there are no tools: forced
 /// `tool_choice` is rejected by these models.
 pub fn build_body(req: &AiRequest) -> Value {
@@ -49,7 +62,7 @@ pub fn build_body(req: &AiRequest) -> Value {
         "max_tokens": MAX_TOKENS,
         "stream": true,
         "system": [{"type": "text", "text": req.system, "cache_control": {"type": "ephemeral"}}],
-        "messages": [{"role": "user", "content": req.user}],
+        "messages": [{"role": "user", "content": content(req)}],
         "output_config": {"effort": req.effort},
     });
     if let Some(schema) = &req.schema {
@@ -199,7 +212,7 @@ mod tests {
     use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
     use super::*;
-    use crate::ai::StopReason;
+    use crate::ai::{ImageInput, StopReason};
     use crate::secrets::MemoryStore;
 
     const NORMAL: &str = include_str!("../../tests/fixtures/sse/normal.sse");
@@ -213,6 +226,7 @@ mod tests {
             effort: role.default_effort(),
             system: "You teach.".to_owned(),
             user: "Explain entropy.".to_owned(),
+            images: vec![],
             schema: None,
         }
     }
@@ -294,6 +308,25 @@ mod tests {
                 assert!(body.get(absent).is_none(), "{role:?} sends {absent}");
             }
         }
+    }
+
+    #[test]
+    fn images_are_sent_as_blocks_before_the_text() {
+        let image = |media_type: &str, base64: &str| ImageInput {
+            media_type: media_type.to_owned(),
+            base64: base64.to_owned(),
+        };
+        let mut req = request(Role::Grader);
+        req.images = vec![image("image/png", "Zm9v"), image("image/jpeg", "YmFy")];
+
+        assert_eq!(
+            build_body(&req)["messages"],
+            json!([{"role": "user", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "Zm9v"}},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "YmFy"}},
+                {"type": "text", "text": "Explain entropy."},
+            ]}])
+        );
     }
 
     #[test]

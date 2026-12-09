@@ -1,6 +1,6 @@
 //! Runs a generation in the background (spec: Platform & Stack » Generation pipeline): creates the
-//! course, calls the pipeline, saves what it returns and reports `gen://progress`. Depth-4/5 courses
-//! continue in [`super::jit`].
+//! course, calls the pipeline, saves what it returns and reports `gen://progress`. A lesson's images
+//! are resolved after it is reported done. Depth-4/5 courses continue in [`super::jit`].
 
 use std::sync::Arc;
 

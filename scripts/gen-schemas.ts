@@ -8,6 +8,7 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { aiGradeResponseSchema } from "../src/activities/core/aiGrade";
 import { ACTIVITY_PLUGINS, type AnyActivityPlugin } from "../src/activities/registry";
 import { DEPTH_LEVELS } from "../src/depth/levels";
+import { imagePickResponseSchema } from "../src/lesson/media";
 import { coursePlanSchemaForDepth, lessonSchemaForDepth } from "../src/lesson/schema";
 import { isAllowedKeyword, isRecord } from "./schema-allowlist";
 
@@ -100,6 +101,7 @@ export async function generateSchemas(
     ["course-plan.d4.json", zodToStructuredOutputSchema(coursePlanSchemaForDepth(4))],
     ["course-plan.d5.json", zodToStructuredOutputSchema(coursePlanSchemaForDepth(5))],
     ["ai-grade-response.json", zodToStructuredOutputSchema(aiGradeResponseSchema)],
+    ["image-pick-response.json", zodToStructuredOutputSchema(imagePickResponseSchema)],
     ["generation-manifest.json", generationManifest(plugins)],
   ];
 
