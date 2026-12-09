@@ -12,21 +12,43 @@ const PENDING_FEEDBACK = "Couldn't reach the grader. Your project will be graded
 
 const FENCE = "```";
 
+/** A file deliverable: its text in a fence when it can be read, else its name alone. */
+async function fileSection(
+  file: { name: string; mediaId: string } | undefined,
+  ctx: Pick<GradeContext, "readMediaText"> | undefined,
+): Promise<string> {
+  if (!file) return "(no file attached)";
+  let text: string | null | undefined;
+  try {
+    text = await ctx?.readMediaText?.(file.mediaId);
+  } catch {
+    text = undefined;
+  }
+  if (typeof text !== "string") return `File: ${file.name}\n(not readable as text; listed by name only)`;
+  return `File: ${file.name}\n${FENCE}\n${text}\n${FENCE}`;
+}
+
 /** The grader's request: the brief and deliverable list as the prompt, each deliverable's answer as learnerAnswer. */
-export function buildRequest(content: ProjectContent, response: ProjectResponse): AiGradeRequest {
+export async function buildRequest(
+  content: ProjectContent,
+  response: ProjectResponse,
+  ctx?: Pick<GradeContext, "readMediaText">,
+): Promise<AiGradeRequest> {
   const list = content.deliverables.map((d) => `- ${d.key}: ${d.description}`).join("\n");
-  const sections = content.deliverables.map((d) => {
-    const given = response.deliverables[d.key];
-    let body: string;
-    if (d.kind === "file") {
-      body = "(file deliverables are not supported yet)";
-    } else if (d.kind === "code") {
-      body = `${FENCE}${given?.code?.language.trim() ?? ""}\n${given?.code?.content ?? ""}\n${FENCE}`;
-    } else {
-      body = given?.text ?? "";
-    }
-    return `## ${d.description}\n\n${body}`;
-  });
+  const sections = await Promise.all(
+    content.deliverables.map(async (d) => {
+      const given = response.deliverables[d.key];
+      let body: string;
+      if (d.kind === "file") {
+        body = await fileSection(given?.file, ctx);
+      } else if (d.kind === "code") {
+        body = `${FENCE}${given?.code?.language.trim() ?? ""}\n${given?.code?.content ?? ""}\n${FENCE}`;
+      } else {
+        body = given?.text ?? "";
+      }
+      return `## ${d.description}\n\n${body}`;
+    }),
+  );
   return {
     activityType: content.type,
     prompt: `${content.brief}\n\n## Deliverables\n\n${list}`,
@@ -77,7 +99,7 @@ export async function gradeProject(
   let reply: AiGradeResponse | undefined;
   if (ctx.online) {
     try {
-      reply = await ctx.aiGrade(buildRequest(content, response));
+      reply = await ctx.aiGrade(await buildRequest(content, response, ctx));
     } catch {
       reply = undefined;
     }

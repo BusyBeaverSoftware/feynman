@@ -28,6 +28,8 @@ describe("database IPC", () => {
     await db.listActivities("lesson");
     await db.saveAttempt(attempt);
     await db.listAttempts("activity");
+    await db.saveDraft("activity", { text: "x" });
+    await db.getDraft("activity");
     await db.listCourses();
     await db.setCourseArchived("course", true);
     await db.listObjectiveMastery("course");
@@ -45,6 +47,8 @@ describe("database IPC", () => {
       ["list_activities", { lessonId: "lesson" }],
       ["save_attempt", { attempt }],
       ["list_attempts", { activityId: "activity" }],
+      ["save_draft", { activityId: "activity", response: { text: "x" } }],
+      ["get_draft", { activityId: "activity" }],
       ["list_courses"],
       ["set_course_archived", { id: "course", archived: true }],
       ["list_objective_mastery", { courseId: "course" }],

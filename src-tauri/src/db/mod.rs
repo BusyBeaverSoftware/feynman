@@ -6,6 +6,7 @@ pub mod repo_activities;
 pub mod repo_attempts;
 pub mod repo_cost;
 pub mod repo_courses;
+pub mod repo_drafts;
 pub mod repo_generation_log;
 pub mod repo_lessons;
 pub mod repo_mastery;
@@ -21,11 +22,13 @@ use rusqlite::{Connection, Params, Row};
 use rusqlite_migration::{Migrations, M};
 use serde_json::Value;
 
-/// Every schema change, oldest first. Later ones append `003_*.sql` and so on.
+/// Every schema change, oldest first. Later ones append `006_*.sql` and so on.
 const STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/001_init.sql")),
     M::up(include_str!("../../migrations/002_media_link.sql")),
     M::up(include_str!("../../migrations/003_progress_views.sql")),
+    M::up(include_str!("../../migrations/004_activity_drafts.sql")),
+    M::up(include_str!("../../migrations/005_media_file_kind.sql")),
 ];
 
 pub static MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);
@@ -168,8 +171,9 @@ mod tests {
     use super::test_support::{memory_db, TempDir};
     use super::*;
 
-    const TABLES: [&str; 11] = [
+    const TABLES: [&str; 12] = [
         "activities",
+        "activity_drafts",
         "attempts",
         "cost_events",
         "courses",
@@ -216,6 +220,32 @@ mod tests {
         let media = repo_media::get(&conn, "m").expect("row");
         assert_eq!((media.lesson_id, media.block_index), (None, None));
         assert_eq!((media.failure, media.mime), (None, None));
+    }
+
+    #[test]
+    fn the_media_rebuild_keeps_rows_and_accepts_the_file_kind() {
+        let mut conn = Connection::open_in_memory().expect("database");
+        conn.pragma_update(None, "foreign_keys", "ON").expect("pragma");
+        MIGRATIONS.to_version(&mut conn, 4).expect("schema before the rebuild");
+        conn.execute_batch(
+            "INSERT INTO courses (id, query, depth, status, created_at) VALUES ('c', 'q', 2, 'ready', 'now');
+             INSERT INTO media (id, course_id, kind, status, request_json, mime, failure)
+               VALUES ('m', 'c', 'image', 'failed', '{}', 'image/png', 'no_match');",
+        )
+        .expect("old rows");
+
+        MIGRATIONS.to_latest(&mut conn).expect("upgraded");
+
+        let media = repo_media::get(&conn, "m").expect("row");
+        assert_eq!(
+            (media.kind.as_str(), media.mime.as_deref(), media.failure.as_deref()),
+            ("image", Some("image/png"), Some("no_match"))
+        );
+        let file =
+            "INSERT INTO media (id, course_id, kind, status, request_json) VALUES ('f', 'c', 'file', 'ready', '{}')";
+        conn.execute(file, []).expect("a file row");
+        conn.execute(&file.replace("'f'", "'g'").replace("'file'", "'doc'"), [])
+            .expect_err("an unknown kind is still refused");
     }
 
     #[test]

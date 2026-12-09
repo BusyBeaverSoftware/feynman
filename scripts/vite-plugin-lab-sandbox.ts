@@ -1,4 +1,5 @@
-// Builds the lab sandbox's srcdoc, with the inline script's CSP hash, and serves it as `virtual:lab-sandbox`.
+// Builds the lab sandbox's srcdoc, with the inline script's CSP hash, and serves it as `virtual:lab-sandbox`. The debug
+// self-test's forge probe is built the same way, from its own script, and served as `virtual:lab-sandbox-selftest`.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -7,6 +8,11 @@ import type { Plugin } from "vite";
 const SANDBOX_DIR = path.join(import.meta.dirname, "../src/labs/sandbox");
 const VIRTUAL_ID = "virtual:lab-sandbox";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
+const SELFTEST_ID = "virtual:lab-sandbox-selftest";
+const RESOLVED_SELFTEST_ID = `\0${SELFTEST_ID}`;
+
+/** The forge probe's whole script. A separate module, so only the self-test page's chunk carries the probe. */
+export const FORGE_PROBE_SCRIPT = "forge-probe.boot.js";
 
 /** The files that make up the sandbox's inline script, in order. */
 export const SANDBOX_SCRIPTS = ["javascript-worker.js", "simulation-worker.js", "boot.js"];
@@ -33,12 +39,19 @@ export function buildSandboxSrcdoc(template: string, boot: string): string {
 export function labSandbox(): Plugin {
   return {
     name: "lab-sandbox",
-    resolveId: (id) => (id === VIRTUAL_ID ? RESOLVED_ID : undefined),
+    resolveId: (id) => (id === VIRTUAL_ID ? RESOLVED_ID : id === SELFTEST_ID ? RESOLVED_SELFTEST_ID : undefined),
     load(id) {
-      if (id !== RESOLVED_ID) return undefined;
-      for (const name of ["lab.html", ...SANDBOX_SCRIPTS]) this.addWatchFile(sandboxFile(name));
-      const srcdoc = buildSandboxSrcdoc(readSandboxFile("lab.html"), readSandboxScript());
-      return `export const labSrcdoc = ${JSON.stringify(srcdoc)};\n`;
+      if (id === RESOLVED_ID) {
+        for (const name of ["lab.html", ...SANDBOX_SCRIPTS]) this.addWatchFile(sandboxFile(name));
+        const srcdoc = buildSandboxSrcdoc(readSandboxFile("lab.html"), readSandboxScript());
+        return `export const labSrcdoc = ${JSON.stringify(srcdoc)};\n`;
+      }
+      if (id === RESOLVED_SELFTEST_ID) {
+        for (const name of ["lab.html", FORGE_PROBE_SCRIPT]) this.addWatchFile(sandboxFile(name));
+        const srcdoc = buildSandboxSrcdoc(readSandboxFile("lab.html"), readSandboxFile(FORGE_PROBE_SCRIPT));
+        return `export const forgeProbeSrcdoc = ${JSON.stringify(srcdoc)};\n`;
+      }
+      return undefined;
     },
   };
 }

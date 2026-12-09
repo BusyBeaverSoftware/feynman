@@ -261,6 +261,26 @@ legend {
   margin: 0 0 var(--space-4);
 }
 
+.lesson figure {
+  margin: 0 0 var(--space-4);
+}
+
+.lesson figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* A fixed height, so that the lesson does not jump when the image arrives. */
+.image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12rem;
+  margin: 0 0 var(--space-4);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius);
+}
+
 .activity-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -369,4 +389,22 @@ legend {
 .outcome-mark--ungraded,
 .outcome-mark--pending {
   color: var(--color-text-muted);
+}
+
+/* ---- The narration bar: stays at the bottom of the reader while the lesson scrolls ---- */
+
+.narration-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--measure);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.narration-bar p {
+  margin: 0;
 }

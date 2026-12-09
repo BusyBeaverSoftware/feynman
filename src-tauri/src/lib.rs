@@ -7,6 +7,8 @@ pub mod gen;
 pub mod media;
 pub mod nav_guard;
 pub mod secrets;
+#[cfg(debug_assertions)]
+pub mod selftest;
 pub mod settings;
 
 use std::sync::Arc;
@@ -19,6 +21,7 @@ use tauri::{Emitter, Manager};
 pub fn run() {
     tauri::Builder::default()
         .plugin(nav_guard::plugin())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -86,6 +89,8 @@ pub fn run() {
             db::commands::list_activities,
             db::commands::save_attempt,
             db::commands::list_attempts,
+            db::commands::save_draft,
+            db::commands::get_draft,
             db::commands::list_objective_mastery,
             db::commands::set_objective_mastery,
             db::commands::set_course_review_enabled,
@@ -99,12 +104,20 @@ pub fn run() {
             db::commands::list_pending_attempts,
             media::commands::list_lesson_media,
             media::commands::read_media,
+            media::commands::read_media_text,
+            media::commands::attach_project_file,
             media::commands::retry_media,
             media::commands::narrate_lesson,
             gen::orchestrator::start_generation,
             gen::jit::generate_lesson,
             gen::jit::cancel_generation,
             gen::validate_ipc::validate_lesson_result,
+            #[cfg(debug_assertions)]
+            selftest::selftest_mode,
+            #[cfg(debug_assertions)]
+            selftest::selftest_forged_probe,
+            #[cfg(debug_assertions)]
+            selftest::selftest_report,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Feynman");

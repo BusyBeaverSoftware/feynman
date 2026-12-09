@@ -13,6 +13,19 @@ export function readMedia(mediaId: string): Promise<ArrayBuffer> {
   return invoke("read_media", { mediaId });
 }
 
+/**
+ * Opens a file dialog in the backend and copies the chosen file into the course. The webview
+ * never sees a path. `null` when the dialog is cancelled.
+ */
+export function attachProjectFile(activityId: string): Promise<{ mediaId: string; name: string } | null> {
+  return invoke("attach_project_file", { activityId });
+}
+
+/** The text of a `ready` row, or `null` when it is over 200 KB or not UTF-8. */
+export function readMediaText(mediaId: string): Promise<string | null> {
+  return invoke("read_media_text", { mediaId });
+}
+
 /** Makes the row `pending` again and asks for it to be resolved. */
 export function retryMedia(mediaId: string): Promise<void> {
   return invoke("retry_media", { mediaId });

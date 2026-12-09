@@ -1,7 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type EventCallback } from "@tauri-apps/api/event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listLessonMedia, narrateLesson, onMediaUpdated, readMedia, retryMedia } from "./media";
+import {
+  attachProjectFile,
+  listLessonMedia,
+  narrateLesson,
+  onMediaUpdated,
+  readMedia,
+  readMediaText,
+  retryMedia,
+} from "./media";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -16,12 +24,16 @@ describe("media IPC", () => {
     await readMedia("media");
     await retryMedia("media");
     await narrateLesson("lesson");
+    await attachProjectFile("activity");
+    await readMediaText("media");
 
     expect(vi.mocked(invoke).mock.calls).toEqual([
       ["list_lesson_media", { lessonId: "lesson" }],
       ["read_media", { mediaId: "media" }],
       ["retry_media", { mediaId: "media" }],
       ["narrate_lesson", { lessonId: "lesson" }],
+      ["attach_project_file", { activityId: "activity" }],
+      ["read_media_text", { mediaId: "media" }],
     ]);
   });
 

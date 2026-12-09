@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { labSrcdoc } from "virtual:lab-sandbox";
-import { buildSandboxSrcdoc, readSandboxScript, SANDBOX_SCRIPTS } from "./vite-plugin-lab-sandbox";
+import { forgeProbeSrcdoc } from "virtual:lab-sandbox-selftest";
+import { buildSandboxSrcdoc, FORGE_PROBE_SCRIPT, readSandboxScript, SANDBOX_SCRIPTS } from "./vite-plugin-lab-sandbox";
 
 const read = (name: string) => readFileSync(path.join(process.cwd(), "src/labs/sandbox", name), "utf8");
 const template = read("lab.html");
@@ -59,5 +60,31 @@ describe("the sandbox sources", () => {
 
   it("are what `virtual:lab-sandbox` serves", () => {
     expect(labSrcdoc).toBe(buildSandboxSrcdoc(template, boot));
+  });
+});
+
+describe("the forge probe's srcdoc (`virtual:lab-sandbox-selftest`)", () => {
+  const probe = read(FORGE_PROBE_SCRIPT);
+
+  it("is lab.html with forge-probe.boot.js as its only script", () => {
+    expect(forgeProbeSrcdoc).toBe(buildSandboxSrcdoc(template, probe));
+    const scripts = Array.from(forgeProbeSrcdoc.matchAll(/<script>([\s\S]*?)<\/script>/g), (match) => match[1]);
+    expect(scripts).toEqual([probe]);
+  });
+
+  it("carries the hash of forge-probe.boot.js in its CSP, not the hash of the sandbox script", () => {
+    const csp = cspOf(forgeProbeSrcdoc);
+    expect(csp).toContain(`'sha256-${sha256(probe)}'`);
+    expect(csp).not.toContain(sha256(boot));
+    expect(cspOf(labSrcdoc)).not.toContain(sha256(probe));
+  });
+
+  it("has the same CSP as the sandbox apart from the hash", () => {
+    const withoutHash = (srcdoc: string) => cspOf(srcdoc)?.replace(/'sha256-[^']*'/, "HASH");
+    expect(withoutHash(forgeProbeSrcdoc)).toBe(withoutHash(labSrcdoc));
+  });
+
+  it("uses LF line endings", () => {
+    expect(probe).not.toContain("\r");
   });
 });

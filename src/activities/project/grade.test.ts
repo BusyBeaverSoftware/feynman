@@ -69,8 +69,8 @@ describe("gradeProject", () => {
 });
 
 describe("buildRequest", () => {
-  it("carries the brief, deliverables, rubric and each answer, with no reference answer", () => {
-    const request = buildRequest(content, response);
+  it("carries the brief, deliverables, rubric and each answer, with no reference answer", async () => {
+    const request = await buildRequest(content, response);
     expect(request.activityType).toBe("project");
     expect(request.prompt).toContain(content.brief);
     expect(request.prompt).toContain("plan: A written budget plan");
@@ -81,18 +81,38 @@ describe("buildRequest", () => {
       "## A written budget plan\n\nMy plan.\n\n## A script that totals the budget\n\n```python\nprint(1)\n```",
     );
   });
-  it("writes an unanswered text and code deliverable as empty", () => {
-    expect(buildRequest(content, { deliverables: {} }).learnerAnswer).toBe(
+  it("writes an unanswered text and code deliverable as empty", async () => {
+    expect((await buildRequest(content, { deliverables: {} })).learnerAnswer).toBe(
       "## A written budget plan\n\n\n\n## A script that totals the budget\n\n```\n\n```",
     );
   });
-  it("marks a file deliverable as unsupported", () => {
+  describe("a file deliverable", () => {
     const withFile: ProjectContent = {
       ...content,
       deliverables: [{ key: "doc", description: "A file", kind: "file" }],
     };
-    expect(buildRequest(withFile, { deliverables: {} }).learnerAnswer).toBe(
-      "## A file\n\n(file deliverables are not supported yet)",
-    );
+    const attached: ProjectResponse = { deliverables: { doc: { file: { name: "notes.txt", mediaId: "m1" } } } };
+    const answer = async (ctx: Parameters<typeof buildRequest>[2]) =>
+      (await buildRequest(withFile, attached, ctx)).learnerAnswer;
+    const unreadable = "## A file\n\nFile: notes.txt\n(not readable as text; listed by name only)";
+
+    it("puts a readable file's text in a fence under its name", async () => {
+      const readMediaText = vi.fn().mockResolvedValue("hello\nworld");
+      expect(await answer({ readMediaText })).toBe("## A file\n\nFile: notes.txt\n```\nhello\nworld\n```");
+      expect(readMediaText).toHaveBeenCalledWith("m1");
+    });
+    it("lists an unreadable file by name only", async () => {
+      expect(await answer({ readMediaText: () => Promise.resolve(null) })).toBe(unreadable);
+    });
+    it("treats a missing or rejecting reader as unreadable", async () => {
+      expect(await answer({})).toBe(unreadable);
+      expect(await answer(undefined)).toBe(unreadable);
+      expect(await answer({ readMediaText: () => Promise.reject(new Error("gone")) })).toBe(unreadable);
+    });
+    it("says so when no file is attached", async () => {
+      expect((await buildRequest(withFile, { deliverables: {} })).learnerAnswer).toBe(
+        "## A file\n\n(no file attached)",
+      );
+    });
   });
 });

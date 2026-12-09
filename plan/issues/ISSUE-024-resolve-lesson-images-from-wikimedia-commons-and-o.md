@@ -6,7 +6,7 @@ depends_on: [ISSUE-005, ISSUE-002, ISSUE-006, ISSUE-008]
 estimate: L
 labels: [rich-media, feature, media]
 spec_ordinal: 16
-status: todo
+status: done
 github: "#24"
 ---
 

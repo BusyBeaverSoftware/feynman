@@ -61,6 +61,13 @@ export interface Attempt extends NewAttempt {
   attemptNumber: number;
 }
 
+/** A saved, ungraded response; it is never an attempt, and saving an attempt deletes it. */
+export interface Draft {
+  activityId: string;
+  responseJson: unknown;
+  savedAt: string;
+}
+
 export interface ObjectiveMastery {
   courseId: string;
   objectiveKey: string;
