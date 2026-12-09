@@ -39,7 +39,8 @@ const isAnswered = (grade: ItemGrade | undefined) => grade !== undefined && grad
 const toGrade = ({ score, outcome }: { score: number | null; outcome: Outcome }) => ({ score: score ?? 0, outcome });
 
 export function AssessmentBlock({ block, assessmentItem, renderActivity, onSubmitted }: AssessmentBlockProps) {
-  const items = block.activities.flatMap((activity) => assessmentItem(activity) ?? []);
+  const entries = block.activities.map((activity) => ({ activity, item: assessmentItem(activity) }));
+  const items = entries.flatMap(({ item }) => item ?? []);
   // Seeded once, on mount: what happens afterwards is this block's own state.
   const [state, setState] = useState(() => {
     const latest = new Map<string, ItemGrade>(
@@ -81,8 +82,8 @@ export function AssessmentBlock({ block, assessmentItem, renderActivity, onSubmi
   return (
     <section>
       <h2>{block.title}</h2>
-      {block.activities.map((activity) => {
-        const activityId = assessmentItem(activity)?.activityId;
+      {entries.map(({ activity, item }) => {
+        const activityId = item?.activityId;
         return (
           // A new key in each take, so that every card starts again in answering mode.
           <Fragment key={`${activity.key}-${String(state.take)}`}>
