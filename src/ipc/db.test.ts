@@ -22,6 +22,7 @@ describe("database IPC", () => {
     await db.listRecentCourses(5);
     await db.getCourse("course");
     await db.touchCourseOpened("course");
+    await db.addReadingTime("lesson", 1500);
     await db.deleteCourse("course");
     await db.listLessons("course");
     await db.getLesson("lesson");
@@ -41,6 +42,7 @@ describe("database IPC", () => {
       ["list_recent_courses", { limit: 5 }],
       ["get_course", { id: "course" }],
       ["touch_course_opened", { id: "course" }],
+      ["add_reading_time", { lessonId: "lesson", ms: 1500 }],
       ["delete_course", { id: "course" }],
       ["list_lessons", { courseId: "course" }],
       ["get_lesson", { id: "lesson" }],

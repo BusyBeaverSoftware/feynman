@@ -417,3 +417,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - A Rust check (`project_issues`) enforces it on top of the schema: exactly one inline `project` in the final lesson (error at `/blocks`), none in other lessons (error at that activity's `/type`) and none inside an assessment. The usual repair, drop and keep rules apply, so a final lesson that still has no project after one repair is kept and the error logged.
 - The planner is told not to list `project` in `plannedActivityTypes`; a plan that does is still accepted by `check_plan`. A depth-5 plan without `project.brief` stays accepted (#18); the final lesson then gets its project from the course objectives.
 - Lessons already written keep their content; only lessons generated after this change get a project.
+
+## #135 reading time (2026-12-09)
+
+- PLACEHOLDER: `TICK_MS` is 1 s (how often the reader's clock adds time).
+- PLACEHOLDER: `MAX_TICK_MS` is 5 s (the most one tick may add, so a suspended machine or throttled timer adds no large jump).
+- PLACEHOLDER: `FLUSH_MS` is 30 s (how often unsaved reading time is sent to the backend).
+- Closing the app may lose up to the last 30 s of unsaved reading time.

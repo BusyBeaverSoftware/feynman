@@ -435,6 +435,29 @@ mod tests {
     }
 
     #[test]
+    fn study_time_adds_reading_time_of_every_lesson() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let first = create_course(&conn, "a", 3).expect("course").id;
+        let second = create_course(&conn, "b", 3).expect("course").id;
+        let one = insert_lesson(&conn, &first, 5, 0, "L", "planned").expect("lesson").id;
+        let two = insert_lesson(&conn, &second, 0, 0, "L", "planned").expect("lesson").id;
+        let (_, ids) = assessment(&conn, &first, &[("a", Some(1))]);
+        attempt(
+            &conn,
+            &ids[0],
+            1,
+            None,
+            "2026-01-01T00:00:00.000Z",
+            "2026-01-01T00:00:05.000Z",
+        );
+        crate::db::repo_lessons::add_reading_time(&conn, &one, 1_000).expect("read");
+        crate::db::repo_lessons::add_reading_time(&conn, &two, 2_500).expect("read");
+
+        assert_eq!(get_progress(&conn).expect("progress").study_ms, 8_500);
+    }
+
+    #[test]
     fn spend_is_summed_by_provider_with_last_month_in_all_time_only() {
         let db = memory_db();
         let conn = db.conn().expect("lock");

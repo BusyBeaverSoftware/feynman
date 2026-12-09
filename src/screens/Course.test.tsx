@@ -13,6 +13,7 @@ import {
   listObjectiveMastery,
   saveAttempt,
   setObjectiveMastery,
+  addReadingTime,
   touchCourseOpened,
   updateAttemptResult,
 } from "../ipc/db";
@@ -121,6 +122,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getCourse).mockResolvedValue(course);
   vi.mocked(touchCourseOpened).mockResolvedValue();
+  vi.mocked(addReadingTime).mockResolvedValue();
   vi.mocked(listLessons).mockResolvedValue([lessonRow("ready")]);
   vi.mocked(listActivities).mockResolvedValue(rows);
   vi.mocked(listAttempts).mockResolvedValue([]);
