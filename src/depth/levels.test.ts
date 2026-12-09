@@ -3,7 +3,7 @@ import { ACTIVITY_PLUGINS } from "../activities/registry";
 import d2 from "../lesson/fixtures/lesson.d2.json";
 import d3 from "../lesson/fixtures/lesson.d3.json";
 import { lessonSchemaForDepth, type Block, type Lesson } from "../lesson/schema";
-import { checkLesson, countWords, DEPTH_LEVELS } from "./levels";
+import { checkLesson, countWords, DEPTH_LEVELS, REMEDIAL_LEVEL } from "./levels";
 
 const explainer = lessonSchemaForDepth(2).parse(d2);
 
@@ -62,7 +62,7 @@ describe("DEPTH_LEVELS", () => {
       false,
     ],
     [3, "Lesson", lessonTypes, [3, 6], [5, 8], [1500, 3000], [1, 3], 1, [0, 1], false, false],
-    [4, "Mini-course", lessonTypes, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, false],
+    [4, "Mini-course", lessonTypes, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, true],
     [5, "Thorough course", [...lessonTypes, "project"], [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, true],
   ] as const)(
     "holds the spec's values for depth %i",
@@ -183,5 +183,39 @@ describe("countWords", () => {
   it("counts runs of non-space characters", () => {
     expect(countWords("")).toBe(0);
     expect(countWords("  a **b**\n c-d ")).toBe(3);
+  });
+});
+
+describe("REMEDIAL_LEVEL", () => {
+  const activity = ofKind("activity")[0] as Block;
+  const remedial = (activities: number, wordCount: number) =>
+    withBlocks([...Array.from({ length: activities }, () => activity), words(wordCount)]);
+
+  it("is depth 3 with the remedial limits", () => {
+    expect(REMEDIAL_LEVEL).toEqual({
+      ...DEPTH_LEVELS[3],
+      inlineActivities: [3, 5],
+      assessmentItems: [0, 0],
+      wordRange: [600, 1200],
+      workedExamples: [0, 1],
+      labs: [0, 0],
+      maxVideos: 0,
+    });
+  });
+
+  it("accepts 3 activities and 800 words", () => {
+    expect(checkLesson(remedial(3, 800), 3, REMEDIAL_LEVEL)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it("rejects 2 inline activities", () => {
+    expect(checkLesson(remedial(2, 800), 3, REMEDIAL_LEVEL).errors).toEqual([
+      { path: "/blocks", message: "Depth 3 needs 3 to 5 inline activities, not 2." },
+    ]);
+  });
+
+  it("warns about 1,500 words without an error", () => {
+    const result = checkLesson(remedial(3, 1500), 3, REMEDIAL_LEVEL);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([{ path: "/blocks", message: "Depth 3 aims for 600 to 1200 words, not 1500." }]);
   });
 });

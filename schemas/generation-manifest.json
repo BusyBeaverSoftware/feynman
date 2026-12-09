@@ -96,7 +96,7 @@
       "maxVideos": 1,
       "labs": [0, 1],
       "reviewDefault": true,
-      "adaptive": false,
+      "adaptive": true,
       "modules": [1, 1],
       "lessonsPerModule": [3, 6],
       "courseObjectives": [4, 30],

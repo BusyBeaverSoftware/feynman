@@ -9,6 +9,7 @@ import type {
   Lesson,
   NewAttempt,
   ObjectiveMastery,
+  SuggestionDismissal,
   PendingAttempt,
 } from "./types";
 
@@ -77,6 +78,14 @@ export function getDraft(activityId: string): Promise<Draft | null> {
 /** Only the objectives that have any evidence. */
 export function listObjectiveMastery(courseId: string): Promise<ObjectiveMastery[]> {
   return invoke("list_objective_mastery", { courseId });
+}
+
+export function dismissSuggestion(courseId: string, objectiveKey: string, mastery: number): Promise<void> {
+  return invoke("dismiss_suggestion", { courseId, objectiveKey, mastery });
+}
+
+export function listSuggestionDismissals(courseId: string): Promise<SuggestionDismissal[]> {
+  return invoke("list_suggestion_dismissals", { courseId });
 }
 
 export function setObjectiveMastery(

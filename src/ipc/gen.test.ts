@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type EventCallback } from "@tauri-apps/api/event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { REMEDIAL_LEVEL } from "../depth/levels";
 import { defaultSandboxFactory } from "../labs/iframe";
 import tooMany from "../lesson/fixtures/lesson.d2.too-many-activities.json";
 import lesson from "../lesson/fixtures/lesson.d2.json";
@@ -8,6 +9,7 @@ import * as validate from "../lesson/validate";
 import {
   cancelGeneration,
   generateLesson,
+  generateRemedialLesson,
   installLessonValidator,
   onProgress,
   onQuickText,
@@ -43,6 +45,18 @@ describe("generation IPC", () => {
 
     expect(invoke).toHaveBeenCalledWith("generate_lesson", { lessonId: "l1" });
     expect(invoke).toHaveBeenCalledWith("cancel_generation", { courseId: "c1" });
+  });
+
+  it("asks for a remedial lesson with the course, the lesson after which it goes and the objectives", async () => {
+    vi.mocked(invoke).mockResolvedValue("remedial-id");
+
+    await expect(generateRemedialLesson("c1", "l1", ["a", "b"])).resolves.toBe("remedial-id");
+
+    expect(invoke).toHaveBeenCalledWith("generate_remedial_lesson", {
+      courseId: "c1",
+      lessonId: "l1",
+      objectiveKeys: ["a", "b"],
+    });
   });
 
   it("passes the payload of each progress event to the callback", async () => {
@@ -93,7 +107,23 @@ describe("generation IPC", () => {
     await vi.waitFor(() => {
       expect(invoke).toHaveBeenCalledWith("validate_lesson_result", { requestId: "r1", result });
     });
-    expect(withRuntime).toHaveBeenCalledWith(lesson, 2, { createSandbox: defaultSandboxFactory });
+    expect(withRuntime).toHaveBeenCalledWith(lesson, 2, { createSandbox: defaultSandboxFactory }, undefined);
+    withRuntime.mockRestore();
+  });
+
+  it("validates a remedial request as depth 3 with the remedial limits, and any other with its depth", async () => {
+    const withRuntime = vi.spyOn(validate, "validateLessonWithRuntime").mockResolvedValue({ errors: [], warnings: [] });
+    const env = { createSandbox: defaultSandboxFactory };
+
+    await installLessonValidator();
+    emit({ requestId: "r1", depth: 4, profile: "remedial", lesson });
+    emit({ requestId: "r2", depth: 4, lesson });
+
+    await vi.waitFor(() => {
+      expect(withRuntime).toHaveBeenCalledTimes(2);
+    });
+    expect(withRuntime).toHaveBeenNthCalledWith(1, lesson, 3, env, REMEDIAL_LEVEL);
+    expect(withRuntime).toHaveBeenNthCalledWith(2, lesson, 4, env, undefined);
     withRuntime.mockRestore();
   });
 

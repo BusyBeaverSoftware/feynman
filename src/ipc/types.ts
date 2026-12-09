@@ -76,6 +76,12 @@ export interface ObjectiveMastery {
   updatedAt: string;
 }
 
+/** A dismissed suggestion: it returns once the objective's mastery differs from this. */
+export interface SuggestionDismissal {
+  objectiveKey: string;
+  mastery: number;
+}
+
 /** The graded part of an attempt, as written again by an override or a re-grade. */
 export interface AttemptResult {
   resultJson: unknown;

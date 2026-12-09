@@ -82,7 +82,8 @@ async function readLesson(lesson: Lesson, depth: DepthLevel, gradeContext: Grade
   if (lesson.status === "pending" || lesson.status === "generating") return { kind: "generating" };
   if (lesson.status === "failed") return { kind: "failed" };
 
-  const parsed = lessonSchemaForDepth(depth).safeParse(lesson.contentJson);
+  // A remedial lesson is a short depth-3 lesson in any course.
+  const parsed = lessonSchemaForDepth(lesson.kind === "remedial" ? 3 : depth).safeParse(lesson.contentJson);
   if (!parsed.success) return { kind: "unreadable" };
   const saved = await Promise.all(
     (await listActivities(lesson.id)).map(async (row) => {

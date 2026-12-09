@@ -23,6 +23,7 @@ import { getSettings, type AppSettings } from "../ipc/settings";
 import { addReviewCards, setCourseReviewEnabled } from "../ipc/review";
 import type { Activity, Attempt, Course as CourseRow, Lesson, LessonStatus, Media } from "../ipc/types";
 import d2 from "../lesson/fixtures/lesson.d2.json";
+import d3 from "../lesson/fixtures/lesson.d3.json";
 import { Course } from "./Course";
 
 vi.mock("../ipc/db");
@@ -339,6 +340,16 @@ describe("Course", () => {
       renderReader();
       await screen.findByText("Generating the lesson…");
       expect(generateLesson).not.toHaveBeenCalled();
+    });
+
+    it("opens a remedial lesson with the depth-3 schema, which has no assessment", async () => {
+      const blocks = d3.blocks.filter((block) => block.kind !== "assessment" && block.kind !== "video");
+      vi.mocked(getCourse).mockResolvedValue(deep);
+      vi.mocked(listLessons).mockResolvedValue([{ ...lessonRow("ready", { ...d3, blocks }), kind: "remedial" }]);
+      renderReader();
+
+      expect(await screen.findByRole("heading", { name: d3.title })).toBeInTheDocument();
+      expect(screen.queryByText("This lesson cannot be shown")).not.toBeInTheDocument();
     });
 
     it("shows the planning status, then loads the first lesson after the plan is done", async () => {
