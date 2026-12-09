@@ -26,6 +26,15 @@ export type HostToSandbox =
   | { t: "sim-step"; ticks: number }
   | { t: "sim-check"; checks: SimCheck[] };
 
+/** Where a simulation's module failed. */
+export const SIM_ERROR_PHASES = ["load", "init", "step", "draw"] as const;
+export type SimErrorPhase = (typeof SIM_ERROR_PHASES)[number];
+
+/** jsdom, among others, has no ImageBitmap at all, so the check must not assume the global exists. */
+const imageBitmapSchema = z.custom<ImageBitmap>(
+  (value) => typeof ImageBitmap !== "undefined" && value instanceof ImageBitmap,
+);
+
 /** The sandbox runs untrusted code, so everything it sends is parsed with this before it is used. */
 export const sandboxToHostSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("ready") }),
@@ -42,11 +51,30 @@ export const sandboxToHostSchema = z.discriminatedUnion("t", [
     runId: z.string(),
     results: z.array(z.object({ testId: z.string(), passed: z.boolean(), message: z.string().optional() })),
   }),
-  z.object({ t: z.literal("sim-frame"), state: z.unknown() }),
+  // Ends every `sim-step` batch that did not fail. `time` is in simulated seconds.
+  z.object({
+    t: z.literal("sim-frame"),
+    state: z.unknown(),
+    tick: z.number(),
+    time: z.number(),
+    frame: imageBitmapSchema.optional(),
+  }),
+  // `passed` and `atTick` (the first tick it held) cover every tick so far; so do `error` and `errorTick` (the first
+  // throw). A check that does not compile has an `error` and no `errorTick`.
   z.object({
     t: z.literal("sim-check-done"),
-    results: z.array(z.object({ checkId: z.string(), passed: z.boolean() })),
+    results: z.array(
+      z.object({
+        checkId: z.string(),
+        passed: z.boolean(),
+        atTick: z.number().optional(),
+        error: z.string().optional(),
+        errorTick: z.number().optional(),
+      }),
+    ),
   }),
+  // The module failed: the simulation takes no more steps until it is loaded again.
+  z.object({ t: z.literal("sim-error"), phase: z.enum(SIM_ERROR_PHASES), message: z.string(), tick: z.number() }),
 ]);
 
 export type SandboxToHost = z.infer<typeof sandboxToHostSchema>;
