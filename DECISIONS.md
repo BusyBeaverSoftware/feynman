@@ -184,3 +184,10 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **A recent course shows the stored status word** (`planning`, `ready`, `failed`, `archived`) as it is, and is not updated while Home stays open.
 - **The rail is laid out with a few inline styles.** Theme and focus-ring styling are #11.
 - **The plan file stays `status: todo`.** This issue says not to touch it, although #8 left it for this one to close.
+
+## #9 global shortcuts and help overlay (2026-12-08)
+
+- **J or K with focus outside every block goes to the first block.** At the first and last block they stay put. Media blocks, which show nothing yet, are not stops.
+- **H needs focus inside the activity's card.** A block reached with J is outside it, so Tab into the activity first. As J and K do, H does nothing on a radio button or checkbox.
+- **No shortcut acts from inside the help overlay,** which is modal: Tab stays on Close, and Escape or Close dismisses it.
+- **The overlay has only the layout it needs to cover the window.** Theme and focus-ring styling are #11.
