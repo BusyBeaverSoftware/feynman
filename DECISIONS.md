@@ -262,3 +262,15 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **A plan call reports the `Writing` and `Validating` phases.** The caller knows it is planning, so there is no new `Phase` variant.
 - **KaTeX's stylesheet is imported in `main.tsx`**, not `Markdown.tsx`: `npm run gen:schemas` loads the latter in Node, which cannot load CSS.
 - **No .deb rebuild or version bump.** Nothing a user sees changed.
+
+## #24 image pick and storage (#104, 2026-12-08)
+
+- **Values:** a thumbnail over 5 MB (5 × 1024 × 1024 bytes), the API's per-image limit, is dropped. The grader is asked at effort `low`. Up to 4 candidates (#103), 10 results from each source, 20 s per request.
+- **The stored file is the thumbnail,** for Openverse too: `store_url` (the original) is not downloaded.
+- **`remote_url` is the page that describes the image** (`page_url`), not the file's address, so an attribution can link to its source.
+- **`no_match` means the search worked and nothing fits;** every other failure is `network`, so it can be retried. That includes a missing API key, a grader refusal and a disk error: the column allows no other reason.
+- **A thumbnail's `Content-Type` and magic bytes must name the same type** (jpeg, png, gif or webp).
+- **`media://updated` carries the whole row (#102) plus `mediaId`,** which covers the fields #104 lists.
+- **Images are resolved in the generation's own background task,** after it reports Done.
+- **No .deb rebuild or version bump.** The lesson reader shows no images until part 4.
+- **The plan file for ISSUE-024 stays `status: todo`** until part 4.
