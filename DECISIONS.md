@@ -234,3 +234,10 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **H needs focus inside the activity's card.** A block reached with J is outside it, so Tab into the activity first. As J and K do, H does nothing on a radio button or checkbox.
 - **No shortcut acts from inside the help overlay,** which is modal: Tab stays on Close, and Escape or Close dismisses it.
 - **The overlay has only the layout it needs to cover the window.** Theme and focus-ring styling are #11.
+
+## #24 image search (#103, 2026-12-08)
+
+- **PLACEHOLDER: each source is asked for 10 results** (`gsrlimit=10` on Commons, `page_size=10` on Openverse).
+- **`store_url` is the file to download when it is not `thumb_url`.** Commons gives one 1024 px rendition, so it is `None`; Openverse gives its thumbnail and the original.
+- **A Commons failure is returned at once,** without trying Openverse. A 200 response that is not JSON counts as `MediaError::Network`.
+- **Duplicates are found by the file's URL,** treating a resized Commons URL as its original, because Openverse indexes Commons and lists originals.
