@@ -5,3 +5,4 @@ pub mod opus;
 pub mod piper;
 pub mod store;
 pub mod tts;
+pub mod voice;
