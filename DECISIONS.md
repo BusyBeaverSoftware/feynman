@@ -146,3 +146,11 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **PLACEHOLDER: a live step has 2000 ms to answer** before its sandbox is destroyed.
 - **The in-process test sandbox runs the Worker source in `node:vm`**, so that a module that never returns can be interrupted in a test.
 - **No .deb rebuild or version bump.** The plugin is not registered and nothing in the app runs a simulation yet.
+
+## #73 Home screen and left rail (2026-12-08)
+
+- **PLACEHOLDER: Home starts at depth 3 (Lesson).** The issue sets it as a stand-in; the choice is not remembered between visits.
+- **Learn stays disabled until the keyring has answered.** The Settings link appears only once it says there is no key; if it cannot be asked, an alert says so and Learn stays disabled.
+- **A recent course shows the stored status word** (`planning`, `ready`, `failed`, `archived`) as it is, and is not updated while Home stays open.
+- **The rail is laid out with a few inline styles.** Theme and focus-ring styling are #11.
+- **The plan file stays `status: todo`.** This issue says not to touch it, although #8 left it for this one to close.
