@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteSecret, hasSecret, setSecret, type SecretName } from "../ipc/secrets";
 import { getSettings, updateSetting, type AppSettings } from "../ipc/settings";
+import { setThemePreference } from "../theme/theme";
 import { Settings } from "./Settings";
 
 vi.mock("../ipc/secrets");
@@ -189,6 +190,21 @@ describe("Settings", () => {
       await waitFor(() => {
         expect(updateSetting).toHaveBeenCalledWith(key, value);
       });
+    });
+
+    it("applies a saved theme at once, and only once it is saved", async () => {
+      setThemePreference("light");
+      render(<Settings />);
+      const theme = await form("Theme");
+
+      type(theme.getByLabelText("Colour theme"), "dark");
+      expect(document.documentElement.dataset.theme).toBe("light");
+      fireEvent.click(theme.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(document.documentElement.dataset.theme).toBe("dark");
+      });
+      setThemePreference("system");
     });
 
     it("saves every changed key of a section, checkboxes as booleans", async () => {
