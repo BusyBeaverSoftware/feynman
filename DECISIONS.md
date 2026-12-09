@@ -390,3 +390,13 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **`useShortcut` skips events already `defaultPrevented`, and Space on an activation target** (`isActivationTarget`). Flashcards Flip and ordering lift/drop keep Space; a focused button is clicked once.
 - **"Reading block i of n" counts narration rows,** not all lesson blocks. When paused part-way it keeps that text.
 - **Version bump, `make deb` and the manual `.deb` and offline checks are outstanding, waiting on the owner.** Do not bump on this branch: `scripts/bump-version.sh` makes its own commit, and #105 (4e47f50) already bumps to 0.2.0. Run it on main after merge. Outstanding: .deb under 80 MB; `dpkg -c` lists executable `usr/lib/feynman/piper/piper` and no `.onnx`; after install a new depth-2 lesson's narration becomes ready unaided; offline, narration plays, highlight follows and Space toggles; one file ≤ 0.3 MB/min; Ogg Opus plays from a blob URL in WebKitGTK, and `play()` is allowed after `await readMedia`. Then set ISSUE-028 to `done` (it stays `todo` until then).
+
+## #26 generated images
+
+- PLACEHOLDER: `IMAGE_USD_PER_IMAGE` is $0.08 (`ai/pricing.rs`) for every image model. The model is user-configured and the spec names no price; each generated image writes one `cost_events` row (provider `imagegen`, purpose `image`, units 1, zero tokens).
+- PLACEHOLDER: the OpenAI Images client times out after 120 s (generation is slower than the 20 s search timeout).
+- Generation runs only when the search worked and found nothing (`NoMatch`), the request is `illustrative` with `allowGenerated: true`, and `media.imageModel` is non-blank. A search or grader error stays a retryable `network` failure and never reaches the image API.
+- No image key stored (`Ok(None)`) keeps `no_match`, so the "No suitable licensed image found" placeholder shows. An API failure or a response that is not png/jpeg/gif/webp is `network`, so Retry is offered; Retry on a `no_match` row searches again and may generate (and pay for) another image.
+- Generated rows have `source = "imagegen"` and no licence, attribution or remote URL; `ImageBlock` shows only "AI-generated illustration" for them.
+- Out of scope, as the issue says: images in `estimate_cost` and the expensive-generation confirmation.
+- Not verified: a real OpenAI call (needs a key). The version bump and `make deb` are left for after merge, as in #115.

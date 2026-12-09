@@ -43,9 +43,12 @@ function useImageUrl(media: Media | undefined): { url?: string; failed: boolean 
 export function ImageBlock({ block, media, onRetry }: ImageBlockProps) {
   const { alt } = block.request;
   const { url, failed } = useImageUrl(media);
-  const credit = [media?.attribution, media?.license]
-    .filter((part) => part !== undefined && part !== null && part !== "")
-    .join(" · ");
+  const credit =
+    media?.source === "imagegen"
+      ? "AI-generated illustration"
+      : [media?.attribution, media?.license]
+          .filter((part) => part !== undefined && part !== null && part !== "")
+          .join(" · ");
 
   if (media?.status === "ready" && !failed) {
     if (url === undefined) return <div className="image-placeholder" role="status" aria-busy="true" />;

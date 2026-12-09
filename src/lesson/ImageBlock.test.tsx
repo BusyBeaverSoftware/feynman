@@ -46,6 +46,20 @@ afterEach(() => {
 });
 
 describe("ImageBlock", () => {
+  it("labels a generated image as AI-generated and shows no licence", async () => {
+    render(
+      <ImageBlock
+        block={block}
+        media={row({ status: "ready", source: "imagegen", attribution: "ignored", license: "ignored" })}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    await screen.findByRole("img", { name: "A honeybee, side on" });
+    expect(screen.getByText("AI-generated illustration")).toBeInTheDocument();
+    expect(screen.queryByText(/ignored/)).not.toBeInTheDocument();
+  });
+
   it("shows a ready image with its attribution and licence", async () => {
     render(
       <ImageBlock

@@ -4,14 +4,17 @@
 
 use std::sync::Arc;
 
+use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use super::commands::MediaResolver;
 use super::http::MediaHttp;
+use super::imagegen::ImageGenerator;
 use super::{search, store, verify, Candidate};
-use crate::ai::{base64, AiClient, ImageInput, Role};
+use crate::ai::{base64, pricing, AiClient, ImageInput, Role, Usage};
 use crate::db::commands::with_conn;
+use crate::db::repo_cost;
 use crate::db::repo_media::{self, Media};
 use crate::db::{Db, DbError};
 use crate::settings;
@@ -149,29 +152,103 @@ async fn choose(db: &Db, ai: &dyn AiClient, http: &MediaHttp, media: &Media) -> 
     best.map(|index| thumbs.swap_remove(index)).ok_or(Failure::NoMatch)
 }
 
-/// Stores the thumbnail and marks the row `ready`.
-fn save(db: &Db, media_id: &str, thumb: &Thumb) -> Result<(), DbError> {
+/// Where a stored image came from; `None` fields are left empty on the row.
+struct Origin<'a> {
+    page_url: Option<&'a str>,
+    source: &'a str,
+    license: Option<&'a str>,
+    attribution: Option<&'a str>,
+}
+
+/// Stores `bytes` and marks the row `ready`, then runs `also` under the same lock.
+fn store_ready(
+    db: &Db,
+    media_id: &str,
+    (bytes, mime, ext): (&[u8], &str, &str),
+    origin: &Origin<'_>,
+    also: impl FnOnce(&Connection) -> Result<(), DbError>,
+) -> Result<(), DbError> {
     // Locked from the check to the update, so the course cannot be deleted in between and leave a
     // file behind.
     let conn = db.conn()?;
     let media = repo_media::get(&conn, media_id)?;
-    let stored = store::store(db.data_dir(), &media.course_id, &thumb.bytes, thumb.ext)?;
+    let stored = store::store(db.data_dir(), &media.course_id, bytes, ext)?;
     repo_media::set_ready(
         &conn,
         media_id,
         &stored.local_path,
         &stored.sha256,
-        thumb.mime,
-        Some(&thumb.candidate.page_url),
-        Some(thumb.candidate.source),
-        Some(&thumb.candidate.license),
-        Some(&thumb.candidate.attribution),
-    )
+        mime,
+        origin.page_url,
+        Some(origin.source),
+        origin.license,
+        origin.attribution,
+    )?;
+    also(&conn)
+}
+
+/// Stores the thumbnail and marks the row `ready`.
+fn save(db: &Db, media_id: &str, thumb: &Thumb) -> Result<(), DbError> {
+    let origin = Origin {
+        page_url: Some(&thumb.candidate.page_url),
+        source: thumb.candidate.source,
+        license: Some(&thumb.candidate.license),
+        attribution: Some(&thumb.candidate.attribution),
+    };
+    store_ready(db, media_id, (&thumb.bytes, thumb.mime, thumb.ext), &origin, |_| Ok(()))
+}
+
+/// What to do when no web image fits: an illustrative request that allows it gets a generated
+/// image. Everything else, and anything that cannot generate, stays a `NoMatch`.
+async fn generate(db: &Db, generator: &dyn ImageGenerator, media: &Media) -> Result<(), Failure> {
+    let request = &media.request_json;
+    let allowed = request["purpose"] == "illustrative" && request["allowGenerated"] == true;
+    let (true, Some(alt)) = (allowed, request["alt"].as_str()) else {
+        return Err(Failure::NoMatch);
+    };
+    // The lock is released when this returns, before the call.
+    let model = with_conn(db, |conn| {
+        settings::load(conn).map(|settings| settings.media_image_model)
+    })
+    .map_err(Failure::Error)?;
+    let model = model.trim();
+    if model.is_empty() {
+        return Err(Failure::NoMatch);
+    }
+    let Some(image) = generator.generate(model, alt).await.map_err(Failure::error)? else {
+        return Err(Failure::NoMatch);
+    };
+    let (mime, ext) = image_type(&image.bytes).ok_or_else(|| Failure::error("the generated image is not an image"))?;
+    let origin = Origin {
+        page_url: None,
+        source: "imagegen",
+        license: None,
+        attribution: None,
+    };
+    store_ready(db, &media.id, (&image.bytes, mime, ext), &origin, |conn| {
+        repo_cost::insert_cost_event(
+            conn,
+            "imagegen",
+            model,
+            "image",
+            &Usage::default(),
+            Some(1),
+            pricing::image_usd(model),
+        )
+    })
+    .map_err(Failure::error)
 }
 
 /// Resolves one image row and reports how it ended. A row of another kind is left alone. A row
 /// that is gone, because its course was deleted, is only printed.
-pub async fn resolve_image(db: &Db, ai: &dyn AiClient, http: &MediaHttp, media_id: &str, emit: &Emit<'_>) {
+pub async fn resolve_image(
+    db: &Db,
+    ai: &dyn AiClient,
+    http: &MediaHttp,
+    generator: &dyn ImageGenerator,
+    media_id: &str,
+    emit: &Emit<'_>,
+) {
     let media = match with_conn(db, |conn| repo_media::get(conn, media_id)) {
         Ok(media) if media.kind == "image" => media,
         Ok(_) => return,
@@ -179,6 +256,8 @@ pub async fn resolve_image(db: &Db, ai: &dyn AiClient, http: &MediaHttp, media_i
     };
     let result = match choose(db, ai, http, &media).await {
         Ok(thumb) => save(db, media_id, &thumb).map_err(Failure::error),
+        // Generation is only for a search that worked and found nothing, not for an error.
+        Err(Failure::NoMatch) => generate(db, generator, &media).await,
         Err(failure) => Err(failure),
     };
     let updated = with_conn(db, |conn| {
@@ -198,7 +277,14 @@ pub async fn resolve_image(db: &Db, ai: &dyn AiClient, http: &MediaHttp, media_i
 }
 
 /// Resolves a lesson's `pending` image rows one after another.
-pub async fn resolve_lesson_images(db: &Db, ai: &dyn AiClient, http: &MediaHttp, lesson_id: &str, emit: &Emit<'_>) {
+pub async fn resolve_lesson_images(
+    db: &Db,
+    ai: &dyn AiClient,
+    http: &MediaHttp,
+    generator: &dyn ImageGenerator,
+    lesson_id: &str,
+    emit: &Emit<'_>,
+) {
     let media = match with_conn(db, |conn| repo_media::list_for_lesson(conn, lesson_id)) {
         Ok(media) => media,
         Err(error) => return eprintln!("feynman: media of lesson {lesson_id} not resolved: {error}"),
@@ -207,7 +293,7 @@ pub async fn resolve_lesson_images(db: &Db, ai: &dyn AiClient, http: &MediaHttp,
         .iter()
         .filter(|media| media.kind == "image" && media.status == "pending");
     for media in pending {
-        resolve_image(db, ai, http, &media.id, emit).await;
+        resolve_image(db, ai, http, generator, &media.id, emit).await;
     }
 }
 
@@ -217,6 +303,7 @@ pub struct ImageResolver {
     pub db: Db,
     pub ai: Arc<dyn AiClient>,
     pub http: MediaHttp,
+    pub imagegen: Arc<dyn ImageGenerator>,
     pub emit: Arc<Emit<'static>>,
 }
 
@@ -225,8 +312,14 @@ impl MediaResolver for ImageResolver {
         let resolver = self.clone();
         let media_id = media_id.to_owned();
         tauri::async_runtime::spawn(async move {
-            let ImageResolver { db, ai, http, emit } = resolver;
-            resolve_image(&db, &*ai, &http, &media_id, &*emit).await;
+            let ImageResolver {
+                db,
+                ai,
+                http,
+                imagegen,
+                emit,
+            } = resolver;
+            resolve_image(&db, &*ai, &http, &*imagegen, &media_id, &*emit).await;
         });
     }
 }
@@ -244,6 +337,7 @@ pub(crate) mod tests {
     use crate::db::repo_media::tests::lesson;
     use crate::db::test_support::TempDir;
     use crate::db::{repo_courses, repo_lessons};
+    use crate::media::imagegen::FakeGenerator;
 
     pub(crate) const PNG: &[u8] = b"\x89PNG\r\n\x1a\nfirst";
     const JPEG: &[u8] = b"\xff\xd8\xffsecond";
@@ -341,12 +435,47 @@ pub(crate) mod tests {
             repo_media::get(&self.db.conn().expect("lock"), &self.media_id).expect("row")
         }
 
-        /// Resolves the row and returns the events.
+        /// Resolves the row, with no image key stored, and returns the events.
         async fn resolve(&self, client: &RecordedClient, server: &MockServer) -> Vec<MediaUpdated> {
+            self.resolve_with(client, server, &FakeGenerator::unconfigured()).await
+        }
+
+        async fn resolve_with(
+            &self,
+            client: &RecordedClient,
+            server: &MockServer,
+            generator: &FakeGenerator,
+        ) -> Vec<MediaUpdated> {
             let events = Mutex::new(Vec::new());
             let emit = |update| events.lock().expect("lock").push(update);
-            resolve_image(&self.db, client, &http(server), &self.media_id, &emit).await;
+            resolve_image(&self.db, client, &http(server), generator, &self.media_id, &emit).await;
             events.into_inner().expect("events")
+        }
+
+        /// A setup whose row has `request`, with `media.imageModel` set to `model`.
+        fn with_request(request: &Value, model: &str) -> Self {
+            let setup = Self::new();
+            let conn = setup.db.conn().expect("lock");
+            conn.execute(
+                "UPDATE media SET request_json = ?2 WHERE id = ?1",
+                rusqlite::params![setup.media_id, request.to_string()],
+            )
+            .expect("request");
+            settings::update(&conn, "media.imageModel", &json!(model)).expect("model");
+            drop(conn);
+            setup
+        }
+
+        fn cost_events(&self) -> Vec<(String, String, Option<i64>, f64)> {
+            let conn = self.db.conn().expect("lock");
+            let mut statement = conn
+                .prepare("SELECT provider, model, units, usd FROM cost_events")
+                .expect("statement");
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+                .expect("query")
+                .map(|row| row.expect("row"))
+                .collect()
         }
 
         fn assert_failed(&self, failure: &str) {
@@ -553,9 +682,144 @@ pub(crate) mod tests {
         let emit = |update: MediaUpdated| events.lock().expect("lock").push(update.media_id);
 
         let client = RecordedClient::default();
-        resolve_lesson_images(&setup.db, &client, &http(&server), &setup.lesson_id, &emit).await;
-        resolve_image(&setup.db, &client, &http(&server), &narration, &emit).await;
+        let generator = FakeGenerator::unconfigured();
+        resolve_lesson_images(&setup.db, &client, &http(&server), &generator, &setup.lesson_id, &emit).await;
+        resolve_image(&setup.db, &client, &http(&server), &generator, &narration, &emit).await;
 
         assert_eq!(*events.lock().expect("lock"), [setup.media_id.clone(), second]);
+    }
+
+    fn illustrative(allow_generated: bool) -> Value {
+        json!({"query": "red fox", "alt": "A red fox", "purpose": "illustrative", "allowGenerated": allow_generated})
+    }
+
+    #[tokio::test]
+    async fn an_illustrative_request_with_no_match_gets_a_generated_image() {
+        let server = serve(Vec::new()).await;
+        let setup = Setup::with_request(&illustrative(true), "gpt-image-1");
+        let generator = FakeGenerator::returning(PNG);
+
+        let events = setup
+            .resolve_with(&RecordedClient::default(), &server, &generator)
+            .await;
+
+        assert_eq!(generator.calls(), [("gpt-image-1".to_owned(), "A red fox".to_owned())]);
+        let media = setup.media();
+        assert_eq!((media.status.as_str(), media.failure), ("ready", None));
+        assert_eq!(media.source.as_deref(), Some("imagegen"));
+        assert_eq!(media.mime.as_deref(), Some("image/png"));
+        assert_eq!((media.license, media.attribution, media.remote_url), (None, None, None));
+        let path = setup.dir.0.join(media.local_path.expect("path"));
+        assert_eq!(std::fs::read(path).expect("file"), PNG);
+        assert_eq!(
+            setup.cost_events(),
+            [(
+                "imagegen".to_owned(),
+                "gpt-image-1".to_owned(),
+                Some(1),
+                pricing::image_usd("gpt-image-1")
+            )]
+        );
+        assert_eq!(events[0].media.status, "ready");
+    }
+
+    #[tokio::test]
+    async fn a_pick_of_none_also_falls_back_to_a_generated_image() {
+        let server = serve(vec![image(PNG, "image/png")]).await;
+        let setup = Setup::with_request(&illustrative(true), "gpt-image-1");
+        let generator = FakeGenerator::returning(JPEG);
+
+        setup
+            .resolve_with(&RecordedClient::new([answer(&Value::Null)]), &server, &generator)
+            .await;
+
+        assert_eq!(setup.media().source.as_deref(), Some("imagegen"));
+        assert_eq!(generator.calls().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn requests_that_may_not_be_generated_never_call_the_generator() {
+        let factual = json!({"query": "red fox", "alt": "A red fox", "purpose": "factual", "allowGenerated": true});
+        for (request, model) in [
+            (factual, "gpt-image-1"),
+            (illustrative(false), "gpt-image-1"),
+            (illustrative(true), ""),
+            (illustrative(true), "  "),
+        ] {
+            let server = serve(Vec::new()).await;
+            let setup = Setup::with_request(&request, model);
+            let generator = FakeGenerator::returning(PNG);
+
+            setup
+                .resolve_with(&RecordedClient::default(), &server, &generator)
+                .await;
+
+            assert!(generator.calls().is_empty(), "{request} {model:?}");
+            setup.assert_failed("no_match");
+            assert!(setup.cost_events().is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn with_no_image_key_the_row_stays_no_match() {
+        let server = serve(Vec::new()).await;
+        let setup = Setup::with_request(&illustrative(true), "gpt-image-1");
+        let generator = FakeGenerator::unconfigured();
+
+        setup
+            .resolve_with(&RecordedClient::default(), &server, &generator)
+            .await;
+
+        assert_eq!(generator.calls().len(), 1);
+        setup.assert_failed("no_match");
+        assert!(setup.cost_events().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_failed_image_call_is_a_retryable_network_failure_that_leaves_the_lesson_ready() {
+        let server = serve(Vec::new()).await;
+        let setup = Setup::with_request(&illustrative(true), "gpt-image-1");
+        let generator = FakeGenerator::failing("boom");
+
+        let events = setup
+            .resolve_with(&RecordedClient::default(), &server, &generator)
+            .await;
+
+        setup.assert_failed("network");
+        assert_eq!(events.len(), 1);
+        assert!(setup.cost_events().is_empty());
+    }
+
+    #[tokio::test]
+    async fn bytes_that_are_not_an_image_are_a_network_failure_and_cost_nothing() {
+        let server = serve(Vec::new()).await;
+        let setup = Setup::with_request(&illustrative(true), "gpt-image-1");
+
+        setup
+            .resolve_with(
+                &RecordedClient::default(),
+                &server,
+                &FakeGenerator::returning(b"<html>"),
+            )
+            .await;
+
+        setup.assert_failed("network");
+        assert!(setup.cost_events().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_search_error_does_not_fall_back_to_generation() {
+        let server = MockServer::start().await;
+        mount(&server, "/w/api.php", ResponseTemplate::new(500)).await;
+        mount(&server, "/v1/images/", ResponseTemplate::new(500)).await;
+        let setup = Setup::with_request(&illustrative(true), "gpt-image-1");
+        let generator = FakeGenerator::returning(PNG);
+
+        setup
+            .resolve_with(&RecordedClient::default(), &server, &generator)
+            .await;
+
+        assert!(generator.calls().is_empty());
+        setup.assert_failed("network");
     }
 }
