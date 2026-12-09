@@ -1,0 +1,108 @@
+{
+  "batchcomplete": true,
+  "continue": { "gsroffset": 10, "continue": "gsroffset||" },
+  "query": {
+    "pages": [
+      {
+        "pageid": 103,
+        "ns": 6,
+        "title": "File:Fox tracks.webp",
+        "index": 5,
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Fox_tracks.webp/1024px-Fox_tracks.webp",
+            "thumbwidth": 1024,
+            "thumbheight": 768,
+            "url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/Fox_tracks.webp",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Fox_tracks.webp",
+            "mime": "image/webp",
+            "extmetadata": {
+              "LicenseShortName": { "value": "Public domain", "source": "commons-desc-page" },
+              "Credit": { "value": "Own work", "source": "commons-desc-page" }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 101,
+        "ns": 6,
+        "title": "File:Red fox in snow.jpg",
+        "index": 1,
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Red_fox_in_snow.jpg/1024px-Red_fox_in_snow.jpg",
+            "thumbwidth": 1024,
+            "thumbheight": 683,
+            "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Red_fox_in_snow.jpg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Red_fox_in_snow.jpg",
+            "mime": "image/jpeg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY-SA 4.0", "source": "commons-desc-page" },
+              "Artist": {
+                "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane\" title=\"User:Jane\">Jane Doe</a> &amp; <span class=\"fn\">Sam Roe</span>\n",
+                "source": "commons-desc-page"
+              },
+              "Credit": { "value": "Own work", "source": "commons-desc-page" }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 104,
+        "ns": 6,
+        "title": "File:Unlicensed fox.jpg",
+        "index": 2,
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Unlicensed_fox.jpg/1024px-Unlicensed_fox.jpg",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/d/de/Unlicensed_fox.jpg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Unlicensed_fox.jpg",
+            "mime": "image/jpeg",
+            "extmetadata": {
+              "Artist": { "value": "Someone", "source": "commons-desc-page" }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 105,
+        "ns": 6,
+        "title": "File:Fox call.ogg",
+        "index": 3,
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Fox_call.ogg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Fox_call.ogg",
+            "mime": "application/ogg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC0", "source": "commons-desc-page" }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 102,
+        "ns": 6,
+        "title": "File:Fox skull diagram.png",
+        "index": 4,
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Fox_skull_diagram.png/1024px-Fox_skull_diagram.png",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Fox_skull_diagram.png",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Fox_skull_diagram.png",
+            "mime": "image/png",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY 3.0", "source": "commons-desc-page" },
+              "Artist": { "value": "A. Naturalist", "source": "commons-desc-page" }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
