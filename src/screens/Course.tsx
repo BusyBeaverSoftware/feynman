@@ -14,11 +14,13 @@ import { UnknownActivity } from "../activities/core/UnknownActivity";
 import { getPlugin } from "../activities/registry";
 import {
   getCourse,
+  getDraft,
   getLesson,
   listActivities,
   listAttempts,
   listLessons,
   saveAttempt,
+  saveDraft,
   touchCourseOpened,
   updateAttemptResult,
 } from "../ipc/db";
@@ -26,7 +28,7 @@ import { onProgress, type GenerationProgress } from "../ipc/gen";
 import { createGradeContext } from "../ipc/grading";
 import { listLessonMedia, onMediaUpdated, retryMedia } from "../ipc/media";
 import { setCourseReviewEnabled } from "../ipc/review";
-import type { Activity, Attempt, Course as CourseRow, Lesson, Media } from "../ipc/types";
+import type { Activity, Attempt, Course as CourseRow, Draft, Lesson, Media } from "../ipc/types";
 import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
 import { LessonView } from "../lesson/LessonView";
 import { NarrationBar } from "../lesson/NarrationBar";
@@ -43,6 +45,7 @@ const t = en.course;
 interface SavedActivity {
   row: Activity;
   attempts: Attempt[]; // first to latest
+  draft: Draft | null;
 }
 
 type Shown =
@@ -73,7 +76,10 @@ async function readLesson(lesson: Lesson, depth: DepthLevel, gradeContext: Grade
   const parsed = lessonSchemaForDepth(depth).safeParse(lesson.contentJson);
   if (!parsed.success) return { kind: "unreadable" };
   const saved = await Promise.all(
-    (await listActivities(lesson.id)).map(async (row) => ({ row, attempts: await listAttempts(row.id) })),
+    (await listActivities(lesson.id)).map(async (row) => {
+      const [attempts, draft] = await Promise.all([listAttempts(row.id), getDraft(row.id)]);
+      return { row, attempts, draft };
+    }),
   );
   const activities = new Map(saved.map((activity) => [activity.row.key, activity]));
   return { kind: "ready", lessonId: lesson.id, content: parsed.data, activities, gradeContext };
@@ -314,7 +320,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
   ) {
     const saved = activities.get(activity.key);
     if (!saved) return <UnknownActivity prompt={activity.prompt} explanation={activity.explanation} />;
-    const { row, attempts } = saved;
+    const { row, attempts, draft } = saved;
     // A retaken card starts in answering mode.
     const last = take === undefined || take.take === 0 ? attempts.at(-1) : undefined;
     // The backend saved the validated activity; the card parses it again with the plugin's schema.
@@ -328,6 +334,11 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
           // resultJson is the GradeResult this app wrote.
           last && { response: last.responseJson, result: last.resultJson as GradeResult, hintsUsed: last.hintsUsed }
         }
+        // A retaken card starts fresh, as it does for `last`.
+        draft={take === undefined || take.take === 0 ? draft?.responseJson : undefined}
+        onSaveDraft={async (response) => {
+          await saveDraft(row.id, response);
+        }}
         gradeContext={gradeContext}
         askConfidence={false} // PLACEHOLDER: the spec names no setting for the confidence prompt
         onAttempt={(envelope, result) => save(content.objectiveKeys, envelope, result, take)}
