@@ -1,6 +1,7 @@
 // The host side of the lab sandbox (spec: Platform & Stack » Lab runtimes and sandboxing): run ids, output
 // collection, timeouts, and replacing a sandbox that stops answering.
 import { sandboxToHostSchema, type HostToSandbox, type LabRuntime, type LabTest, type SandboxToHost } from "./protocol";
+import { transpileTypeScript } from "./transpile";
 
 export const DEFAULT_RUN_TIMEOUT_MS = 5000;
 export const DEFAULT_TEST_TIMEOUT_MS = 10000;
@@ -127,52 +128,83 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
   }
 
   /** Runs calls one at a time, in the order they were made. */
-  function enqueue<T>(call: Exchange<T>): Promise<T> {
+  function enqueue<T>(job: () => Promise<T>): Promise<T> {
     if (disposed) return Promise.reject(disposedError());
     return new Promise<T>((resolve, reject) => {
       pending.add(reject);
       queue = queue.then(() => {
         if (disposed) return undefined;
-        return exchange(call)
+        return job()
           .then(resolve, reject)
           .finally(() => pending.delete(reject));
       });
     });
   }
 
+  /**
+   * Queues one exchange of `code` as the sandbox is to run it: TypeScript is transpiled first, and `rejected` answers
+   * for code that does not parse, without the sandbox. Transpiling inside the queued job keeps the call order.
+   */
+  function enqueueCode<T>(
+    runtime: LabRuntime,
+    code: { files: Record<string, string>; tests: LabTest[] },
+    call: (files: Record<string, string>, tests: LabTest[]) => Exchange<T>,
+    rejected: (error: string) => T,
+  ): Promise<T> {
+    return enqueue(async () => {
+      if (runtime !== "typescript") return exchange(call(code.files, code.tests));
+      const transpiled = await transpileTypeScript(code.files, code.tests);
+      if (disposed) throw disposedError(); // or the exchange would create a sandbox nothing destroys
+      if (!transpiled.ok) return rejected(transpiled.error);
+      return exchange(call(transpiled.files, transpiled.tests));
+    });
+  }
+
   return {
     run({ runtime, files, setup, entry, stdin, timeoutMs = DEFAULT_RUN_TIMEOUT_MS, onOutput }) {
       const output = { stdout: "", stderr: "" };
-      return enqueue<LabRunResult>({
-        load: { t: "load", runtime, files, setup },
-        command: (runId) => ({ t: "run", runId, entry, stdin, timeoutMs }),
-        timeoutMs,
-        receive(msg, runId) {
-          if (!("runId" in msg) || msg.runId !== runId) return undefined;
-          if (msg.t === "stdout" || msg.t === "stderr") {
-            output[msg.t] += msg.chunk;
-            onOutput?.(msg.t, msg.chunk);
-          }
-          if (msg.t !== "run-done") return undefined;
-          const { exitOk, durationMs, error } = msg;
-          return { ...output, exitOk, timedOut: error === "timeout", durationMs, error };
+      return enqueueCode<LabRunResult>(
+        runtime,
+        { files, tests: [] },
+        (code) => ({
+          load: { t: "load", runtime, files: code, setup },
+          command: (runId) => ({ t: "run", runId, entry, stdin, timeoutMs }),
+          timeoutMs,
+          receive(msg, runId) {
+            if (!("runId" in msg) || msg.runId !== runId) return undefined;
+            if (msg.t === "stdout" || msg.t === "stderr") {
+              output[msg.t] += msg.chunk;
+              onOutput?.(msg.t, msg.chunk);
+            }
+            if (msg.t !== "run-done") return undefined;
+            const { exitOk, durationMs, error } = msg;
+            return { ...output, exitOk, timedOut: error === "timeout", durationMs, error };
+          },
+          expired: (durationMs) => ({ ...output, exitOk: false, timedOut: true, durationMs, error: "timeout" }),
+        }),
+        (error) => {
+          const stderr = `${error}\n`;
+          onOutput?.("stderr", stderr);
+          return { stdout: "", stderr, exitOk: false, timedOut: false, durationMs: 0, error };
         },
-        expired: (durationMs) => ({ ...output, exitOk: false, timedOut: true, durationMs, error: "timeout" }),
-      });
+      );
     },
 
     test({ runtime, files, setup, tests, timeoutMs = DEFAULT_TEST_TIMEOUT_MS }) {
-      return enqueue<LabTestResult>({
-        load: { t: "load", runtime, files, setup },
-        command: (runId) => ({ t: "test", runId, tests, timeoutMs }),
-        timeoutMs,
-        receive: (msg, runId) =>
-          msg.t === "test-done" && msg.runId === runId ? { results: msg.results, timedOut: false } : undefined,
-        expired: () => ({
-          results: tests.map(({ testId }) => ({ testId, passed: false, message: "timed out" })),
-          timedOut: true,
+      const failAll = (message: string) => tests.map(({ testId }) => ({ testId, passed: false, message }));
+      return enqueueCode<LabTestResult>(
+        runtime,
+        { files, tests },
+        (code, codeTests) => ({
+          load: { t: "load", runtime, files: code, setup },
+          command: (runId) => ({ t: "test", runId, tests: codeTests, timeoutMs }),
+          timeoutMs,
+          receive: (msg, runId) =>
+            msg.t === "test-done" && msg.runId === runId ? { results: msg.results, timedOut: false } : undefined,
+          expired: () => ({ results: failAll("timed out"), timedOut: true }),
         }),
-      });
+        (error) => ({ results: failAll(error), timedOut: false }),
+      );
     },
 
     dispose() {

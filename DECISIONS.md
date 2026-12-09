@@ -85,6 +85,28 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **The matching verdict and the hidden "matched with" text show item text as written**, Markdown marks included. The issue makes the verdict plain app text.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet, so nothing a user sees changed.
 
+## #35 JavaScript and TypeScript lab runtime (2026-12-08)
+
+The first six bullets are rules that #37's generation guide must state.
+
+- **Lab files are scripts in one scope.** Run joins the other files in path order, then the entry. `import` and `export` are not supported and fail as a SyntaxError.
+- **Tests join all files in plain path order.** The `test` message names no entry and the protocol is unchanged, so a lab whose files use each other at top level must sort them in dependency order.
+- **`stdin` is a global string** (empty when there is none), and `console` has only `log`, `info`, `debug` (stdout), `warn` and `error` (stderr). Arguments are joined with a space; non-strings are written as JSON where possible.
+- **Work still scheduled when the code finishes is lost** (timers, promises nobody awaits): boot.js terminates the Worker on `run-done`. Top-level `await` is waited for.
+- **Each test runs in a fresh scope in one Worker.** A `stdout` failure says only `stdout did not match`, so hidden tests do not leak the expected text. Output from tests is not shown.
+- **`setup` is ignored** for JavaScript and TypeScript; it is the SQL seed (#34).
+- **TypeScript is transpiled on the host**, because the sandbox cannot load app assets. A file or test that does not parse fails the whole call without reaching the sandbox. Types are not checked.
+- **Transpiling happens inside the host's queued call, not before it**, so a TypeScript call cannot be overtaken by a later one while sucrase loads.
+- **No .deb rebuild or version bump.** Nothing in the app creates a lab sandbox yet.
+
+## #6 generation orchestrator (2026-12-08)
+
+- **PLACEHOLDER: the webview has 30 s to answer `gen://validate`.** The issue sets it as a stand-in; the check itself should take milliseconds.
+- **The query is trimmed before it is checked and stored**, so a blank one counts as empty. The 500 limit counts characters, not bytes.
+- **A `failed` progress event has `pct` 100.** The issue gives no figure; the run is over.
+- **The lesson row keeps the query as its title.** Only the course takes the generated title, as the issue lists the writes.
+- **A lesson that cannot be saved is a failed generation.** The save is one transaction, so no content or activities are left behind.
+- **No .deb rebuild or version bump.** No screen starts a generation yet (#8), so nothing a user sees changed.
 ## #39 AI grading and learner override (2026-12-08)
 
 - **`GradeResult.canDispute` is added to the spec'd contract.** The shell must offer Disagree for the unchecked short answer, whose grader is `deterministic`.
@@ -102,3 +124,22 @@ Product and design decisions live in spec.md; this log holds the calls an agent 
 - **With no forbidden terms, the plainness criterion asks for plain words and defined technical terms**, since there is no list to give the grader.
 - **A jargon phrase is found even when the response breaks it across lines.** Any run of whitespace matches the spaces in a term.
 - **No .deb rebuild or version bump.** The app shell does not mount any activity yet.
+## #38 simulation-lab runtime (2026-12-08)
+
+Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are for the View and registration, in #88.
+
+1. **Frames are drawn in the Worker** on an `OffscreenCanvas` and sent out with `sim-frame` as an `ImageBitmap`; the sandbox iframe stays hidden. Without `OffscreenCanvas`, frames carry no bitmap and the simulation still runs.
+2. **The `sim-*` protocol gains fields:** `sim-frame` has `tick`, `time` and `frame?`; check results have `atTick?`, `error?` and `errorTick?` (the tick of the first throw, which validation reports); `sim-error` is new.
+3. **Messages:** `load` carries the module as `model.js` and `{dt}` as `setup`; the first `sim-set` calls `init`; `sim-step` runs that many ticks, evaluates every check after each, then draws once.
+4. **Validation also fails when `draw` throws**, which is stricter than the acceptance criteria. It only draws where `OffscreenCanvas` exists.
+5. **300 headless ticks get 5000 ms.** Taking longer fails validation.
+6. **Reset re-runs `init` with the current slider values.** Completed tasks stay ticked (#88).
+7. **The observation is graded against a fixed two-criterion rubric** in `grade.ts` (met 1, partial 0.5, not met 0). Offline or on a failed call it scores 0 with Disagree offered; an empty one scores 0 with no call. The grader gets the activity's prompt with the observation prompt, and its explanation as the reference answer.
+8. **`canSubmit` needs a completed task or a non-empty observation** (#88).
+9. **The plugin is enabled at depths 3 and 4** (#88).
+10. **Accepted risk: a module can fake task completion**, because lab code runs in the Worker that posts the results. This is a single-learner local app. Hiding `self`, `postMessage` and `globalThis` from the module only makes it harder.
+
+- **PLACEHOLDER: `moduleSource` is at most 20,000 characters.**
+- **PLACEHOLDER: a live step has 2000 ms to answer** before its sandbox is destroyed.
+- **The in-process test sandbox runs the Worker source in `node:vm`**, so that a module that never returns can be interrupted in a test.
+- **No .deb rebuild or version bump.** The plugin is not registered and nothing in the app runs a simulation yet.

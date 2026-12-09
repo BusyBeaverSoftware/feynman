@@ -1,8 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ActivityContentBase, ValidationIssue } from "../activities/core/types";
+import { createInProcessSimSandbox } from "../labs/testing";
 import d2 from "./fixtures/lesson.d2.json";
 import tooMany from "./fixtures/lesson.d2.too-many-activities.json";
 import d3 from "./fixtures/lesson.d3.json";
-import { validateLesson } from "./validate";
+import { validateLesson, validateLessonWithRuntime } from "./validate";
+
+type RuntimeValidate = (content: ActivityContentBase<string>) => Promise<ValidationIssue[]>;
+
+/** No registered plugin has a `runtimeValidate` yet, so these tests give the mcq plugin this one. */
+const runtimeValidate = vi.hoisted(() => vi.fn<RuntimeValidate>());
+
+vi.mock("../activities/registry", async (importOriginal) => {
+  const registry = await importOriginal<typeof import("../activities/registry")>();
+  return {
+    ...registry,
+    getPlugin: (type: string) => {
+      const plugin = registry.getPlugin(type);
+      return plugin && type === "mcq" ? { ...plugin, runtimeValidate } : plugin;
+    },
+  };
+});
 
 const mcq = {
   type: "mcq",
@@ -77,5 +95,64 @@ describe("validateLesson", () => {
     expect(blockErrors(lesson(inline(activity)))).toEqual([
       { path: "/blocks/0/activity/objectiveKeys/1", message: 'The lesson has no objective "missing".' },
     ]);
+  });
+});
+
+describe("validateLessonWithRuntime", () => {
+  const env = { createSandbox: createInProcessSimSandbox };
+  const valid = { ...mcq, options: mcq.options.slice(0, 2) };
+  const errorsFor = async (raw: unknown) =>
+    (await validateLessonWithRuntime(raw, 3, env)).errors.filter((issue) => issue.path !== "/blocks");
+
+  beforeEach(() => {
+    runtimeValidate.mockReset();
+    runtimeValidate.mockImplementation((content) =>
+      Promise.resolve([{ path: "options.1.text", message: `ran ${content.key}` }]),
+    );
+  });
+
+  it("reports a plugin's runtime issues at the activity's JSON pointer", async () => {
+    const raw = lesson(inline(valid), assessment({ ...valid, key: "r" }));
+    await expect(errorsFor(raw)).resolves.toEqual([
+      { path: "/blocks/0/activity/options/1/text", message: "ran q" },
+      { path: "/blocks/1/activities/0/options/1/text", message: "ran r" },
+    ]);
+    expect(runtimeValidate).toHaveBeenCalledWith(valid, env);
+  });
+
+  it("skips an activity that has errors already, and only that one", async () => {
+    const raw = lesson(assessment({ ...mcq, key: "bad" }, valid));
+    await expect(errorsFor(raw)).resolves.toEqual([
+      { path: "/blocks/0/activities/0/options/2/text", message: "Two options have the same text." },
+      { path: "/blocks/0/activities/1/options/1/text", message: "ran q" },
+    ]);
+    expect(runtimeValidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs one activity at a time", async () => {
+    let running = 0;
+    let most = 0;
+    runtimeValidate.mockImplementation(async () => {
+      most = Math.max(most, (running += 1));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      running -= 1;
+      return [];
+    });
+    await errorsFor(lesson(inline(valid), inline({ ...valid, key: "r" })));
+    expect(runtimeValidate).toHaveBeenCalledTimes(2);
+    expect(most).toBe(1);
+  });
+
+  it("gives validateLesson's answer for a lesson that does not parse", async () => {
+    await expect(validateLessonWithRuntime(null, 3, env)).resolves.toEqual(validateLesson(null, 3));
+    expect(runtimeValidate).not.toHaveBeenCalled();
+  });
+
+  it("keeps validateLesson's warnings, and adds nothing for plugins without the hook", async () => {
+    await expect(validateLessonWithRuntime(tooMany, 2, env)).resolves.toMatchObject({
+      warnings: validateLesson(tooMany, 2).warnings,
+    });
+    runtimeValidate.mockResolvedValue([]);
+    await expect(validateLessonWithRuntime(d3, 3, env)).resolves.toEqual({ errors: [], warnings: [] });
   });
 });

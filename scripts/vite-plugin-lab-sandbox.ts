@@ -1,4 +1,4 @@
-// Builds the lab sandbox's srcdoc, with the boot script's CSP hash, and serves it as `virtual:lab-sandbox`.
+// Builds the lab sandbox's srcdoc, with the inline script's CSP hash, and serves it as `virtual:lab-sandbox`.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -7,6 +7,16 @@ import type { Plugin } from "vite";
 const SANDBOX_DIR = path.join(import.meta.dirname, "../src/labs/sandbox");
 const VIRTUAL_ID = "virtual:lab-sandbox";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
+
+/** The files that make up the sandbox's inline script, in order. */
+export const SANDBOX_SCRIPTS = ["javascript-worker.js", "simulation-worker.js", "boot.js"];
+
+const sandboxFile = (name: string) => path.join(SANDBOX_DIR, name);
+const readSandboxFile = (name: string) => readFileSync(sandboxFile(name), "utf8");
+
+export function readSandboxScript(): string {
+  return SANDBOX_SCRIPTS.map(readSandboxFile).join("\n");
+}
 
 /** Fills lab.html's `%CSP%` and `%BOOT%`. The hash covers the exact bytes of `boot`. */
 export function buildSandboxSrcdoc(template: string, boot: string): string {
@@ -26,12 +36,8 @@ export function labSandbox(): Plugin {
     resolveId: (id) => (id === VIRTUAL_ID ? RESOLVED_ID : undefined),
     load(id) {
       if (id !== RESOLVED_ID) return undefined;
-      const read = (name: string) => {
-        const file = path.join(SANDBOX_DIR, name);
-        this.addWatchFile(file);
-        return readFileSync(file, "utf8");
-      };
-      const srcdoc = buildSandboxSrcdoc(read("lab.html"), read("boot.js"));
+      for (const name of ["lab.html", ...SANDBOX_SCRIPTS]) this.addWatchFile(sandboxFile(name));
+      const srcdoc = buildSandboxSrcdoc(readSandboxFile("lab.html"), readSandboxScript());
       return `export const labSrcdoc = ${JSON.stringify(srcdoc)};\n`;
     },
   };

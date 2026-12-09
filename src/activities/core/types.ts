@@ -1,7 +1,7 @@
 // The activity plugin contract (spec: Scope & Budget » Activity framework: shared base contract, DEC-29).
 import type { z } from "zod";
 import type { ComponentType } from "react";
-import type { LabRuntimeHost } from "../../labs/host";
+import type { LabRuntimeHost, SandboxFactory } from "../../labs/host";
 
 export type RichText = string; // CommonMark + GFM tables + KaTeX ($…$, $$…$$); raw HTML is stripped by the renderer
 export type DepthLevel = 1 | 2 | 3 | 4 | 5;
@@ -87,6 +87,11 @@ export interface AiGradeResponse {
   model?: string; // the model that graded, added by the backend
 }
 
+/** What `runtimeValidate` may use to run an activity's code. */
+export interface RuntimeValidationEnv {
+  createSandbox: SandboxFactory;
+}
+
 /** The UI contract every activity view implements. */
 export interface ActivityViewProps<C, R> {
   content: C;
@@ -110,6 +115,8 @@ export interface ActivityPlugin<C extends ActivityContentBase<string>, R> {
   reviewable: boolean; // produces reviewSeeds
   generationGuide: string; // ≤ 1,200 chars: when to use this type and how to write it well; injected into prompts
   validate(content: C): ValidationIssue[]; // semantic checks the schema cannot express
+  /** Checks that need to run the content's code. Called only on content that `validate` accepts. */
+  runtimeValidate?(content: C, env: RuntimeValidationEnv): Promise<ValidationIssue[]>;
   initialResponse(content: C): R;
   canSubmit(content: C, response: R): boolean;
   grade(content: C, response: R, hintsUsed: number, ctx: GradeContext): Promise<GradeResult>;

@@ -1,47 +1,72 @@
 // @ts-check
-// The lab sandbox's only script, inlined into lab.html (spec: Platform & Stack » Lab runtimes and sandboxing). Its
-// exact bytes are hashed into the CSP at build time, and it must never contain a closing script tag. It runs no lab
-// code itself: every run or test gets a fresh Worker built from the runtime's source.
+// The end of the lab sandbox's only script, inlined into lab.html after the runtimes' Worker sources (spec: Platform &
+// Stack » Lab runtimes and sandboxing). The script's exact bytes are hashed into the CSP at build time, and it must
+// never contain a closing script tag. It runs no lab code itself: every run or test gets a fresh Worker built from the
+// runtime's source, and so does every simulation load.
+/* global javascriptWorker, simulationWorker */
 
 /** @typedef {import("../protocol").HostToSandbox} HostToSandbox */
 /** @typedef {import("../protocol").SandboxToHost} SandboxToHost */
 /** @typedef {Extract<HostToSandbox, { t: "load" }>} Load */
 /** @typedef {Extract<HostToSandbox, { t: "run" | "test" }>} Command */
-
-// Runs inside the Worker, from its source text, so it cannot use anything declared outside itself.
-function javascriptWorker() {
-  /** @param {MessageEvent<{ command: Command, files: Record<string, string> }>} event */
-  self.onmessage = async (event) => {
-    const { command, files } = event.data;
-    if (command.t === "test") {
-      const message = 'runtime "javascript" cannot run tests yet';
-      const results = command.tests.map(({ testId }) => ({ testId, passed: false, message }));
-      postMessage({ t: "test-done", results });
-      return;
-    }
-    try {
-      if (!Object.hasOwn(files, command.entry)) throw new Error(`no file "${command.entry}"`);
-      await new Function("return (async () => {\n" + files[command.entry] + "\n})()")();
-      postMessage({ t: "run-done", exitOk: true });
-    } catch (thrown) {
-      const error = thrown instanceof Error ? thrown.name + ": " + thrown.message : String(thrown);
-      postMessage({ t: "run-done", exitOk: false, error });
-    }
-  };
-}
+/** @typedef {Extract<HostToSandbox, { t: "sim-set" | "sim-step" | "sim-check" }>} SimCommand */
 
 /** @type {Partial<Record<Load["runtime"], () => void>>} */
-const runtimes = { javascript: javascriptWorker };
+const runtimes = { javascript: javascriptWorker, typescript: javascriptWorker };
 
 /** @type {Load | undefined} */
 let loaded;
 /** Ends the current run, if there is one: its timer, its Worker and its Blob URL. */
 let stopRun = () => {};
+/** The simulation's Worker, which lives from its `load` until the next load, run or test. */
+let simulation = /** @type {Worker | undefined} */ (undefined);
+/** Ends the simulation, if there is one. */
+let stopSimulation = () => {};
 
-/** @param {SandboxToHost} msg */
-function send(msg) {
+/**
+ * @param {SandboxToHost} msg
+ * @param {Transferable[]} [transfer]
+ */
+function send(msg, transfer) {
   // The frame's origin is opaque and it cannot read the parent's, so no narrower target is possible.
-  parent.postMessage(msg, "*");
+  parent.postMessage(msg, "*", transfer);
+}
+
+/**
+ * A fresh Worker running `source`, and the Blob URL to revoke when it ends.
+ * @param {() => void} source
+ */
+function spawn(source) {
+  const url = URL.createObjectURL(new Blob([`(${source.toString()})();`], { type: "text/javascript" }));
+  return { url, worker: new Worker(url) };
+}
+
+/** @param {Load} load */
+function startSimulation(load) {
+  stopRun();
+  stopSimulation();
+  const { url, worker } = spawn(simulationWorker);
+  simulation = worker;
+  stopSimulation = () => {
+    worker.onmessage = null;
+    worker.terminate();
+    URL.revokeObjectURL(url);
+    simulation = undefined;
+    stopSimulation = () => {};
+  };
+  // As for runs: lab code can post from the Worker, so only these messages and fields pass.
+  worker.onmessage = ({ data }) => {
+    if (data?.t === "sim-frame") {
+      const { state, tick, time } = data;
+      const frame = typeof ImageBitmap !== "undefined" && data.frame instanceof ImageBitmap ? data.frame : undefined;
+      send({ t: "sim-frame", state, tick, time, frame }, frame ? [frame] : []);
+    } else if (data?.t === "sim-check-done") {
+      send({ t: "sim-check-done", results: data.results });
+    } else if (data?.t === "sim-error") {
+      send({ t: "sim-error", phase: data.phase, message: data.message, tick: data.tick });
+    }
+  };
+  worker.postMessage(load);
 }
 
 /**
@@ -50,6 +75,7 @@ function send(msg) {
  */
 function start(command, { runtime, files, setup }) {
   stopRun();
+  stopSimulation();
   const { runId } = command;
   const source = Object.hasOwn(runtimes, runtime) ? runtimes[runtime] : undefined;
   if (!source) {
@@ -62,8 +88,7 @@ function start(command, { runtime, files, setup }) {
     return;
   }
 
-  const url = URL.createObjectURL(new Blob([`(${source.toString()})();`], { type: "text/javascript" }));
-  const worker = new Worker(url);
+  const { url, worker } = spawn(source);
   const startedAt = performance.now();
   const durationMs = () => performance.now() - startedAt;
   const timer = setTimeout(() => {
@@ -95,8 +120,15 @@ function start(command, { runtime, files, setup }) {
 addEventListener("message", (event) => {
   if (event.source !== parent) return;
   const msg = /** @type {HostToSandbox} */ (event.data);
-  if (msg.t === "load") loaded = msg;
-  else if ((msg.t === "run" || msg.t === "test") && loaded) start(msg, loaded);
+  if (msg.t === "load") {
+    loaded = msg;
+    if (msg.runtime === "simulation") startSimulation(msg);
+    else stopSimulation();
+  } else if (msg.t === "run" || msg.t === "test") {
+    if (loaded) start(msg, loaded);
+  } else {
+    simulation?.postMessage(/** @type {SimCommand} */ (msg));
+  }
 });
 
 send({ t: "ready" });
