@@ -1,5 +1,6 @@
-//! The database commands the front end can call, wrapped by `src/ipc/db.ts`. Courses, lessons
-//! and activities are created by the backend only, so there are no commands for that.
+//! The database commands the front end can call, wrapped by `src/ipc/db.ts` and, for spaced
+//! review, `src/ipc/review.ts`. Courses, lessons and activities are created by the backend only,
+//! so there are no commands for that.
 
 use rusqlite::Connection;
 
@@ -7,6 +8,7 @@ use super::repo_activities::{self, Activity};
 use super::repo_attempts::{self, Attempt, NewAttempt};
 use super::repo_courses::{self, Course};
 use super::repo_lessons::{self, Lesson};
+use super::repo_review::{self, NewReviewCard, ReviewSessionCard};
 use super::{Db, DbError};
 
 /// Runs a repository function on the locked connection, with the error as text for the webview.
@@ -59,4 +61,47 @@ pub fn save_attempt(db: tauri::State<'_, Db>, attempt: NewAttempt) -> Result<Att
 #[tauri::command(async)]
 pub fn list_attempts(db: tauri::State<'_, Db>, activity_id: String) -> Result<Vec<Attempt>, String> {
     with_conn(&db, |conn| repo_attempts::list_attempts(conn, &activity_id))
+}
+
+#[tauri::command(async)]
+pub fn set_course_review_enabled(db: tauri::State<'_, Db>, id: String, enabled: bool) -> Result<(), String> {
+    with_conn(&db, |conn| repo_courses::set_course_review_enabled(conn, &id, enabled))
+}
+
+#[tauri::command(async)]
+pub fn add_review_cards(
+    db: tauri::State<'_, Db>,
+    activity_id: String,
+    cards: Vec<NewReviewCard>,
+) -> Result<usize, String> {
+    with_conn(&db, |conn| repo_review::add_review_cards(conn, &activity_id, &cards))
+}
+
+#[tauri::command(async)]
+pub fn list_review_session(db: tauri::State<'_, Db>) -> Result<Vec<ReviewSessionCard>, String> {
+    with_conn(&db, repo_review::list_review_session)
+}
+
+#[tauri::command(async)]
+pub fn record_review(
+    db: tauri::State<'_, Db>,
+    card_id: String,
+    rating: String,
+    fsrs_json: String,
+    due_at: String,
+    elapsed_ms: i64,
+) -> Result<(), String> {
+    with_conn(&db, |conn| {
+        repo_review::record_review(conn, &card_id, &rating, &fsrs_json, &due_at, elapsed_ms)
+    })
+}
+
+#[tauri::command(async)]
+pub fn set_card_suspended(db: tauri::State<'_, Db>, id: String, suspended: bool) -> Result<(), String> {
+    with_conn(&db, |conn| repo_review::set_card_suspended(conn, &id, suspended))
+}
+
+#[tauri::command(async)]
+pub fn count_due_cards(db: tauri::State<'_, Db>) -> Result<i64, String> {
+    with_conn(&db, repo_review::count_due_cards)
 }
