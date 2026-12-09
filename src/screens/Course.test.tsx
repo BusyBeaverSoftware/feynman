@@ -14,12 +14,14 @@ import {
   updateAttemptResult,
 } from "../ipc/db";
 import { onProgress, type GenerationPhase, type GenerationProgress } from "../ipc/gen";
+import { addReviewCards, setCourseReviewEnabled } from "../ipc/review";
 import type { Activity, Attempt, Course as CourseRow, Lesson, LessonStatus } from "../ipc/types";
 import d2 from "../lesson/fixtures/lesson.d2.json";
 import { Course } from "./Course";
 
 vi.mock("../ipc/db");
 vi.mock("../ipc/gen");
+vi.mock("../ipc/review");
 // jsdom cannot lay out SVG, so the fixture's diagram is not really drawn.
 vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), parse: vi.fn(), render: vi.fn() } }));
 
@@ -399,6 +401,142 @@ describe("Course", () => {
     unmount();
 
     expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Course spaced review", () => {
+  const toggle = () => screen.getByRole("checkbox", { name: "Add to review" });
+  const seeded: GradeResult = {
+    ...grade,
+    reviewSeeds: [{ itemKey: "saved", front: "Saved front", back: "Saved back" }],
+  };
+  const reviewing = (depth: number, reviewEnabled: boolean) => {
+    vi.mocked(getCourse).mockResolvedValue({ ...course, depth, reviewEnabled });
+  };
+  async function click(element: HTMLElement) {
+    await act(async () => {
+      fireEvent.click(element);
+      await Promise.resolve();
+    });
+  }
+
+  it("adds the cards of a graded answer after saving it, in a review-enabled course", async () => {
+    reviewing(2, true);
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    expect(addReviewCards).toHaveBeenCalledExactlyOnceWith(MCQ_ID, [
+      expect.objectContaining({ itemKey: "primary-colours-of-light" }),
+    ]);
+    expect(vi.mocked(saveAttempt).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(addReviewCards).mock.invocationCallOrder[0] ?? 0,
+    );
+
+    await click(mcq().getByRole("button", { name: "Try again" }));
+    await answer(/Red/);
+
+    // The same item keys again, which the store ignores.
+    expect(addReviewCards).toHaveBeenCalledTimes(2);
+    const keys = vi.mocked(addReviewCards).mock.calls.map(([id, cards]) => [id, cards.map((card) => card.itemKey)]);
+    expect(keys[1]).toEqual(keys[0]);
+  });
+
+  it("adds no cards while review is off", async () => {
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    expect(toggle()).not.toBeChecked();
+    expect(addReviewCards).not.toHaveBeenCalled();
+  });
+
+  it("adds no cards for an answer that could not be saved", async () => {
+    reviewing(2, true);
+    vi.mocked(saveAttempt).mockRejectedValue("disk full");
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    expect(addReviewCards).not.toHaveBeenCalled();
+  });
+
+  it("says that the cards could not be added, not that the answer was lost", async () => {
+    reviewing(2, true);
+    vi.mocked(addReviewCards).mockRejectedValue("disk full");
+    renderReader();
+    await title();
+
+    await answer(/Red/);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Add to review failed: disk full");
+  });
+
+  it("adds the cards of earlier answers when review is turned on, and keeps them when off", async () => {
+    vi.mocked(listAttempts).mockImplementation((id) =>
+      Promise.resolve(id === MCQ_ID ? [attempt(1, ["red"], seeded)] : []),
+    );
+    renderReader();
+    await title();
+
+    await click(toggle());
+
+    expect(setCourseReviewEnabled).toHaveBeenCalledExactlyOnceWith("course-1", true);
+    expect(toggle()).toBeChecked();
+    expect(addReviewCards).toHaveBeenCalledExactlyOnceWith(MCQ_ID, [
+      expect.objectContaining({ itemKey: "saved", front: "Saved front", back: "Saved back" }),
+    ]);
+
+    await click(toggle());
+
+    expect(setCourseReviewEnabled).toHaveBeenLastCalledWith("course-1", false);
+    expect(toggle()).not.toBeChecked();
+    expect(addReviewCards).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds the cards of an answer given before review was turned on in this visit", async () => {
+    renderReader();
+    await title();
+    await answer(/Red/);
+    const result = vi.mocked(saveAttempt).mock.calls[0]?.[0].resultJson as GradeResult;
+    vi.mocked(listAttempts).mockImplementation((id) =>
+      Promise.resolve(id === MCQ_ID ? [attempt(1, ["red"], result)] : []),
+    );
+
+    await click(toggle());
+
+    expect(addReviewCards).toHaveBeenCalledExactlyOnceWith(MCQ_ID, expect.any(Array));
+  });
+
+  it("leaves review off when it cannot be turned on", async () => {
+    vi.mocked(setCourseReviewEnabled).mockRejectedValue("disk full");
+    renderReader();
+    await title();
+
+    await click(toggle());
+
+    expect(toggle()).not.toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent("Add to review failed: disk full");
+    expect(addReviewCards).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [1, false],
+    [2, true],
+    [3, true],
+    [4, false],
+    [5, false],
+  ])("offers the toggle at depth %i: %s", async (depth, offered) => {
+    reviewing(depth, depth >= 4);
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("ready")]);
+    renderReader();
+    await screen.findByRole(offered || depth === 2 ? "article" : "main");
+    await act(() => Promise.resolve());
+
+    expect(screen.queryByRole("checkbox", { name: "Add to review" }) !== null).toBe(offered);
   });
 });
 
