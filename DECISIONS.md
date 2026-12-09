@@ -271,6 +271,19 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **KaTeX's stylesheet is imported in `main.tsx`**, not `Markdown.tsx`: `npm run gen:schemas` loads the latter in Node, which cannot load CSS.
 - **No .deb rebuild or version bump.** Nothing a user sees changed.
 
+## #30 review cards and FSRS scheduling (2026-12-08)
+
+- **Turning Add to review on also adds the cards of answers already given** (the issue's decision). The reader reads the lesson's attempts again at that moment and uses, for each activity, the latest attempt whose outcome is correct, partial or incorrect. Turning it off keeps the cards.
+- **`ts-fsrs` is pinned to 5.4.2, not 6.0.1.** 6.x needs Node 24 and this machine has Node 22; 5.4.2 needs Node 20 or later and has the same `fsrs`, `createEmptyCard` and `TypeConvert` API.
+- **`list_review_session` takes no arguments;** 50 and 20 are Rust constants citing DEC-37. "Introduced today" uses the local date of a card's earliest log, as the issue says; a suspended card that was introduced today still counts.
+- **A review toggle failure shows "Add to review failed" as its own alert,** so a card that could not be added is never reported as a lost answer. Cards are added only after the attempt saved.
+- **The reader reads the course through a ref when an answer is saved,** so a toggle made while an AI grade is in flight is respected.
+- **The toggle is in a `<header>` above the lesson and only shows once the lesson is readable** (depths 2 and 3).
+- **`review_cards.fsrs_json` is a JSON string, not parsed JSON,** across IPC: only `scheduler.ts` reads it.
+- **Existing depth-4/5 courses are not changed to review on:** only new courses get the default.
+- **The plan file stays `status: todo`;** #77 sets it to done.
+- **.deb rebuilt and version bumped to 0.1.5,** since the toggle is user-visible.
+
 ## #40 free-response plugin (2026-12-08)
 
 - **`selfGrade` hook on `ActivityPlugin`.** `ActivityCard` keeps the generic three-way Disagree choice unless the plugin supplies `selfGrade { View, start, score }`. The card holds the plugin's marks as `unknown`, seeded by `start` when Disagree opens and cleared by Try again. `Use my grade` stays disabled while `score` returns `undefined`. The override is built field by field, as before, so it never carries `graderModel`, `canDispute` or `misconceptions`.
@@ -281,6 +294,7 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **PLACEHOLDER: `wordRange` maximum of 1000 words.** The spec sets no cap on a free response; 1000 is a guess to keep generated ranges sane. Confirm or replace.
 - **Word-count warning** appears only once something is typed, and never blocks submitting.
 - `free_response` is in `LESSON_TYPES` only, not `EXPLAINER_TYPES` (`minDepth` 3).
+
 ## #28 narration packaging and encoding (2026-12-08)
 
 The first two are the user's decisions on #28; the rest were taken while building part 2 (#113).
