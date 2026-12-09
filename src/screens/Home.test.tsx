@@ -1,0 +1,191 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { MemoryRouter, Route, Routes, useParams } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEPTH_LEVELS } from "../depth/levels";
+import { listRecentCourses } from "../ipc/db";
+import { startGeneration } from "../ipc/gen";
+import { hasSecret } from "../ipc/secrets";
+import type { Course } from "../ipc/types";
+import { Home } from "./Home";
+
+vi.mock("../ipc/db");
+vi.mock("../ipc/gen");
+vi.mock("../ipc/secrets");
+
+function course(id: string, fields: Partial<Course> = {}): Course {
+  return {
+    id,
+    query: `query of ${id}`,
+    depth: 3,
+    title: `Title of ${id}`,
+    status: "ready",
+    planJson: null,
+    reviewEnabled: false,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    lastOpenedAt: null,
+    ...fields,
+  };
+}
+
+function Reader() {
+  return <p>Reading {useParams().courseId}</p>;
+}
+
+/** Renders Home and waits for the keyring and the database to have answered. */
+async function renderHome() {
+  render(
+    <StrictMode>
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/course/:courseId" element={<Reader />} />
+          <Route path="/settings" element={<p>Settings screen</p>} />
+        </Routes>
+      </MemoryRouter>
+    </StrictMode>,
+  );
+  await act(() => Promise.resolve());
+}
+
+const queryBox = () => screen.getByRole("textbox", { name: "What do you want to learn?" });
+const learnButton = () => screen.getByRole("button", { name: "Learn" });
+const type = (text: string) => fireEvent.change(queryBox(), { target: { value: text } });
+const depthRadio = (name: string) => screen.getByRole("radio", { name });
+
+describe("Home", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(hasSecret).mockResolvedValue(true);
+    vi.mocked(listRecentCourses).mockResolvedValue([]);
+    vi.mocked(startGeneration).mockResolvedValue("course-9");
+  });
+
+  it("starts a Lesson generation and opens the new course", async () => {
+    await renderHome();
+    type("  how does TCP congestion control work  ");
+    fireEvent.click(depthRadio("Explainer"));
+    fireEvent.click(depthRadio("Lesson"));
+    fireEvent.click(learnButton());
+
+    expect(await screen.findByText("Reading course-9")).toBeInTheDocument();
+    expect(startGeneration).toHaveBeenCalledExactlyOnceWith("how does TCP congestion control work", 3);
+  });
+
+  it("starts an Explainer generation at depth 2", async () => {
+    await renderHome();
+    type("why is the sky blue");
+    fireEvent.click(depthRadio("Explainer"));
+    fireEvent.click(learnButton());
+
+    expect(await screen.findByText("Reading course-9")).toBeInTheDocument();
+    expect(startGeneration).toHaveBeenCalledWith("why is the sky blue", 2);
+  });
+
+  it("starts only one generation while the first is pending", async () => {
+    vi.mocked(startGeneration).mockReturnValue(new Promise(() => undefined));
+    await renderHome();
+    type("TCP");
+    fireEvent.click(learnButton());
+    expect(learnButton()).toBeDisabled();
+
+    fireEvent.submit(queryBox());
+    expect(startGeneration).toHaveBeenCalledTimes(1);
+  });
+
+  it("limits the query to 500 characters", async () => {
+    await renderHome();
+    expect(queryBox()).toHaveAttribute("maxlength", "500");
+  });
+
+  it.each(["", "   "])("does not learn from the query %j", async (query) => {
+    await renderHome();
+    type(query);
+    expect(learnButton()).toBeDisabled();
+
+    fireEvent.submit(queryBox());
+    expect(startGeneration).not.toHaveBeenCalled();
+  });
+
+  it("shows all five depths, with Lesson chosen and only depths 2 and 3 enabled", async () => {
+    await renderHome();
+    const radios = within(screen.getByRole("group", { name: "Depth" })).getAllByRole("radio");
+
+    expect(radios).toHaveLength(5);
+    for (const [index, level] of Object.values(DEPTH_LEVELS).entries()) {
+      const radio = depthRadio(level.name);
+      expect(radio).toBe(radios[index]);
+      if (level.depth === 2 || level.depth === 3) {
+        expect(radio).toBeEnabled();
+        expect(radio).toHaveAccessibleDescription(level.structure);
+      } else {
+        expect(radio).toBeDisabled();
+        expect(radio).toHaveAccessibleDescription(`${level.structure} (coming later)`);
+      }
+    }
+    expect(depthRadio("Lesson")).toBeChecked();
+  });
+
+  it("disables Learn without an Anthropic key and links to Settings", async () => {
+    vi.mocked(hasSecret).mockResolvedValue(false);
+    await renderHome();
+    type("TCP");
+
+    expect(hasSecret).toHaveBeenCalledWith("anthropic");
+    expect(learnButton()).toBeDisabled();
+    fireEvent.submit(queryBox());
+    expect(startGeneration).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("link", { name: "Add one in Settings" }));
+    expect(await screen.findByText("Settings screen")).toBeInTheDocument();
+  });
+
+  it("lists the recent courses in the order returned, each linking to its course", async () => {
+    vi.mocked(listRecentCourses).mockResolvedValue([
+      course("b", { depth: 2, status: "planning", title: null }),
+      course("a"),
+    ]);
+    await renderHome();
+
+    expect(listRecentCourses).toHaveBeenCalledWith(8);
+    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "query of b Explainer · planning",
+      "Title of a Lesson · ready",
+    ]);
+    expect(screen.getByRole("link", { name: "query of b" })).toHaveAttribute("href", "/course/b");
+
+    fireEvent.click(screen.getByRole("link", { name: "Title of a" }));
+    expect(await screen.findByText("Reading a")).toBeInTheDocument();
+  });
+
+  it("says where courses will appear when there are none", async () => {
+    await renderHome();
+    expect(screen.getByText("Your courses will appear here")).toBeInTheDocument();
+  });
+
+  it("shows a generation error and stays usable", async () => {
+    vi.mocked(startGeneration).mockRejectedValueOnce("no connection");
+    await renderHome();
+    type("TCP");
+    fireEvent.click(learnButton());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The course could not be started: no connection");
+    expect(queryBox()).toHaveValue("TCP");
+    expect(learnButton()).toBeEnabled();
+
+    fireEvent.click(learnButton());
+    expect(await screen.findByText("Reading course-9")).toBeInTheDocument();
+  });
+
+  it("reports a keyring and a database that cannot be read", async () => {
+    vi.mocked(hasSecret).mockRejectedValue("locked");
+    vi.mocked(listRecentCourses).mockRejectedValue("no database");
+    await renderHome();
+
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+      "Could not check for a saved key: locked",
+      "Could not load the recent courses: no database",
+    ]);
+  });
+});
