@@ -6,6 +6,7 @@ import { ACTIVITY_PLUGINS } from "../activities/registry";
 import { countWords, DEPTH_LEVELS } from "../depth/levels";
 
 const MAX_SUMMARY_WORDS = 100;
+const MAX_PLAN_SUMMARY_WORDS = 80;
 
 export const objectiveSchema = z.object({
   key: z.string().regex(/^[a-z0-9-]{1,40}$/),
@@ -24,6 +25,11 @@ export const videoRequestSchema = z.object({
   maxMinutes: z.number(),
   why: z.string(),
 });
+
+const summarySchema = (maxWords: number) =>
+  z.string().refine((summary) => countWords(summary) <= maxWords, {
+    message: `The summary must be at most ${String(maxWords)} words.`,
+  });
 
 /** The union of the activity types a depth allows. */
 function activitySchema(depth: DepthLevel): z.ZodType<ActivityContentBase<string>> {
@@ -66,14 +72,44 @@ function blockSchema(depth: DepthLevel) {
 export function lessonSchemaForDepth(depth: DepthLevel) {
   return z.object({
     title: z.string(),
-    summary: z.string().refine((summary) => countWords(summary) <= MAX_SUMMARY_WORDS, {
-      message: `The summary must be at most ${String(MAX_SUMMARY_WORDS)} words.`,
-    }),
+    summary: summarySchema(MAX_SUMMARY_WORDS),
     objectives: z.array(objectiveSchema),
     blocks: z.array(blockSchema(depth)),
   });
 }
 
+/**
+ * The plan of a depth-4 or depth-5 course. Its counts and key references are checked in Rust (gen/plan.rs): the
+ * structured-output schema cannot express them.
+ */
+export function coursePlanSchemaForDepth(depth: 4 | 5) {
+  // Never empty at these depths, which z.enum cannot see.
+  const activityTypes = DEPTH_LEVELS[depth].allowedActivityTypes as [string, ...string[]];
+  const objectiveKeys = z.array(objectiveSchema.shape.key);
+  const plan = z.object({
+    title: z.string(),
+    summary: summarySchema(MAX_PLAN_SUMMARY_WORDS),
+    depth: z.literal(depth),
+    objectives: z.array(objectiveSchema),
+    modules: z.array(
+      z.object({
+        title: z.string(),
+        lessons: z.array(
+          z.object({
+            title: z.string(),
+            objectiveKeys,
+            plannedActivityTypes: z.array(z.enum(activityTypes)),
+            estimatedMinutes: z.number(),
+          }),
+        ),
+      }),
+    ),
+    finalAssessment: z.object({ objectiveKeys, itemCount: z.number().int() }),
+  });
+  return DEPTH_LEVELS[depth].project ? plan.extend({ project: z.object({ brief: z.string() }).optional() }) : plan;
+}
+
+export type CoursePlan = z.infer<ReturnType<typeof coursePlanSchemaForDepth>> & { project?: { brief: string } };
 export type Objective = z.infer<typeof objectiveSchema>;
 export type ImageRequest = z.infer<typeof imageRequestSchema>;
 export type VideoRequest = z.infer<typeof videoRequestSchema>;

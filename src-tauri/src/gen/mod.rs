@@ -1,8 +1,9 @@
-//! Generation pipeline (ISSUE-006). `lesson` and `repair` touch neither Tauri nor the database;
+//! Generation pipeline (ISSUE-006). `lesson`, `plan` and `repair` touch neither Tauri nor the database;
 //! `orchestrator` saves what they return and `validate_ipc` asks the webview.
 
 pub mod lesson;
 pub mod orchestrator;
+pub mod plan;
 pub mod repair;
 pub mod validate_ipc;
 
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ai::{AiError, BoxFuture};
 
-/// One thing wrong with a lesson, at a JSON pointer into it.
+/// One thing wrong with a lesson or course plan, at a JSON pointer into it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Issue {
