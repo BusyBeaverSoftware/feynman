@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use tauri::ipc::Response;
 
+use super::narrate::NarrationQueue;
 use super::store;
 use crate::db::commands::with_conn;
 use crate::db::repo_media::{self, Media};
@@ -58,6 +59,13 @@ pub fn retry_media(
     media_id: String,
 ) -> Result<(), String> {
     retry(&db, &*resolver.0, &media_id)
+}
+
+/// Queues a lesson's `pending` narration rows, which stay `pending` with `tts.autoNarrate` off
+/// until this is called. Returns at once.
+#[tauri::command(async)]
+pub fn narrate_lesson(queue: tauri::State<'_, NarrationQueue>, lesson_id: String) {
+    queue.enqueue_lesson(&lesson_id);
 }
 
 #[cfg(test)]

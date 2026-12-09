@@ -19,6 +19,7 @@ binary="$target_dir/debug/feynman"
 if [ "${1:-}" != "--inner" ]; then
   command -v kwin_wayland >/dev/null || { echo "FAIL setup: kwin_wayland is not installed (the harness needs a virtual compositor)"; exit 1; }
   command -v python3 >/dev/null || { echo "FAIL setup: python3 is not installed (the canary server and the report check need it)"; exit 1; }
+  command -v xdpyinfo >/dev/null || { echo "FAIL setup: xdpyinfo is not installed (the harness waits on it for the X display)"; exit 1; }
   out="${1:-$(mktemp -d "${TMPDIR:-/tmp}/feynman-lab-security-XXXX")}"
   mkdir -p "$out" || exit 1
   out="$(cd "$out" && pwd)"
@@ -172,7 +173,7 @@ verdict("a sandbox frame cannot read parent.document or run a forged invoke (for
 
 # 4. A sandbox frame cannot navigate itself away (nav_guard.rs).
 c = case("self-nav")
-denied = [line for line in stderr if "feynman: navigation denied" in line]
+denied = [line for line in stderr if "feynman: navigation denied" in line and "/self-nav" in line]
 verdict("a sandbox frame's self-navigation is denied, with no canary hit",
         c["passed"] and not hits("/self-nav") and bool(denied), c["detail"] + "; canary saw " + repr(hits("/self-nav")) + "; denied lines: " + repr(denied),
         denied[0] if denied else "")
