@@ -137,10 +137,10 @@ describe("McqView", () => {
     render(<Harness mode="graded" response={{ selected: ["red", "yellow"] }} />);
     const rows = inputs().map((input) => input.closest("label")?.parentElement?.textContent);
     expect(rows).toEqual([
-      "1.Red✓ correctScreens emit red light directly.",
+      "1.Red Correct" + "Screens emit red light directly.",
       "2.GreenCorrect answer",
       "3.BlueCorrect answer",
-      "4.Yellow✗ incorrectYellow light is a mix of red and green.",
+      "4.Yellow Not quite" + "Yellow light is a mix of red and green.",
     ]);
   });
 
