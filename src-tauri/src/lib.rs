@@ -27,6 +27,19 @@ pub fn run() {
             // Whatever was resolving these stopped with the last run.
             db::repo_media::fail_stale_pending(&*db.conn()?, "image")?;
             app.manage(db.clone());
+            let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
+            app.manage(secrets::Secrets(Arc::clone(&store)));
+            let http = Arc::new(ai::client::HttpClient::new(store));
+            let client: Arc<dyn ai::AiClient> = Arc::new(cost::MeteredClient::new(http, db.clone()));
+            app.manage(ai::Ai(Arc::clone(&client)));
+            let media_http = media::http::MediaHttp::new();
+            app.manage(media_http.clone());
+            let images = media::resolve::ImageResolver {
+                db: db.clone(),
+                ai: client,
+                http: media_http,
+                emit: Arc::new(media::resolve::emitter(app.handle().clone())),
+            };
             // Piper may be missing: the app still starts, and each narration row then fails.
             let resource_dir = app.path().resource_dir().ok();
             let handle = app.handle().clone();
@@ -45,14 +58,10 @@ pub fn run() {
             }
             app.manage(queue.clone());
             app.manage(media::commands::Resolver(Arc::new(media::narrate::KindResolver {
-                db: db.clone(),
+                db,
                 queue,
-                other: Arc::new(media::commands::NoResolver),
+                other: Arc::new(images),
             })));
-            let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
-            app.manage(secrets::Secrets(Arc::clone(&store)));
-            let http = Arc::new(ai::client::HttpClient::new(store));
-            app.manage(ai::Ai(Arc::new(cost::MeteredClient::new(http, db))));
             app.manage(Arc::new(gen::validate_ipc::PendingValidations::default()));
             app.manage(gen::jit::Generations::default());
             Ok(())

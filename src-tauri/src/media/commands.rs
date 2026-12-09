@@ -16,13 +16,6 @@ pub trait MediaResolver: Send + Sync {
     fn resolve(&self, media_id: &str);
 }
 
-/// Leaves the row `pending`: nothing resolves media yet.
-pub struct NoResolver;
-
-impl MediaResolver for NoResolver {
-    fn resolve(&self, _: &str) {}
-}
-
 /// Tauri managed state: what `retry_media` hands a row to.
 pub struct Resolver(pub Arc<dyn MediaResolver>);
 
@@ -77,13 +70,18 @@ pub fn narrate_lesson(queue: tauri::State<'_, NarrationQueue>, lesson_id: String
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
+    use std::sync::{mpsc, Mutex};
+    use std::time::Duration;
 
     use serde_json::json;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer};
 
     use super::*;
+    use crate::ai::recorded::RecordedClient;
     use crate::db::repo_media::tests::lesson;
     use crate::db::test_support::TempDir;
+    use crate::media::resolve::{self, ImageResolver};
 
     /// A database in `dir` with one pending image row: the course id and the row id.
     fn pending(dir: &TempDir) -> (Db, String, String) {
@@ -160,5 +158,43 @@ mod tests {
         assert!(retry(&db, &resolver, "gone").is_err());
 
         assert_eq!(*resolver.1.lock().expect("lock"), [(id, "pending".to_owned())]);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_retry_of_an_image_row_resolves_it_again() {
+        let server = MockServer::start().await;
+        for (at, response) in [
+            ("/w/api.php", resolve::tests::commons(&server, 1)),
+            ("/v1/images/", resolve::tests::image(b"{}", "application/json")),
+            ("/thumb/0", resolve::tests::image(resolve::tests::PNG, "image/png")),
+        ] {
+            Mock::given(method("GET"))
+                .and(path(at))
+                .respond_with(response)
+                .mount(&server)
+                .await;
+        }
+        let dir = TempDir::new();
+        let (db, course, _) = pending(&dir);
+        let request = json!({"query": "red fox", "alt": "A red fox"});
+        let id = {
+            let conn = db.conn().expect("lock");
+            let (_, lesson) = lesson(&conn);
+            let id = repo_media::insert_pending(&conn, &course, &lesson, 0, "image", &request).expect("row");
+            repo_media::set_failed(&conn, &id, Some("no_match")).expect("failed");
+            id
+        };
+        let (sender, updates) = mpsc::channel();
+        let resolver = ImageResolver {
+            db: db.clone(),
+            ai: Arc::new(RecordedClient::new([resolve::tests::answer(&json!(0))])),
+            http: resolve::tests::http(&server),
+            emit: Arc::new(move |update| sender.send(update).expect("received")),
+        };
+
+        retry(&db, &resolver, &id).expect("retried");
+
+        let update = updates.recv_timeout(Duration::from_secs(10)).expect("an update");
+        assert_eq!((update.media_id, update.media.status.as_str()), (id, "ready"));
     }
 }

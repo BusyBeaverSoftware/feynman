@@ -12,6 +12,21 @@ export function outcomeFor(rawScore: number, score: number): Outcome {
   return "partial";
 }
 
+const LEVEL_WEIGHTS = { met: 1, partial: 0.5, "not-met": 0 } as const;
+
+/** Σ(points × level weight) / Σpoints, uncapped. A criterion without a level counts as not met. */
+export function rubricScore(
+  rubric: { key: string; points: number }[],
+  levels: Partial<Record<string, "met" | "partial" | "not-met">>,
+): number {
+  const total = rubric.reduce((sum, criterion) => sum + criterion.points, 0);
+  const earned = rubric.reduce(
+    (sum, criterion) => sum + criterion.points * LEVEL_WEIGHTS[levels[criterion.key] ?? "not-met"],
+    0,
+  );
+  return earned / total;
+}
+
 /** Length of the longest common subsequence of the two orders, over the expected length (DEC-32). */
 export function lcsRatio(expected: readonly string[], actual: readonly string[]): number {
   if (expected.length === 0) return actual.length === 0 ? 1 : 0;
