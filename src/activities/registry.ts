@@ -7,6 +7,7 @@ import { freeResponsePlugin } from "./free_response";
 import { matchingPlugin } from "./matching";
 import { mcqPlugin } from "./mcq";
 import { orderingPlugin } from "./ordering";
+import { projectPlugin } from "./project";
 import { shortAnswerPlugin } from "./short_answer";
 import { simulationLabPlugin } from "./simulation_lab";
 import { teachBackPlugin } from "./teach_back";
@@ -32,6 +33,7 @@ export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [
   definePlugin(teachBackPlugin),
   definePlugin(freeResponsePlugin),
   definePlugin(simulationLabPlugin),
+  definePlugin(projectPlugin),
 ];
 
 export function getPlugin(type: string): AnyActivityPlugin | undefined {
