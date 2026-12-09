@@ -3,10 +3,14 @@
 pub mod commands;
 pub mod http;
 pub mod openverse;
+pub mod opus;
+pub mod piper;
 pub mod resolve;
 pub mod search;
 pub mod store;
+pub mod tts;
 pub mod verify;
+pub mod voice;
 pub mod wikimedia;
 
 use serde_json::Value;

@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn the_plan_prompt_states_the_depth_and_its_bounds_in_words() {
         let types = "Planned activity types: only mcq, short_answer, flashcards, fill_blank, categorize, matching, \
-                     ordering, teach_back, simulation_lab.";
+                     ordering, teach_back, free_response, simulation_lab.";
         let four = plan_system(4);
         for line in [
             "depth-4 course: Mini-course.",
