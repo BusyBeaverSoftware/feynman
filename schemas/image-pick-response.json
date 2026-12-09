@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "properties": {
+    "bestIndex": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["bestIndex"],
+  "additionalProperties": false
+}

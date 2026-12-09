@@ -5,6 +5,7 @@ pub mod http;
 pub mod openverse;
 pub mod search;
 pub mod store;
+pub mod verify;
 pub mod wikimedia;
 
 use serde_json::Value;

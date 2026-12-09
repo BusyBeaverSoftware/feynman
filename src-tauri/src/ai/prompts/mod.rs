@@ -8,6 +8,7 @@ use serde::Deserialize;
 const COURSE_LESSON: &str = include_str!("course-lesson.md");
 const COURSE_PLAN: &str = include_str!("course-plan.md");
 const GRADER: &str = include_str!("grader.md");
+const IMAGE_PICK: &str = include_str!("image_pick.md");
 const LESSON: &str = include_str!("lesson.md");
 const MANIFEST: &str = include_str!("../../../../schemas/generation-manifest.json");
 
@@ -76,6 +77,11 @@ fn range([min, max]: [u32; 2]) -> String {
 /// The system prompt of every grading call.
 pub fn grader_system() -> String {
     GRADER.to_owned()
+}
+
+/// The system prompt of every call that picks an image.
+pub fn image_pick_system() -> String {
+    IMAGE_PICK.to_owned()
 }
 
 /// The system prompt for a lesson of this depth.
