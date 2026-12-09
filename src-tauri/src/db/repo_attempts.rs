@@ -109,6 +109,11 @@ pub fn save_attempt(conn: &Connection, new: NewAttempt) -> Result<Attempt, DbErr
             attempt.outcome,
         ],
     )?;
+    // A submitted draft is gone: the graded attempt replaces it.
+    transaction.execute(
+        "DELETE FROM activity_drafts WHERE activity_id = ?1",
+        [&attempt.activity_id],
+    )?;
     transaction.commit()?;
     Ok(attempt)
 }

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GradeResult } from "../activities/core/types";
 import {
   getCourse,
+  getDraft,
   getLesson,
   listActivities,
   listAttempts,
@@ -115,6 +116,7 @@ beforeEach(() => {
   vi.mocked(listLessons).mockResolvedValue([lessonRow("ready")]);
   vi.mocked(listActivities).mockResolvedValue(rows);
   vi.mocked(listAttempts).mockResolvedValue([]);
+  vi.mocked(getDraft).mockResolvedValue(null);
   vi.mocked(saveAttempt).mockResolvedValue(attempt(1, ["red"]));
   vi.mocked(listObjectiveMastery).mockResolvedValue([]);
   vi.mocked(setObjectiveMastery).mockResolvedValue();
@@ -319,6 +321,23 @@ describe("Course", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Your answer could not be saved: disk full");
     expect(mcq().getByText("Partly correct")).toBeInTheDocument();
+  });
+
+  it("opens answering with a saved draft instead of the latest attempt", async () => {
+    vi.mocked(listAttempts).mockImplementation((id) => Promise.resolve(id === MCQ_ID ? [attempt(1, ["yellow"])] : []));
+    vi.mocked(getDraft).mockImplementation((id) =>
+      Promise.resolve(
+        id === MCQ_ID
+          ? { activityId: id, responseJson: { selected: ["blue"] }, savedAt: "2026-01-01T00:00:00.000Z" }
+          : null,
+      ),
+    );
+    renderReader();
+    await title();
+
+    expect(mcq().getByRole("checkbox", { name: /Blue/ })).toBeChecked();
+    expect(mcq().getByRole("checkbox", { name: /Blue/ })).toBeEnabled();
+    expect(mcq().queryByText("Saved feedback.")).not.toBeInTheDocument();
   });
 
   it("restores the latest attempt, and Try again starts the next one", async () => {
