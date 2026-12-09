@@ -176,3 +176,22 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **PLACEHOLDER: a live step has 2000 ms to answer** before its sandbox is destroyed.
 - **The in-process test sandbox runs the Worker source in `node:vm`**, so that a module that never returns can be interrupted in a test.
 - **No .deb rebuild or version bump.** The plugin is not registered and nothing in the app runs a simulation yet.
+## #10 teaching-quality eval (2026-12-08)
+
+- **The lessons come from the app's own Rust generator** (the user's choice, option A on #10): `src-tauri/examples/eval.rs` calls `generate_lesson_d23`. `scripts/eval.ts` stays the entry point named by spec.md "Tooling » Test strategy" and makes no Claude call. `src-tauri/examples/` is not in spec.md's repository layout.
+- **The front end's `validateLesson()` is skipped** (pass-through validator, part of option A). A lesson can show an activity the app would drop; the rating covers that.
+- **The ten queries**, in `eval/queries.json`; change them there:
+  - `science-1`: How do vaccines train the immune system?
+  - `science-2`: Why is the sky blue, and why are sunsets red?
+  - `programming-1`: How do I use SQL joins to combine data from two tables?
+  - `programming-2`: Teach me to write recursive functions in Python
+  - `history-1`: Why did the Western Roman Empire fall?
+  - `history-2`: How did the printing press change Europe?
+  - `maths-1`: How do I solve a quadratic equation by completing the square?
+  - `maths-2`: How do I do long division of polynomials?
+  - `practical-1`: How do I sharpen a kitchen knife on a whetstone?
+  - `practical-2`: How do I make and stick to a monthly household budget?
+- **The rating page renders text blocks with the app's Markdown settings** (no HTML, images or links) and shows every other block as JSON. It also shows the title, summary and objectives.
+- **A failed query is still written out and still rated.**
+- **The cost total counts finished responses only.** A response whose stream breaks reports no final usage, so what it cost is not in the total.
+- **No .deb rebuild or version bump.** The app is unchanged.
