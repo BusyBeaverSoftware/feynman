@@ -60,3 +60,11 @@ export interface Attempt extends NewAttempt {
   id: string;
   attemptNumber: number;
 }
+
+export interface ObjectiveMastery {
+  courseId: string;
+  objectiveKey: string;
+  mastery: number;
+  evidenceCount: number;
+  updatedAt: string;
+}

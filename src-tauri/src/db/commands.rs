@@ -7,6 +7,7 @@ use super::repo_activities::{self, Activity};
 use super::repo_attempts::{self, Attempt, NewAttempt};
 use super::repo_courses::{self, Course};
 use super::repo_lessons::{self, Lesson};
+use super::repo_mastery::{self, ObjectiveMastery};
 use super::{Db, DbError};
 
 /// Runs a repository function on the locked connection, with the error as text for the webview.
@@ -59,4 +60,22 @@ pub fn save_attempt(db: tauri::State<'_, Db>, attempt: NewAttempt) -> Result<Att
 #[tauri::command(async)]
 pub fn list_attempts(db: tauri::State<'_, Db>, activity_id: String) -> Result<Vec<Attempt>, String> {
     with_conn(&db, |conn| repo_attempts::list_attempts(conn, &activity_id))
+}
+
+#[tauri::command(async)]
+pub fn list_objective_mastery(db: tauri::State<'_, Db>, course_id: String) -> Result<Vec<ObjectiveMastery>, String> {
+    with_conn(&db, |conn| repo_mastery::list_objective_mastery(conn, &course_id))
+}
+
+#[tauri::command(async)]
+pub fn set_objective_mastery(
+    db: tauri::State<'_, Db>,
+    course_id: String,
+    objective_key: String,
+    mastery: f64,
+    evidence_count: i64,
+) -> Result<(), String> {
+    with_conn(&db, |conn| {
+        repo_mastery::set_objective_mastery(conn, &course_id, &objective_key, mastery, evidence_count)
+    })
 }

@@ -50,6 +50,8 @@ pub fn run() {
             db::commands::list_activities,
             db::commands::save_attempt,
             db::commands::list_attempts,
+            db::commands::list_objective_mastery,
+            db::commands::set_objective_mastery,
             gen::orchestrator::start_generation,
             gen::validate_ipc::validate_lesson_result,
         ])
