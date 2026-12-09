@@ -31,6 +31,9 @@ import { LessonView } from "../lesson/LessonView";
 import { lessonSchemaForDepth, type Lesson as LessonContent } from "../lesson/schema";
 import { isGraded, recordMasteryEvidence } from "../progress/mastery";
 import { seedFromAttempts, seedReviewCards } from "../review/seed";
+import { en } from "../strings/en";
+
+const t = en.course;
 
 interface SavedActivity {
   row: Activity;
@@ -119,7 +122,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       });
       const lessons = await listLessons(courseId);
       const lesson = lessonId === undefined ? lessons[0] : lessons.find(({ id }) => id === lessonId);
-      if (!lesson) throw new Error("the course has no such lesson");
+      if (!lesson) throw new Error(t.noSuchLesson);
       target = { lessonId: lesson.id, depth: course.depth as DepthLevel };
       await show(lesson, target.depth);
     }
@@ -159,7 +162,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
         outcome: result.outcome,
       });
     } catch (error) {
-      setSaveFailure(`Your answer could not be saved: ${errorMessage(error)}`);
+      setSaveFailure(t.saveFailed(errorMessage(error)));
       return;
     }
     // Only a stored answer counts, so the score matches the one a reopened lesson shows.
@@ -172,7 +175,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       try {
         await recordMasteryEvidence(courseId, objectiveKeys, result.score);
       } catch (error) {
-        setSaveFailure(`Your progress could not be updated: ${errorMessage(error)}`);
+        setSaveFailure(t.progressFailed(errorMessage(error)));
       }
     }
   }
@@ -231,7 +234,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
         outcome: result.outcome,
       });
     } catch (error) {
-      setSaveFailure(`Your answer could not be saved: ${errorMessage(error)}`);
+      setSaveFailure(t.saveFailed(errorMessage(error)));
     }
   }
 
@@ -267,17 +270,18 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
 
   return (
     <main>
-      {loadFailure !== undefined && <p role="alert">The course could not be opened: {loadFailure}</p>}
-      {loadFailure === undefined && shown === undefined && <p role="status">Opening the course…</p>}
+      {loadFailure !== undefined && <p role="alert">{t.openFailed(loadFailure)}</p>}
+      {loadFailure === undefined && shown === undefined && <p role="status">{t.opening}</p>}
       {shown?.kind === "generating" && (
-        <p role="status">
-          {progress ? `Generating the lesson: ${progress.phase} (${String(progress.pct)}%)` : "Generating the lesson…"}
-        </p>
+        <p role="status">{progress ? t.generatingPhase(progress.phase, progress.pct) : t.generating}</p>
       )}
       {shown?.kind === "failed" && (
-        <p role="alert">The lesson could not be generated.{progress?.phase === "failed" && ` ${progress.message}`}</p>
+        <p role="alert">
+          {t.generationFailed}
+          {progress?.phase === "failed" && ` ${progress.message}`}
+        </p>
       )}
-      {shown?.kind === "unreadable" && <p role="alert">This lesson cannot be shown</p>}
+      {shown?.kind === "unreadable" && <p role="alert">{t.unreadable}</p>}
       {shown?.kind === "ready" && (
         <>
           {/* Depths 4 and 5 have review on from the start, and depth 1 never has it. */}
@@ -289,12 +293,12 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
                   checked={course.reviewEnabled}
                   onChange={(event) => void toggleReview(event.target.checked, shown.activities)}
                 />{" "}
-                Add to review
+                {t.addToReview}
               </label>
             </header>
           )}
-          {saveFailure !== undefined && <p role="alert">{saveFailure}</p>}
-          {reviewFailure !== undefined && <p role="alert">Add to review failed: {reviewFailure}</p>}
+          {saveFailure !== undefined && <p role="alert">{t.saveFailed(saveFailure)}</p>}
+          {reviewFailure !== undefined && <p role="alert">{t.reviewFailed(reviewFailure)}</p>}
           <LessonView
             lesson={shown.content}
             renderActivity={(activity, take) => renderActivity(activity, shown.activities, shown.gradeContext, take)}
