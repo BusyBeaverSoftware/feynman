@@ -3,17 +3,27 @@ import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEPTH_LEVELS } from "../depth/levels";
+import { estimateCost, monthToDateSpend } from "../ipc/cost";
 import { listRecentCourses } from "../ipc/db";
 import { startGeneration } from "../ipc/gen";
 import { countDueCards } from "../ipc/review";
 import { hasSecret } from "../ipc/secrets";
+import { getSettings, type AppSettings } from "../ipc/settings";
 import type { Course } from "../ipc/types";
 import { Home } from "./Home";
 
+vi.mock("../ipc/cost");
 vi.mock("../ipc/db");
 vi.mock("../ipc/gen");
 vi.mock("../ipc/review");
 vi.mock("../ipc/secrets");
+vi.mock("../ipc/settings");
+
+// Home reads only the two cost thresholds.
+const THRESHOLDS = { "cost.confirmAboveUsd": 1, "cost.monthlyWarnUsd": 100 } as AppSettings;
+/** The estimates of depths 1 to 5; only depth 5 is above the confirm threshold. */
+const ESTIMATES = [0.004, 0.06, 0.2, 0.6, 3.5];
+const estimateOf = (depth: number) => ESTIMATES[depth - 1] ?? 0;
 
 function course(id: string, fields: Partial<Course> = {}): Course {
   return {
@@ -61,6 +71,9 @@ describe("Home", () => {
     vi.mocked(hasSecret).mockResolvedValue(true);
     vi.mocked(listRecentCourses).mockResolvedValue([]);
     vi.mocked(startGeneration).mockResolvedValue("course-9");
+    vi.mocked(estimateCost).mockImplementation((depth) => Promise.resolve(estimateOf(depth)));
+    vi.mocked(monthToDateSpend).mockResolvedValue(0);
+    vi.mocked(getSettings).mockResolvedValue(THRESHOLDS);
     vi.mocked(countDueCards).mockResolvedValue(0);
   });
 
@@ -118,12 +131,13 @@ describe("Home", () => {
     for (const [index, level] of Object.values(DEPTH_LEVELS).entries()) {
       const radio = depthRadio(level.name);
       expect(radio).toBe(radios[index]);
+      const cost = ["< $0.01", "$0.06", "$0.20", "$0.60", "$3.50"][index] ?? "";
       if (level.depth === 2 || level.depth === 3) {
         expect(radio).toBeEnabled();
-        expect(radio).toHaveAccessibleDescription(level.structure);
+        expect(radio).toHaveAccessibleDescription(`${level.structure} · estimated ${cost}`);
       } else {
         expect(radio).toBeDisabled();
-        expect(radio).toHaveAccessibleDescription(`${level.structure} (coming later)`);
+        expect(radio).toHaveAccessibleDescription(`${level.structure} (coming later) · estimated ${cost}`);
       }
     }
     expect(depthRadio("Lesson")).toBeChecked();
@@ -231,6 +245,158 @@ describe("Home", () => {
     pressCtrlEnter();
 
     expect(startGeneration).not.toHaveBeenCalled();
+  });
+
+  describe("cost", () => {
+    // Depths 4 and 5 cannot be chosen yet, so the chosen depth's estimate is mocked high.
+    const expensive = () => vi.mocked(estimateCost).mockResolvedValue(2.4);
+    const confirmPanel = () => screen.queryByRole("group", { name: "Confirm cost" });
+
+    async function askToLearn() {
+      await renderHome();
+      type("TCP");
+      fireEvent.click(learnButton());
+    }
+
+    it("asks inside the page before an estimate above the threshold, and starts on Confirm", async () => {
+      expensive();
+      await askToLearn();
+
+      expect(confirmPanel()).toHaveTextContent("This generation is estimated to cost $2.40.");
+      const confirm = screen.getByRole("button", { name: "Confirm" });
+      expect(confirm).toHaveFocus();
+      expect(startGeneration).not.toHaveBeenCalled();
+
+      fireEvent.click(confirm);
+      expect(await screen.findByText("Reading course-9")).toBeInTheDocument();
+      expect(startGeneration).toHaveBeenCalledExactlyOnceWith("TCP", 3);
+    });
+
+    it("does not start on Cancel, and returns focus to Learn", async () => {
+      expensive();
+      await askToLearn();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(confirmPanel()).not.toBeInTheDocument();
+      expect(learnButton()).toHaveFocus();
+      expect(startGeneration).not.toHaveBeenCalled();
+    });
+
+    it("does not let a second submit stand in for Confirm", async () => {
+      expensive();
+      await askToLearn();
+      fireEvent.submit(queryBox());
+
+      expect(confirmPanel()).toBeInTheDocument();
+      expect(startGeneration).not.toHaveBeenCalled();
+    });
+
+    it("asks before Ctrl+Enter too, and a second press does not stand in for Confirm", async () => {
+      expensive();
+      await renderHome();
+      type("TCP");
+      pressCtrlEnter();
+      pressCtrlEnter();
+
+      expect(confirmPanel()).toBeInTheDocument();
+      expect(startGeneration).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["the query", () => type("UDP")],
+      ["the depth", () => fireEvent.click(depthRadio("Explainer"))],
+      ["the depth by shortcut", () => pressAlt(2)],
+    ])("withdraws the question when %s changes", async (_, change) => {
+      expensive();
+      await askToLearn();
+      change();
+
+      expect(confirmPanel()).not.toBeInTheDocument();
+      expect(startGeneration).not.toHaveBeenCalled();
+    });
+
+    it("starts a depth under the threshold with no confirm step", async () => {
+      await renderHome();
+      type("TCP");
+      fireEvent.click(depthRadio("Explainer"));
+      fireEvent.click(learnButton());
+
+      expect(confirmPanel()).not.toBeInTheDocument();
+      expect(startGeneration).toHaveBeenCalledExactlyOnceWith("TCP", 2);
+      expect(await screen.findByText("Reading course-9")).toBeInTheDocument();
+    });
+
+    it("takes the threshold from the settings", async () => {
+      vi.mocked(getSettings).mockResolvedValue({ ...THRESHOLDS, "cost.confirmAboveUsd": 0.1 });
+      await askToLearn();
+
+      expect(confirmPanel()).toHaveTextContent("$0.20");
+      expect(startGeneration).not.toHaveBeenCalled();
+    });
+
+    it.each(["estimates", "settings"])("keeps Learn disabled while the %s are loading", async (which) => {
+      const pending = new Promise<never>(() => undefined);
+      if (which === "estimates") vi.mocked(estimateCost).mockReturnValue(pending);
+      else vi.mocked(getSettings).mockReturnValue(pending);
+      await renderHome();
+      type("TCP");
+
+      expect(learnButton()).toBeDisabled();
+      fireEvent.submit(queryBox());
+      expect(startGeneration).not.toHaveBeenCalled();
+    });
+
+    it("learns without an estimate when it cannot be had", async () => {
+      vi.mocked(estimateCost).mockRejectedValue("no database");
+      await renderHome();
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Could not estimate the cost: no database");
+      expect(depthRadio("Lesson")).toHaveAccessibleDescription(DEPTH_LEVELS[3].structure);
+      type("TCP");
+      fireEvent.click(learnButton());
+      expect(confirmPanel()).not.toBeInTheDocument();
+      expect(await screen.findByText("Reading course-9")).toBeInTheDocument();
+    });
+
+    it("learns without a confirm step when the thresholds cannot be read", async () => {
+      expensive();
+      vi.mocked(getSettings).mockRejectedValue("database: locked");
+      await renderHome();
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Could not load the cost settings: database: locked");
+      type("TCP");
+      fireEvent.click(learnButton());
+      expect(await screen.findByText("Reading course-9")).toBeInTheDocument();
+    });
+
+    it("shows the month-to-date spend, with no warning up to the warning level", async () => {
+      vi.mocked(monthToDateSpend).mockResolvedValue(100);
+      await renderHome();
+
+      expect(screen.getByText("This month: $100.00")).toBeInTheDocument();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("warns above the query box when the spend passes the warning level, and still learns", async () => {
+      vi.mocked(monthToDateSpend).mockResolvedValue(100.01);
+      await renderHome();
+
+      const banner = screen.getByRole("status");
+      expect(banner).toHaveTextContent("This month's spend is above your warning level of $100.00.");
+      expect(banner.compareDocumentPosition(queryBox())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      type("TCP");
+      fireEvent.click(learnButton());
+      expect(await screen.findByText("Reading course-9")).toBeInTheDocument();
+    });
+
+    it("reports a spend that cannot be read and still learns", async () => {
+      vi.mocked(monthToDateSpend).mockRejectedValue("no database");
+      await renderHome();
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Could not load this month's spend: no database");
+      type("TCP");
+      expect(learnButton()).toBeEnabled();
+    });
   });
 
   it("links to Review with the number of due cards", async () => {

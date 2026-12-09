@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { monthToDateSpend } from "../ipc/cost";
 import { deleteSecret, hasSecret, setSecret, type SecretName } from "../ipc/secrets";
 import { getSettings, updateSetting, type AppSettings, type Theme } from "../ipc/settings";
 import { en } from "../strings/en";
 import { setThemePreference } from "../theme/theme";
+import { formatUsd } from "./cost";
 
 const t = en.settings;
 
@@ -126,6 +128,25 @@ function SecretRow({ name, label }: { name: SecretName; label: string }) {
   );
 }
 
+/** What has been spent so far this month; read-only. */
+function MonthSpend() {
+  const [spend, setSpend] = useState<number>();
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    monthToDateSpend().then(setSpend, (reason: unknown) => {
+      setError(t.spendFailed(String(reason)));
+    });
+  }, []);
+
+  return (
+    <>
+      {spend !== undefined && <p>{t.thisMonth(formatUsd(spend))}</p>}
+      {error !== null && <p role="alert">{error}</p>}
+    </>
+  );
+}
+
 /** What a control holds: text, or a checkbox's state. */
 type Draft = Partial<Record<SettingKey, string | boolean>>;
 
@@ -139,8 +160,13 @@ function toDraft(fields: readonly Field[], settings: AppSettings): Draft {
 }
 
 /** One group of settings, saved together: only the changed keys are written. */
-function SettingsSection(props: { id: SectionId; fields: readonly Field[]; settings: AppSettings }) {
-  const { id, fields, settings } = props;
+function SettingsSection(props: {
+  id: SectionId;
+  fields: readonly Field[];
+  settings: AppSettings;
+  children?: ReactNode;
+}) {
+  const { id, fields, settings, children } = props;
   const [saved, setSaved] = useState(() => toDraft(fields, settings));
   const [draft, setDraft] = useState(saved);
   const [error, setError] = useState<string | null>(null);
@@ -224,6 +250,7 @@ function SettingsSection(props: { id: SectionId; fields: readonly Field[]; setti
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId}>{t.sections[id]}</h2>
+      {children}
       {/* noValidate: a bad value is reported in the alert below, not in a browser bubble. */}
       <form aria-labelledby={headingId} noValidate onSubmit={handleSubmit}>
         {fields.map((field) => (
@@ -259,7 +286,11 @@ export function Settings() {
       </section>
       {error !== null && <p role="alert">{error}</p>}
       {settings !== null &&
-        SECTIONS.map((section) => <SettingsSection key={section.id} {...section} settings={settings} />)}
+        SECTIONS.map((section) => (
+          <SettingsSection key={section.id} {...section} settings={settings}>
+            {section.id === "cost" && <MonthSpend />}
+          </SettingsSection>
+        ))}
     </main>
   );
 }
