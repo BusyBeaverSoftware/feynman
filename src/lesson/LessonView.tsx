@@ -20,12 +20,20 @@ interface LessonViewProps {
   onRetryMedia: (media: Media) => void;
   /** The block being narrated: marked, and kept in view without taking focus. */
   activeBlockIndex?: number;
+  /** Called when the learner submits an assessment, with the block and its score. */
+  onAssessmentSubmitted?: (block: Extract<Block, { kind: "assessment" }>, score: number) => void;
 }
 
 function renderBlock(
   block: Block,
   index: number,
-  { renderActivity, assessmentItem, media, onRetryMedia }: Omit<LessonViewProps, "lesson" | "activeBlockIndex">,
+  {
+    renderActivity,
+    assessmentItem,
+    media,
+    onRetryMedia,
+    onAssessmentSubmitted,
+  }: Omit<LessonViewProps, "lesson" | "activeBlockIndex">,
 ): ReactNode {
   switch (block.kind) {
     case "text":
@@ -37,7 +45,14 @@ function renderBlock(
     case "activity":
       return renderActivity(block.activity);
     case "assessment":
-      return <AssessmentBlock block={block} assessmentItem={assessmentItem} renderActivity={renderActivity} />;
+      return (
+        <AssessmentBlock
+          block={block}
+          assessmentItem={assessmentItem}
+          renderActivity={renderActivity}
+          onSubmitted={(score) => onAssessmentSubmitted?.(block, score)}
+        />
+      );
     case "diagram":
       return <DiagramBlock mermaid={block.mermaid} caption={block.caption} />;
     case "image":

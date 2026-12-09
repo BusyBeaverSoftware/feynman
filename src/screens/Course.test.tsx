@@ -11,13 +11,21 @@ import {
   listAttempts,
   listLessons,
   listObjectiveMastery,
+  listSuggestionDismissals,
+  dismissSuggestion,
   saveAttempt,
   setObjectiveMastery,
   addReadingTime,
   touchCourseOpened,
   updateAttemptResult,
 } from "../ipc/db";
-import { generateLesson, onProgress, type GenerationPhase, type GenerationProgress } from "../ipc/gen";
+import {
+  generateLesson,
+  generateRemedialLesson,
+  onProgress,
+  type GenerationPhase,
+  type GenerationProgress,
+} from "../ipc/gen";
 import { listLessonMedia, onMediaUpdated, readMedia, retryMedia } from "../ipc/media";
 import { getSettings, type AppSettings } from "../ipc/settings";
 import { addReviewCards, setCourseReviewEnabled } from "../ipc/review";
@@ -111,6 +119,10 @@ const emitMedia = (media: Media) => {
   });
 };
 const unlistenMedia = vi.fn();
+
+function progressedFor(lessonId: string, phase: GenerationPhase): GenerationProgress {
+  return { courseId: course.id, lessonId, phase, pct: 100, message: "" };
+}
 
 function progressed(phase: GenerationPhase, pct: number, message = "", courseId = course.id) {
   return act(async () => {
@@ -1027,5 +1039,170 @@ describe("narration", () => {
     // Space keeps its default (scrolling) when there is nothing to narrate.
     expect(fireEvent.keyDown(document.body, { key: " " })).toBe(true);
     expect(screen.queryByRole("button", { name: /narration/i })).toBeNull();
+  });
+});
+
+describe("Course suggestion card", () => {
+  const FILL_ID = "activity-red-plus-green";
+  const activities = rows.map((row) => row.contentJson);
+  const blocks = [{ kind: "assessment", title: "Check yourself", activities, passThreshold: 0.7 }];
+  const objectives = [{ key: "additive-colour", text: "Explain how adding light from three emitters works" }];
+  const weak = (objectiveKey: string, mastery: number, evidenceCount = 2) => ({
+    courseId: course.id,
+    objectiveKey,
+    mastery,
+    evidenceCount,
+    updatedAt: "",
+  });
+
+  /** Opens the lesson at the given depth, answers both items and submits. */
+  async function submit(depth: number, content: object = { ...(depth >= 4 ? d3 : d2), objectives, blocks }) {
+    vi.mocked(getCourse).mockResolvedValue({ ...course, depth });
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("ready", content)]);
+    vi.mocked(generateLesson).mockResolvedValue();
+    renderReader();
+    await screen.findByRole("heading", { level: 2, name: "Check yourself" });
+    await answer(/Red/);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "yellow" } });
+    const check = screen.getAllByRole("button", { name: "Check" }).at(-1);
+    await act(async () => {
+      if (check) fireEvent.click(check);
+      await Promise.resolve();
+    });
+    expect(saveAttempt).toHaveBeenCalledWith(expect.objectContaining({ activityId: FILL_ID }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Submit assessment" }));
+      await Promise.resolve();
+    });
+  }
+
+  beforeEach(() => {
+    vi.mocked(listSuggestionDismissals).mockResolvedValue([]);
+    vi.mocked(generateRemedialLesson).mockResolvedValue("remedial-1");
+    vi.mocked(dismissSuggestion).mockResolvedValue();
+  });
+
+  it("lists the weak objectives at depth 4 and creates nothing without Add lesson", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.3), weak("predict-mix", 0.2, 1)]);
+    await submit(4);
+
+    const region = await screen.findByRole("region", { name: "A suggestion" });
+    expect(region).toHaveTextContent("You seem shaky on:");
+    expect(region).toHaveTextContent("Explain how adding light from three emitters works");
+    expect(region).not.toHaveTextContent("Predict the colour");
+    expect(generateRemedialLesson).not.toHaveBeenCalled();
+  });
+
+  it("adds the lesson on Add lesson and then offers to open it", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.3)]);
+    await submit(5);
+    await screen.findByRole("region", { name: "A suggestion" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add lesson" }));
+    await screen.findByRole("status");
+    expect(generateRemedialLesson).toHaveBeenCalledExactlyOnceWith("course-1", "lesson-1", ["additive-colour"]);
+    act(() => {
+      emit(progressedFor("remedial-1", "done"));
+    });
+    expect(screen.getByRole("link", { name: "Open review lesson" })).toHaveAttribute(
+      "href",
+      "/course/course-1/remedial-1",
+    );
+  });
+
+  it("hides on Not now", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.3)]);
+    await submit(4);
+    await screen.findByRole("region", { name: "A suggestion" });
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("region", { name: "A suggestion" })).not.toBeInTheDocument();
+    });
+    expect(dismissSuggestion).toHaveBeenCalledExactlyOnceWith("course-1", "additive-colour", 0.3);
+  });
+
+  it("applies a stored dismissal only while the mastery is unchanged", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.3)]);
+    vi.mocked(listSuggestionDismissals).mockResolvedValue([{ objectiveKey: "additive-colour", mastery: 0.3 }]);
+    await submit(4);
+    await waitFor(() => {
+      expect(listSuggestionDismissals).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole("region", { name: "A suggestion" })).not.toBeInTheDocument();
+  });
+
+  it("shows the card again after the mastery changed", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.31)]);
+    vi.mocked(listSuggestionDismissals).mockResolvedValue([{ objectiveKey: "additive-colour", mastery: 0.3 }]);
+    await submit(4);
+    expect(await screen.findByRole("region", { name: "A suggestion" })).toBeInTheDocument();
+  });
+
+  it("reads mastery only after the last answer's update has settled", async () => {
+    let release: () => void = () => undefined;
+    vi.mocked(setObjectiveMastery).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.3)]);
+    // The first answer's update is held, so the submit finds it unsettled.
+    vi.mocked(getCourse).mockResolvedValue({ ...course, depth: 4 });
+    vi.mocked(listLessons).mockResolvedValue([lessonRow("ready", { ...d3, objectives, blocks })]);
+    renderReader();
+    await screen.findByRole("heading", { level: 2, name: "Check yourself" });
+    await answer(/Red/);
+    await waitFor(() => {
+      expect(setObjectiveMastery).toHaveBeenCalled();
+    });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "yellow" } });
+    const check = screen.getAllByRole("button", { name: "Check" }).at(-1);
+    await act(async () => {
+      if (check) fireEvent.click(check);
+      await Promise.resolve();
+    });
+    vi.mocked(listObjectiveMastery).mockClear();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Submit assessment" }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    // Nothing read for the card yet: the queue still holds the update. (Its own reads are from the queue.)
+    expect(screen.queryByRole("region", { name: "A suggestion" })).not.toBeInTheDocument();
+
+    for (let i = 0; i < 4; i++) {
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+    }
+    expect(await screen.findByRole("region", { name: "A suggestion" })).toBeInTheDocument();
+  });
+
+  it("offers only Help me with this at depth 3, after a failed assessment", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.3, 1)]);
+    await submit(3);
+
+    expect(screen.queryByRole("region", { name: "A suggestion" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Help me with this" }));
+    expect(await screen.findByRole("region", { name: "A suggestion" })).toBeInTheDocument();
+    expect(generateRemedialLesson).not.toHaveBeenCalled();
+  });
+
+  it("shows nothing at depth 2", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.3)]);
+    await submit(2);
+
+    expect(screen.queryByRole("button", { name: "Help me with this" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "A suggestion" })).not.toBeInTheDocument();
+  });
+
+  it("shows no card when nothing is weak", async () => {
+    vi.mocked(listObjectiveMastery).mockResolvedValue([weak("additive-colour", 0.9)]);
+    await submit(4);
+    await waitFor(() => {
+      expect(listSuggestionDismissals).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole("region", { name: "A suggestion" })).not.toBeInTheDocument();
   });
 });
