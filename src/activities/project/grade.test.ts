@@ -41,6 +41,11 @@ describe("gradeProject", () => {
     expect(feedback).toContain("**Separates fixed from variable costs.** — Partly met: comment on fixed");
     expect(feedback).toContain("**Shows that income covers costs.** — Not met.");
   });
+  it("leaves out an empty overall feedback", async () => {
+    const ctx = context(true, () => Promise.resolve({ ...reply({ income: "met" }), overallFeedback: "" }));
+    const { feedback } = await gradeProject(content, response, 0, ctx);
+    expect(feedback.startsWith("**Lists every source of income.**")).toBe(true);
+  });
   it("applies the hint penalty", async () => {
     const result = await gradeProject(content, response, 1, replying({ income: "met", fixed: "met", balance: "met" }));
     expect(result.rawScore).toBe(1);
@@ -74,6 +79,11 @@ describe("buildRequest", () => {
     expect("referenceAnswer" in request).toBe(false);
     expect(request.learnerAnswer).toBe(
       "## A written budget plan\n\nMy plan.\n\n## A script that totals the budget\n\n```python\nprint(1)\n```",
+    );
+  });
+  it("writes an unanswered text and code deliverable as empty", () => {
+    expect(buildRequest(content, { deliverables: {} }).learnerAnswer).toBe(
+      "## A written budget plan\n\n\n\n## A script that totals the budget\n\n```\n\n```",
     );
   });
   it("marks a file deliverable as unsupported", () => {
