@@ -1,17 +1,20 @@
 // The reader column: a lesson's blocks, in order.
-import { useRef, type ReactNode } from "react";
-import type { ActivityContentBase } from "../activities/core/types";
+import { useRef, type ComponentProps, type ReactNode } from "react";
 import { useShortcut } from "../keyboard/useShortcut";
-import { AssessmentBlock } from "./AssessmentBlock";
+import { AssessmentBlock, type RenderActivity } from "./AssessmentBlock";
 import { CalloutBlock } from "./CalloutBlock";
 import { DiagramBlock } from "./DiagramBlock";
 import type { Block, Lesson } from "./schema";
 import { TextBlock } from "./TextBlock";
 import { WorkedExampleBlock } from "./WorkedExampleBlock";
 
-type RenderActivity = (activity: ActivityContentBase<string>) => ReactNode;
+interface LessonViewProps {
+  lesson: Lesson;
+  renderActivity: RenderActivity;
+  assessmentItem: ComponentProps<typeof AssessmentBlock>["assessmentItem"];
+}
 
-function renderBlock(block: Block, renderActivity: RenderActivity): ReactNode {
+function renderBlock(block: Block, { renderActivity, assessmentItem }: Omit<LessonViewProps, "lesson">): ReactNode {
   switch (block.kind) {
     case "text":
       return <TextBlock block={block} />;
@@ -22,7 +25,7 @@ function renderBlock(block: Block, renderActivity: RenderActivity): ReactNode {
     case "activity":
       return renderActivity(block.activity);
     case "assessment":
-      return <AssessmentBlock block={block} renderActivity={renderActivity} />;
+      return <AssessmentBlock block={block} assessmentItem={assessmentItem} renderActivity={renderActivity} />;
     case "diagram":
       return <DiagramBlock mermaid={block.mermaid} caption={block.caption} />;
     case "image":
@@ -31,7 +34,7 @@ function renderBlock(block: Block, renderActivity: RenderActivity): ReactNode {
   }
 }
 
-export function LessonView({ lesson, renderActivity }: { lesson: Lesson; renderActivity: RenderActivity }) {
+export function LessonView({ lesson, ...activities }: LessonViewProps) {
   const article = useRef<HTMLElement>(null);
 
   /** Focuses the block `step` away from the one holding focus, or the first block when none does. */
@@ -53,11 +56,11 @@ export function LessonView({ lesson, renderActivity }: { lesson: Lesson; renderA
   });
 
   return (
-    // The measure of the reading column (spec: Style & Feel » Feel and comparables).
-    <article ref={article} style={{ maxWidth: "72ch" }}>
+    // .lesson keeps the reading measure (spec: Style & Feel » Feel and comparables).
+    <article ref={article} className="lesson">
       <h1>{lesson.title}</h1>
       {lesson.blocks.map((block, index) => {
-        const rendered = renderBlock(block, renderActivity);
+        const rendered = renderBlock(block, activities);
         // A block that shows nothing must not be a stop for J and K.
         if (rendered === null) return null;
         return (

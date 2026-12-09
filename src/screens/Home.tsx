@@ -9,6 +9,9 @@ import { countDueCards } from "../ipc/review";
 import { hasSecret } from "../ipc/secrets";
 import type { Course } from "../ipc/types";
 import { useShortcut } from "../keyboard/useShortcut";
+import { en } from "../strings/en";
+
+const t = en.home;
 
 // The depths that can be generated so far; EPIC-04 adds the others.
 const ENABLED_DEPTHS: readonly DepthLevel[] = [2, 3];
@@ -87,10 +90,10 @@ export function Home() {
 
   return (
     <main>
-      <h1>Feynman</h1>
+      <h1>{t.title}</h1>
       <form onSubmit={handleSubmit}>
         <p>
-          <label htmlFor="query">What do you want to learn?</label>{" "}
+          <label htmlFor="query">{t.queryLabel}</label>{" "}
           <input
             ref={queryBox}
             id="query"
@@ -103,7 +106,7 @@ export function Home() {
           />
         </p>
         <fieldset>
-          <legend>Depth</legend>
+          <legend>{t.depthLegend}</legend>
           {Object.values(DEPTH_LEVELS).map((level) => {
             const id = `depth-${String(level.depth)}`;
             const enabled = ENABLED_DEPTHS.includes(level.depth);
@@ -123,32 +126,32 @@ export function Home() {
                 <label htmlFor={id}>{level.name}</label>{" "}
                 <span id={`${id}-description`}>
                   {level.structure}
-                  {!enabled && " (coming later)"}
+                  {!enabled && t.depthComingLater}
                 </span>
               </p>
             );
           })}
         </fieldset>
         <button type="submit" disabled={!canLearn}>
-          Learn
+          {t.learn}
         </button>
         {hasKey === false && (
           <p>
-            Learning needs an Anthropic API key. <Link to="/settings">Add one in Settings</Link>
+            {t.needsKey} <Link to="/settings">{t.addKeyLink}</Link>
           </p>
         )}
-        {keyFailure !== undefined && <p role="alert">Could not check for a saved key: {keyFailure}</p>}
-        {error !== undefined && <p role="alert">The course could not be started: {error}</p>}
+        {keyFailure !== undefined && <p role="alert">{t.keyCheckFailed(keyFailure)}</p>}
+        {error !== undefined && <p role="alert">{t.startFailed(error)}</p>}
       </form>
       {dueCount > 0 && (
         <p>
-          <Link to="/review">Due for review ({dueCount})</Link>
+          <Link to="/review">{t.dueForReview(dueCount)}</Link>
         </p>
       )}
       <section aria-labelledby="recent-courses">
-        <h2 id="recent-courses">Recent courses</h2>
-        {recentFailure !== undefined && <p role="alert">Could not load the recent courses: {recentFailure}</p>}
-        {recent?.length === 0 && <p>Your courses will appear here</p>}
+        <h2 id="recent-courses">{t.recentHeading}</h2>
+        {recentFailure !== undefined && <p role="alert">{t.recentFailed(recentFailure)}</p>}
+        {recent?.length === 0 && <p>{t.recentEmpty}</p>}
         {recent !== undefined && recent.length > 0 && (
           <ul>
             {recent.map((course) => (

@@ -263,6 +263,13 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **KaTeX's stylesheet is imported in `main.tsx`**, not `Markdown.tsx`: `npm run gen:schemas` loads the latter in Node, which cannot load CSS.
 - **No .deb rebuild or version bump.** Nothing a user sees changed.
 
+## #29 assessment scores and objective mastery (2026-12-08)
+
+- **An `ungraded` item counts as answered, with score 0,** so a partly rated flashcard deck lowers an assessment's score. The spec does not say; #31 and #32 should expect it.
+- **An answer counts in a take only once it is saved,** so the score shown matches the one after reopening.
+- **A reopened lesson shows a score whenever every item has a non-pending attempt,** even if Submit was never pressed. After a half-finished retake it mixes old and new attempts.
+- **Try again on an item after submitting updates the shown score** at once.
+- **The pass check allows for floating-point rounding** (`1e-9`), so a score exactly at the threshold passes.
 Taken with part 2 (#100). The first five are the Planner's assumptions 2 to 6 on #18.
 
 - **Lesson 1 starts as soon as the plan is saved,** counted as an opened lesson, so lesson 2 is pre-fetched after it.

@@ -6,12 +6,15 @@ import type { ReviewSessionCard } from "../ipc/types";
 import { isTypingTarget } from "../keyboard/shortcuts";
 import { Markdown } from "../lesson/Markdown";
 import { rateCard, type RatingKey } from "../review/scheduler";
+import { en } from "../strings/en";
+
+const t = en.review;
 
 const RATING_BUTTONS = [
-  { key: 1, label: "Again" },
-  { key: 2, label: "Hard" },
-  { key: 3, label: "Good" },
-  { key: 4, label: "Easy" },
+  { key: 1, label: t.ratings.again },
+  { key: 2, label: t.ratings.hard },
+  { key: 3, label: t.ratings.good },
+  { key: 4, label: t.ratings.easy },
 ] as const satisfies readonly { key: RatingKey; label: string }[];
 
 export function Review() {
@@ -67,7 +70,7 @@ export function Review() {
       });
       next();
     } catch (reason) {
-      setError(`The rating could not be saved: ${String(reason)}`);
+      setError(t.rateFailed(String(reason)));
     } finally {
       setBusy(false);
     }
@@ -81,7 +84,7 @@ export function Review() {
       await setCardSuspended(card.id, true);
       next();
     } catch (reason) {
-      setError(`The card could not be suspended: ${String(reason)}`);
+      setError(t.suspendFailed(String(reason)));
     } finally {
       setBusy(false);
     }
@@ -117,26 +120,26 @@ export function Review() {
   if (loadFailure !== undefined) {
     return (
       <main>
-        <h1>Review</h1>
-        <p role="alert">Could not load the review session: {loadFailure}</p>
+        <h1>{t.title}</h1>
+        <p role="alert">{t.loadFailed(loadFailure)}</p>
       </main>
     );
   }
   if (cards === undefined) {
     return (
       <main>
-        <h1>Review</h1>
-        <p>Loading…</p>
+        <h1>{t.title}</h1>
+        <p>{t.loading}</p>
       </main>
     );
   }
   if (!card) {
     return (
       <main>
-        <h1>Review</h1>
-        <p>{cards.length === 0 ? "Nothing is due for review." : "Review finished. Well done."}</p>
+        <h1>{t.title}</h1>
+        <p>{cards.length === 0 ? t.nothingDue : t.finished}</p>
         <p>
-          <Link to="/">Back to Home</Link>
+          <Link to="/">{t.backHome}</Link>
         </p>
       </main>
     );
@@ -144,17 +147,17 @@ export function Review() {
 
   return (
     <main>
-      <h1>Review</h1>
+      <h1>{t.title}</h1>
       <p>
-        Card {index + 1} of {cards.length}
-        {card.isNew && " (new)"}
+        {t.position(index + 1, cards.length)}
+        {card.isNew && t.newSuffix}
       </p>
-      <section aria-label="Card front">
+      <section aria-label={t.front}>
         <Markdown text={card.front} />
       </section>
       {revealed ? (
         <>
-          <section aria-label="Card back" ref={backBox} tabIndex={-1}>
+          <section aria-label={t.back} ref={backBox} tabIndex={-1}>
             <Markdown text={card.back} />
           </section>
           <p>
@@ -167,7 +170,7 @@ export function Review() {
                   void rate(key);
                 }}
               >
-                {label} ({key})
+                {t.ratingLabel(label, key)}
               </button>
             ))}
           </p>
@@ -175,7 +178,7 @@ export function Review() {
       ) : (
         <p>
           <button ref={showButton} type="button" onClick={reveal}>
-            Show answer (Space)
+            {t.showAnswer}
           </button>
         </p>
       )}
@@ -187,9 +190,9 @@ export function Review() {
             void suspend();
           }}
         >
-          Suspend (S)
+          {t.suspend}
         </button>{" "}
-        <Link to={`/course/${card.courseId}/${card.lessonId}`}>Open the lesson</Link>
+        <Link to={`/course/${card.courseId}/${card.lessonId}`}>{t.openLesson}</Link>
       </p>
       {error !== undefined && <p role="alert">{error}</p>}
     </main>
