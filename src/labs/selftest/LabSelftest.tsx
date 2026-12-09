@@ -193,8 +193,10 @@ async function selfNav(canary: string): Promise<CaseResult> {
   const frame = openFrame(bareDocument(`location.href = ${JSON.stringify(canary + "/self-nav")};`));
   try {
     await wait(SELF_NAV_WAIT_MS);
+    // The frame's own load can be pre-empted by the navigation, so none is fine; a second document is not. The
+    // harness adds the proof: the canary log has no /self-nav and stderr has `navigation denied`.
     const loads = frame.loads();
-    return { case: "self-nav", passed: loads === 1, detail: `the frame loaded ${String(loads)} time(s)` };
+    return { case: "self-nav", passed: loads <= 1, detail: `the frame fired ${String(loads)} load event(s)` };
   } finally {
     frame.destroy();
   }

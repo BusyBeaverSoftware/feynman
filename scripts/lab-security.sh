@@ -102,7 +102,7 @@ trap 'kill "$app" 2>/dev/null; wait "$app" 2>/dev/null' EXIT
 
 # The report is one `FEYNMAN-SELFTEST <json>` line on stdout; the app exits right after printing it.
 for _ in $(seq 1 120); do
-  grep -q '^FEYNMAN-SELFTEST ' "$out/app.out" && break
+  grep -qs '^FEYNMAN-SELFTEST ' "$out/app.out" && break
   kill -0 "$app" 2>/dev/null || break
   sleep 0.5
 done
@@ -144,7 +144,7 @@ def redact(line):
 # 1. fetch('https://example.com') fails. WebKit may not fire securitypolicyviolation in a Worker; then the evidence is
 #    the rejected fetch plus the canary cases below.
 c = case("fetch-example")
-fired = '"securitypolicyviolation events: []"' not in json.dumps(c["detail"]) and "securitypolicyviolation events" in c["detail"]
+fired = "securitypolicyviolation events: " in c["detail"] and "securitypolicyviolation events: []" not in c["detail"]
 verdict("fetch('https://example.com') in a lab is rejected",
         c["passed"], c["detail"],
         "rejected fetch; securitypolicyviolation " + ("fired" if fired else "did not fire in the Worker") + "; " + c["detail"][:160])
