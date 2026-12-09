@@ -9,6 +9,7 @@ pub mod repo_courses;
 pub mod repo_generation_log;
 pub mod repo_lessons;
 pub mod repo_media;
+pub mod repo_review;
 pub mod repo_settings;
 
 use std::path::{Path, PathBuf};
