@@ -20,7 +20,16 @@ export interface DepthLevelSpec {
 
 // Only registered types are listed; each new activity type adds itself here.
 const EXPLAINER_TYPES = ["mcq", "short_answer", "fill_blank", "flashcards"];
-const LESSON_TYPES = ["mcq", "short_answer", "flashcards", "fill_blank", "categorize", "matching", "ordering"];
+const LESSON_TYPES = [
+  "mcq",
+  "short_answer",
+  "flashcards",
+  "fill_blank",
+  "categorize",
+  "matching",
+  "ordering",
+  "teach_back",
+];
 
 // Depths 4 and 5 are bounds per lesson.
 const miniCourse: DepthLevelSpec = {
