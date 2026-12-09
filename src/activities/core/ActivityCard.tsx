@@ -18,11 +18,11 @@ interface ActivityCardProps {
   gradeContext: GradeContext;
   askConfidence: boolean;
   onAttempt(envelope: AttemptEnvelope<unknown>, result: GradeResult): void | Promise<void>;
-  /** The learner replaced the grade of an attempt with their own. */
   /** A saved, ungraded response; it opens the card in answering mode when the plugin's schema accepts it. */
   draft?: unknown;
   /** Saves the current response as the activity's draft; shown only for plugins with `savesDrafts`. */
   onSaveDraft?(response: unknown): Promise<void>;
+  /** The learner replaced the grade of an attempt with their own. */
   onOverride?(attemptNumber: number, result: GradeResult): void | Promise<void>;
   resolvePlugin?: (type: string) => AnyActivityPlugin | undefined;
 }
@@ -93,6 +93,7 @@ function PluginCard(props: PluginCardProps) {
   async function check() {
     setBusy(true);
     setFailure(undefined);
+    setDraftStatus(undefined); // saving the attempt deletes the draft
     let graded: GradeResult;
     try {
       graded = await plugin.grade(content, response, hintsRevealed, props.gradeContext);
@@ -153,6 +154,7 @@ function PluginCard(props: PluginCardProps) {
     setResponse(plugin.initialResponse(content));
     setConfidence(undefined);
     setResult(undefined);
+    setDraftStatus(undefined);
     setDisputing(false);
     setSelfGrade(undefined);
     setDisputeResponse(undefined);
@@ -201,7 +203,10 @@ function PluginCard(props: PluginCardProps) {
         mode={result ? "graded" : "answering"}
         busy={busy}
         result={result}
-        onChange={setResponse}
+        onChange={(next) => {
+          setResponse(next);
+          setDraftStatus(undefined); // the saved draft no longer matches what is shown
+        }}
       />
       {askConfidence && (
         <fieldset disabled={busy || result !== undefined}>

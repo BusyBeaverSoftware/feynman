@@ -635,6 +635,22 @@ describe("ActivityCard drafts", () => {
     expect(answerBox()).toBeEnabled();
   });
 
+  it("drops the draft message on edit, and after Check then Try again", async () => {
+    const onSaveDraft = vi.fn<NonNullable<Props["onSaveDraft"]>>().mockResolvedValue();
+    renderCard({ onSaveDraft, resolvePlugin: () => draftPlugin });
+
+    type("Par");
+    await click("Save draft");
+    type("Pari");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await click("Save draft");
+    await click("Check");
+    fireEvent.click(button("Try again"));
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("shows the error when saving fails", async () => {
     const onSaveDraft = vi.fn<NonNullable<Props["onSaveDraft"]>>().mockRejectedValue(new Error("disk full"));
     renderCard({ onSaveDraft, resolvePlugin: () => draftPlugin });
