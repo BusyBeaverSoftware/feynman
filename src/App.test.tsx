@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { SHORTCUTS } from "./keyboard/shortcuts";
 import { getCourse, listRecentCourses } from "./ipc/db";
 import { onProgress } from "./ipc/gen";
 import { hasSecret } from "./ipc/secrets";
@@ -86,5 +87,45 @@ describe("App shell", () => {
 
     expect(await screen.findByText("Opening the course…")).toBeInTheDocument();
     expect(getCourse).toHaveBeenCalledWith("course-1");
+  });
+
+  it("opens the shortcut help with ?, and Escape returns focus to where it was", () => {
+    render(<App />);
+    const settings = screen.getByRole("link", { name: "Settings" });
+    settings.focus();
+    fireEvent.keyDown(settings, { key: "?", shiftKey: true });
+
+    const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
+    expect(within(dialog).getAllByRole("row")).toHaveLength(SHORTCUTS.length + 1); // and the header
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Close" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(settings).toHaveFocus();
+  });
+
+  it("does not open the shortcut help while the learner is typing", () => {
+    render(<App />);
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "What do you want to learn?" }), { key: "?" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each(["", "#/settings", "#/course/course-1"])("focuses the query box on Ctrl+K from %j", async (hash) => {
+    vi.mocked(onProgress).mockResolvedValue(() => undefined);
+    vi.mocked(getCourse).mockReturnValue(new Promise(() => undefined));
+    window.location.hash = hash;
+    render(<App />);
+    const queryBox = () => screen.getByRole("textbox", { name: "What do you want to learn?" });
+
+    expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })).toBe(false);
+    await waitFor(() => {
+      expect(queryBox()).toHaveFocus();
+    });
+
+    // And again, once focus has moved on.
+    screen.getByRole("link", { name: "Settings" }).focus();
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    await waitFor(() => {
+      expect(queryBox()).toHaveFocus();
+    });
   });
 });

@@ -1,4 +1,7 @@
-import { HashRouter, NavLink, Route, Routes } from "react-router";
+import { useState } from "react";
+import { HashRouter, NavLink, Route, Routes, useNavigate } from "react-router";
+import { ShortcutHelp } from "./keyboard/ShortcutHelp";
+import { useShortcut } from "./keyboard/useShortcut";
 import { Course } from "./screens/Course";
 import { Home } from "./screens/Home";
 import { Settings } from "./screens/Settings";
@@ -22,7 +25,30 @@ export function App() {
           <Route path="/course/:courseId/:lessonId?" element={<Course />} />
         </Routes>
       </div>
+      <AppShortcuts />
     </HashRouter>
+  );
+}
+
+/** The shortcuts that work on every screen. */
+function AppShortcuts() {
+  const navigate = useNavigate();
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  useShortcut("help", () => {
+    setHelpOpen(true);
+  });
+  // The state is new on every press; Home focuses its query box when it changes.
+  useShortcut("focus-query", () => void navigate("/", { state: { focusQuery: Date.now() } }));
+
+  return (
+    helpOpen && (
+      <ShortcutHelp
+        onClose={() => {
+          setHelpOpen(false);
+        }}
+      />
+    )
   );
 }
 

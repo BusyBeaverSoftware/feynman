@@ -123,6 +123,39 @@ describe("ActivityCard", () => {
     expect(screen.queryByRole("button", { name: /Hint/ })).not.toBeInTheDocument();
   });
 
+  it("reveals the next hint on H while focus is inside the card", () => {
+    renderCard();
+    expect(fireEvent.keyDown(button("Check"), { key: "h" })).toBe(false);
+    expect(button("Hint (1 left)")).toBeEnabled();
+
+    fireEvent.keyDown(screen.getByText(fixtureContent.prompt), { key: "h" });
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    // Nothing left to reveal.
+    expect(fireEvent.keyDown(button("Check"), { key: "h" })).toBe(true);
+  });
+
+  it("ignores H with a modifier, in a text input, and outside the card", () => {
+    renderCard();
+    fireEvent.keyDown(button("Check"), { key: "h", ctrlKey: true });
+    fireEvent.keyDown(button("Check"), { key: "h", altKey: true });
+    expect(fireEvent.keyDown(answerBox(), { key: "h" })).toBe(true);
+    fireEvent.keyDown(screen.getByRole("radio", { name: "1" }), { key: "h" });
+    fireEvent.keyDown(document.body, { key: "h" });
+
+    expect(button("Hint (2 left)")).toBeEnabled();
+  });
+
+  it("ignores H while grading", async () => {
+    renderCard({
+      resolvePlugin: () => definePlugin({ ...fixturePlugin, grade: () => new Promise<GradeResult>(() => undefined) }),
+    });
+    type("Paris");
+    await click("Check");
+    fireEvent.keyDown(screen.getByText(fixtureContent.prompt), { key: "h" });
+
+    expect(button("Hint (2 left)")).toBeDisabled();
+  });
+
   it("omits the confidence picker when askConfidence is false", async () => {
     const { onAttempt } = renderCard({ askConfidence: false });
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
