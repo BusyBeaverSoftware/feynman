@@ -1,0 +1,49 @@
+{
+  "type": "simulation_lab",
+  "key": "weights-do-not-sum",
+  "prompt": "Explore how stiffness and damping shape a mass on a spring.",
+  "objectiveKeys": ["damped-oscillation"],
+  "difficulty": 3,
+  "bloom": "analyze",
+  "points": 10,
+  "hints": ["Damping takes energy out of the motion."],
+  "explanation": "With little damping the mass overshoots its rest position; with more it settles quickly.",
+  "estimatedSeconds": 300,
+  "intro": "A mass is pulled 1 m from rest and let go. The picture shows where it is now.",
+  "moduleSource": "function init() {\n  return { y: 1, v: 0 };\n}\n\nfunction step(state, params, dt) {\n  const v = state.v + (-params.stiffness * state.y - params.damping * state.v) * dt;\n  return { y: state.y + v * dt, v };\n}\n\nfunction draw(ctx, state, w, h) {\n  const x = w / 2 + state.y * (w / 3);\n  ctx.clearRect(0, 0, w, h);\n  ctx.fillStyle = \"#888\";\n  ctx.fillRect(w / 2, 0, 1, h);\n  ctx.fillRect(0, h / 2, x, 2);\n  ctx.fillStyle = \"#36c\";\n  ctx.fillRect(x - 20, h / 2 - 20, 40, 40);\n}\n",
+  "params": [
+    {
+      "key": "stiffness",
+      "label": "Stiffness",
+      "min": 1,
+      "max": 50,
+      "step": 1,
+      "initial": 10,
+      "unit": "N/m"
+    },
+    {
+      "key": "damping",
+      "label": "Damping",
+      "min": 0,
+      "max": 5,
+      "step": 0.1,
+      "initial": 1,
+      "unit": "kg/s"
+    }
+  ],
+  "dt": 0.033,
+  "tasks": [
+    {
+      "key": "overshoot",
+      "prompt": "Make the mass swing at least 0.8 m past its rest position.",
+      "weight": 0.5,
+      "check": "state.y < -0.8"
+    },
+    {
+      "key": "settle",
+      "prompt": "Make the mass come to rest within 3 seconds of letting go.",
+      "weight": 0.2,
+      "check": "t > 1 && t < 3 && Math.abs(state.y) < 0.02 && Math.abs(state.v) < 0.1"
+    }
+  ]
+}

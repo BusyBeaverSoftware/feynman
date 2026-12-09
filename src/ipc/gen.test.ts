@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type EventCallback } from "@tauri-apps/api/event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultSandboxFactory } from "../labs/iframe";
 import tooMany from "../lesson/fixtures/lesson.d2.too-many-activities.json";
 import lesson from "../lesson/fixtures/lesson.d2.json";
-import { validateLesson } from "../lesson/validate";
+import * as validate from "../lesson/validate";
 import { installLessonValidator, onProgress, startGeneration } from "./gen";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -48,10 +49,26 @@ describe("generation IPC", () => {
     emit({ requestId: "r1", depth: 2, lesson: candidate });
 
     expect(listen).toHaveBeenCalledWith("gen://validate", expect.any(Function));
-    expect(invoke).toHaveBeenCalledWith("validate_lesson_result", {
-      requestId: "r1",
-      result: validateLesson(candidate, 2),
+    await vi.waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("validate_lesson_result", {
+        requestId: "r1",
+        result: validate.validateLesson(candidate, 2),
+      });
     });
+  });
+
+  it("answers with what validateLessonWithRuntime() finds, running code in the lab sandbox", async () => {
+    const result = { errors: [{ path: "/blocks/0", message: "it threw" }], warnings: [] };
+    const withRuntime = vi.spyOn(validate, "validateLessonWithRuntime").mockResolvedValue(result);
+
+    await installLessonValidator();
+    emit({ requestId: "r1", depth: 2, lesson });
+
+    await vi.waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("validate_lesson_result", { requestId: "r1", result });
+    });
+    expect(withRuntime).toHaveBeenCalledWith(lesson, 2, { createSandbox: defaultSandboxFactory });
+    withRuntime.mockRestore();
   });
 
   it("logs an answer the backend no longer waits for", async () => {
