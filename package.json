@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "gen:schemas": "tsx scripts/gen-schemas.ts",
+    "gen:schemas": "tsx --tsconfig scripts/tsconfig.gen.json scripts/gen-schemas.ts",
     "eval": "tsx scripts/eval.ts"
   },
   "dependencies": {

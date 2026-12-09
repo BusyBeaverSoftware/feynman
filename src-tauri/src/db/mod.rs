@@ -9,6 +9,7 @@ pub mod repo_courses;
 pub mod repo_generation_log;
 pub mod repo_lessons;
 pub mod repo_mastery;
+pub mod repo_media;
 pub mod repo_settings;
 
 use std::path::{Path, PathBuf};
@@ -18,8 +19,11 @@ use rusqlite::{Connection, Params, Row};
 use rusqlite_migration::{Migrations, M};
 use serde_json::Value;
 
-/// Every schema change, oldest first. Later ones append `002_*.sql` and so on.
-const STEPS: &[M<'static>] = &[M::up(include_str!("../../migrations/001_init.sql"))];
+/// Every schema change, oldest first. Later ones append `003_*.sql` and so on.
+const STEPS: &[M<'static>] = &[
+    M::up(include_str!("../../migrations/001_init.sql")),
+    M::up(include_str!("../../migrations/002_media_link.sql")),
+];
 
 pub static MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);
 
@@ -192,6 +196,23 @@ mod tests {
     #[test]
     fn migrations_are_valid() {
         assert!(MIGRATIONS.validate().is_ok());
+    }
+
+    #[test]
+    fn a_media_row_from_before_the_block_link_survives_the_upgrade() {
+        let mut conn = Connection::open_in_memory().expect("database");
+        MIGRATIONS.to_version(&mut conn, 1).expect("first schema");
+        conn.execute_batch(
+            "INSERT INTO courses (id, query, depth, status, created_at) VALUES ('c', 'q', 2, 'ready', 'now');
+             INSERT INTO media (id, course_id, kind, status, request_json) VALUES ('m', 'c', 'image', 'ready', '{}');",
+        )
+        .expect("old rows");
+
+        MIGRATIONS.to_latest(&mut conn).expect("upgraded");
+
+        let media = repo_media::get(&conn, "m").expect("row");
+        assert_eq!((media.lesson_id, media.block_index), (None, None));
+        assert_eq!((media.failure, media.mime), (None, None));
     }
 
     #[test]
