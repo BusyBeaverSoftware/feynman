@@ -69,6 +69,19 @@ export interface ObjectiveMastery {
   updatedAt: string;
 }
 
+/** The graded part of an attempt, as written again by an override or a re-grade. */
+export interface AttemptResult {
+  resultJson: unknown;
+  score: number | null;
+  outcome: string;
+}
+
+/** An attempt still waiting for its grade, with the content of its activity. */
+export interface PendingAttempt {
+  attempt: Attempt;
+  contentJson: unknown;
+}
+
 export type MediaKind = "image" | "video" | "narration";
 export type MediaStatus = "pending" | "ready" | "failed";
 export type MediaFailure = "network" | "no_match";

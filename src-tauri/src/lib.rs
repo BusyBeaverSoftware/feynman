@@ -55,6 +55,8 @@ pub fn run() {
             db::commands::list_attempts,
             db::commands::list_objective_mastery,
             db::commands::set_objective_mastery,
+            db::commands::update_attempt_result,
+            db::commands::list_pending_attempts,
             media::commands::list_lesson_media,
             media::commands::read_media,
             media::commands::retry_media,

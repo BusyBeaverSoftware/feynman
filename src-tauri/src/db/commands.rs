@@ -4,7 +4,7 @@
 use rusqlite::Connection;
 
 use super::repo_activities::{self, Activity};
-use super::repo_attempts::{self, Attempt, NewAttempt};
+use super::repo_attempts::{self, Attempt, AttemptResult, NewAttempt, PendingAttempt};
 use super::repo_courses::{self, Course};
 use super::repo_lessons::{self, Lesson};
 use super::repo_mastery::{self, ObjectiveMastery};
@@ -78,4 +78,21 @@ pub fn set_objective_mastery(
     with_conn(&db, |conn| {
         repo_mastery::set_objective_mastery(conn, &course_id, &objective_key, mastery, evidence_count)
     })
+}
+
+#[tauri::command(async)]
+pub fn update_attempt_result(
+    db: tauri::State<'_, Db>,
+    activity_id: String,
+    attempt_number: i64,
+    result: AttemptResult,
+) -> Result<Attempt, String> {
+    with_conn(&db, |conn| {
+        repo_attempts::update_attempt_result(conn, &activity_id, attempt_number, result)
+    })
+}
+
+#[tauri::command(async)]
+pub fn list_pending_attempts(db: tauri::State<'_, Db>) -> Result<Vec<PendingAttempt>, String> {
+    with_conn(&db, repo_attempts::list_pending_attempts)
 }
