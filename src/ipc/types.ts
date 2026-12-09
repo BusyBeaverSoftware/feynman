@@ -60,3 +60,26 @@ export interface Attempt extends NewAttempt {
   id: string;
   attemptNumber: number;
 }
+
+export type MediaKind = "image" | "video" | "narration";
+export type MediaStatus = "pending" | "ready" | "failed";
+export type MediaFailure = "network" | "no_match";
+
+/** A file a lesson block asks for, linked to it by `lessonId` and `blockIndex`. */
+export interface Media {
+  id: string;
+  courseId: string;
+  lessonId: string | null;
+  blockIndex: number | null;
+  kind: MediaKind;
+  status: MediaStatus;
+  requestJson: unknown;
+  localPath: string | null;
+  remoteUrl: string | null;
+  source: string | null;
+  license: string | null;
+  attribution: string | null;
+  sha256: string | null;
+  failure: MediaFailure | null;
+  mime: string | null;
+}

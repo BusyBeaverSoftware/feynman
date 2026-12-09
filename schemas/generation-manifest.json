@@ -12,7 +12,12 @@
       "maxVideos": 0,
       "labs": [0, 0],
       "reviewDefault": false,
-      "adaptive": false
+      "adaptive": false,
+      "modules": [0, 0],
+      "lessonsPerModule": [0, 0],
+      "courseObjectives": [0, 0],
+      "finalAssessmentItems": [0, 0],
+      "project": false
     },
     "2": {
       "depth": 2,
@@ -31,7 +36,12 @@
       "maxVideos": 0,
       "labs": [0, 0],
       "reviewDefault": false,
-      "adaptive": false
+      "adaptive": false,
+      "modules": [0, 0],
+      "lessonsPerModule": [0, 0],
+      "courseObjectives": [0, 0],
+      "finalAssessmentItems": [0, 0],
+      "project": false
     },
     "3": {
       "depth": 3,
@@ -55,7 +65,12 @@
       "maxVideos": 1,
       "labs": [0, 1],
       "reviewDefault": false,
-      "adaptive": false
+      "adaptive": false,
+      "modules": [0, 0],
+      "lessonsPerModule": [0, 0],
+      "courseObjectives": [0, 0],
+      "finalAssessmentItems": [0, 0],
+      "project": false
     },
     "4": {
       "depth": 4,
@@ -79,7 +94,12 @@
       "maxVideos": 1,
       "labs": [0, 1],
       "reviewDefault": true,
-      "adaptive": false
+      "adaptive": false,
+      "modules": [1, 1],
+      "lessonsPerModule": [3, 6],
+      "courseObjectives": [4, 30],
+      "finalAssessmentItems": [10, 15],
+      "project": false
     },
     "5": {
       "depth": 5,
@@ -103,7 +123,12 @@
       "maxVideos": 1,
       "labs": [0, 1],
       "reviewDefault": true,
-      "adaptive": true
+      "adaptive": true,
+      "modules": [3, 6],
+      "lessonsPerModule": [3, 5],
+      "courseObjectives": [4, 30],
+      "finalAssessmentItems": [15, 25],
+      "project": true
     }
   },
   "activities": [

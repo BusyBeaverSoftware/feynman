@@ -5,11 +5,13 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+const COURSE_LESSON: &str = include_str!("course-lesson.md");
+const COURSE_PLAN: &str = include_str!("course-plan.md");
 const GRADER: &str = include_str!("grader.md");
 const LESSON: &str = include_str!("lesson.md");
 const MANIFEST: &str = include_str!("../../../../schemas/generation-manifest.json");
 
-/// The parts of `schemas/generation-manifest.json` the prompts state.
+/// The parts of `schemas/generation-manifest.json` the prompts state and the plan check reads.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Manifest {
@@ -19,14 +21,19 @@ struct Manifest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Level {
+pub(crate) struct Level {
     name: String,
-    allowed_activity_types: Vec<String>,
+    pub(crate) allowed_activity_types: Vec<String>,
     inline_activities: [u32; 2],
     assessment_items: [u32; 2],
     word_range: [u32; 2],
     worked_examples: [u32; 2],
     max_videos: u32,
+    pub(crate) modules: [u32; 2],
+    pub(crate) lessons_per_module: [u32; 2],
+    pub(crate) course_objectives: [u32; 2],
+    pub(crate) final_assessment_items: [u32; 2],
+    pub(crate) project: bool,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +47,16 @@ struct Activity {
 
 fn manifest() -> Manifest {
     serde_json::from_str(MANIFEST).expect("the generated manifest has the expected shape")
+}
+
+/// The bounds of a depth.
+///
+/// # Panics
+///
+/// When the manifest has no such depth.
+pub(crate) fn level(depth: u8) -> Level {
+    let level = manifest().depth_levels.remove(&depth.to_string());
+    level.expect("the manifest has this depth")
 }
 
 /// The content schema version of an activity type, or `None` for an unknown type.
@@ -67,6 +84,47 @@ pub fn grader_system() -> String {
 ///
 /// When the manifest has no such depth.
 pub fn lesson_system(depth: u8) -> String {
+    fill_lesson(LESSON, depth)
+}
+
+/// The system prompt for one lesson of a course of this depth.
+///
+/// # Panics
+///
+/// When the manifest has no such depth.
+pub fn course_lesson_system(depth: u8) -> String {
+    fill_lesson(COURSE_LESSON, depth)
+}
+
+/// The system prompt for the plan of a course of this depth.
+///
+/// # Panics
+///
+/// When the manifest has no such depth.
+pub fn plan_system(depth: u8) -> String {
+    let level = level(depth);
+    let project = if level.project {
+        "This course ends with a capstone project. Give project.brief: one task the learner can only do by \
+         combining what the whole course taught."
+    } else {
+        "This course has no project. Leave the project property out."
+    };
+
+    COURSE_PLAN
+        .replace("{{depth}}", &depth.to_string())
+        .replace("{{depth_name}}", &level.name)
+        .replace("{{modules}}", &range(level.modules))
+        .replace("{{lessons_per_module}}", &range(level.lessons_per_module))
+        .replace("{{course_objectives}}", &range(level.course_objectives))
+        .replace("{{final_assessment_items}}", &range(level.final_assessment_items))
+        .replace("{{activity_types}}", &level.allowed_activity_types.join(", "))
+        .replace("{{word_range}}", &range(level.word_range))
+        .replace("{{inline_activities}}", &range(level.inline_activities))
+        .replace("{{project_rule}}", project)
+}
+
+/// Fills a template that asks for a lesson.
+fn fill_lesson(template: &str, depth: u8) -> String {
     let manifest = manifest();
     let level = &manifest.depth_levels[&depth.to_string()];
     let videos = match level.max_videos {
@@ -80,7 +138,7 @@ pub fn lesson_system(depth: u8) -> String {
         .map(|activity| format!("### {}\n\n{}", activity.kind, activity.generation_guide))
         .collect();
 
-    LESSON
+    template
         .replace("{{depth}}", &depth.to_string())
         .replace("{{depth_name}}", &level.name)
         .replace("{{word_range}}", &range(level.word_range))
@@ -150,6 +208,71 @@ mod tests {
             "Videos: at most 1.",
         ] {
             assert!(three.contains(line), "{line}");
+        }
+    }
+
+    #[test]
+    fn the_course_prompts_are_byte_identical_across_calls() {
+        for depth in [4, 5] {
+            assert_eq!(plan_system(depth).as_bytes(), plan_system(depth).as_bytes());
+            assert_eq!(
+                course_lesson_system(depth).as_bytes(),
+                course_lesson_system(depth).as_bytes()
+            );
+        }
+        assert_ne!(plan_system(4), plan_system(5));
+        assert_ne!(course_lesson_system(4), course_lesson_system(5));
+    }
+
+    #[test]
+    fn the_plan_prompt_states_the_depth_and_its_bounds_in_words() {
+        let types = "Planned activity types: only mcq, short_answer, flashcards, fill_blank, categorize, matching, \
+                     ordering, teach_back, simulation_lab.";
+        let four = plan_system(4);
+        for line in [
+            "depth-4 course: Mini-course.",
+            "Modules: exactly 1.",
+            "Lessons in each module: 3 to 6.",
+            "Course objectives: 4 to 30.",
+            "(finalAssessment.itemCount): 10 to 15.",
+            "This course has no project.",
+            types,
+        ] {
+            assert!(four.contains(line), "{line}");
+        }
+
+        let five = plan_system(5);
+        for line in [
+            "depth-5 course: Thorough course.",
+            "Modules: 3 to 6.",
+            "Lessons in each module: 3 to 5.",
+            "Course objectives: 4 to 30.",
+            "(finalAssessment.itemCount): 15 to 25.",
+            "This course ends with a capstone project.",
+            types,
+        ] {
+            assert!(five.contains(line), "{line}");
+        }
+        assert!(!four.contains("{{") && !five.contains("{{"));
+    }
+
+    #[test]
+    fn the_course_lesson_prompt_states_the_bounds_and_the_plans_rules() {
+        for depth in [4, 5] {
+            let prompt = course_lesson_system(depth);
+            for line in [
+                &format!("depth-{depth} course"),
+                "worked examples): 800 to 2000.",
+                "(blocks of kind \"activity\"): 2 to 5.",
+                "inside \"assessment\" blocks): 3 to 5.",
+                "Reuse their keys from the plan exactly",
+                "The summary is at most 100 words.",
+                "\n### teach_back\n",
+            ] {
+                assert!(prompt.contains(line), "depth {depth}: {line}");
+            }
+            let (template_part, _) = prompt.split_once("## Activity types").expect("has the section");
+            assert!(!template_part.contains("{{"));
         }
     }
 
