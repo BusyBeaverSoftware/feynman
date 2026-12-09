@@ -35,6 +35,7 @@ const LESSON_TYPES = [
   "matching",
   "ordering",
   "teach_back",
+  "free_response",
   "simulation_lab",
 ];
 
