@@ -45,7 +45,7 @@ describe("App shell", () => {
     render(<App />);
     const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
 
-    expect(links).toEqual(["Home", "Review", "Settings"].map((name) => screen.getByRole("link", { name })));
+    expect(links).toEqual(["Home", "Review", "Progress", "Settings"].map((name) => screen.getByRole("link", { name })));
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(links[1]).not.toHaveAttribute("aria-current");
   });
