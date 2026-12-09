@@ -96,6 +96,21 @@ export const en = {
     progressFailed: (cause: string) => reason("Your progress could not be updated", cause),
   },
 
+  outline: {
+    label: "Course outline",
+    module: (n: number) => `Module ${String(n)}`,
+    status: {
+      pending: { icon: "○", word: "Not started" },
+      generating: { icon: "◐", word: "Writing…" },
+      ready: { icon: "●", word: "Ready" },
+      failed: { icon: "✕", word: "Failed" },
+      completed: { icon: "✓", word: "Done" },
+    },
+    retry: "Retry",
+    retryLesson: (title: string) => `Retry ${title}`,
+    retryFailed: (cause: string) => reason("The lesson could not be retried", cause),
+  },
+
   quickAnswer: {
     opening: "Opening the answer…",
     writing: "Writing the answer…",

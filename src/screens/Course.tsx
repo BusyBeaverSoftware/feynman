@@ -40,6 +40,7 @@ import { lessonSchemaForDepth, type Lesson as LessonContent } from "../lesson/sc
 import { isGraded, recordMasteryEvidence } from "../progress/mastery";
 import { seedFromAttempts, seedReviewCards } from "../review/seed";
 import { en } from "../strings/en";
+import { CourseOutline } from "./CourseOutline";
 
 const t = en.course;
 
@@ -66,8 +67,14 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 
 export function Course() {
   const { courseId = "", lessonId } = useParams();
-  // Keyed so that another course or lesson starts with fresh state.
-  return <Reader key={`${courseId}/${lessonId ?? ""}`} courseId={courseId} lessonId={lessonId} />;
+  // The outline is outside the key, so that moving between lessons does not remount it.
+  return (
+    <div style={{ display: "flex", gap: "1.5rem", alignItems: "flex-start" }}>
+      <CourseOutline courseId={courseId} currentLessonId={lessonId} />
+      {/* Keyed so that another course or lesson starts with fresh state. */}
+      <Reader key={`${courseId}/${lessonId ?? ""}`} courseId={courseId} lessonId={lessonId} />
+    </div>
+  );
 }
 
 /** What to show for a lesson row, with its activities and their attempts once it can be read. */
