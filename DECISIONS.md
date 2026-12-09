@@ -400,3 +400,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - Generated rows have `source = "imagegen"` and no licence, attribution or remote URL; `ImageBlock` shows only "AI-generated illustration" for them.
 - Out of scope, as the issue says: images in `estimate_cost` and the expensive-generation confirmation.
 - Not verified: a real OpenAI call (needs a key). The version bump and `make deb` are left for after merge, as in #115.
+## #42d project placement (2026-12-09)
+
+- The project goes in the **last lesson of the last module**, not in any lesson of the last module: only that lesson is known to come after everything the course teaches.
+- Only depth 5 allows `project`; depths 2 to 4 have no such type in their schemas. `jit.rs` marks a lesson final only for depth 5, from the saved plan's module and lesson counts.
+- A Rust check (`project_issues`) enforces it on top of the schema: exactly one inline `project` in the final lesson (error at `/blocks`), none in other lessons (error at that activity's `/type`) and none inside an assessment. The usual repair, drop and keep rules apply, so a final lesson that still has no project after one repair is kept and the error logged.
+- The planner is told not to list `project` in `plannedActivityTypes`; a plan that does is still accepted by `check_plan`. A depth-5 plan without `project.brief` stays accepted (#18); the final lesson then gets its project from the course objectives.
+- Lessons already written keep their content; only lessons generated after this change get a project.

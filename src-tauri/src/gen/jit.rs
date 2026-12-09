@@ -135,6 +135,7 @@ fn lesson_message(
     plan: &Value,
     lesson: &repo_lessons::Lesson,
     earlier: &[repo_lessons::Lesson],
+    final_lesson: bool,
 ) -> Result<String, DbError> {
     let missing = || DbError::Invalid("the course plan does not have this lesson".to_owned());
     let module_index = usize::try_from(lesson.module_index).map_err(|_| missing())?;
@@ -166,11 +167,30 @@ fn lesson_message(
     for field in ["objectiveKeys", "plannedActivityTypes", "estimatedMinutes"] {
         message.push_str(&format!("{field}: {}\n", planned[field]));
     }
+    if final_lesson {
+        message.push_str(
+            "\nThis is the course's final lesson. Include exactly one activity of type project, as its own \
+             activity block (not inside an assessment). Build it on the plan's project.brief.\n",
+        );
+    }
     Ok(message)
 }
 
-/// The writer's request for a lesson of a planned course, and the course's depth.
-fn lesson_request(conn: &Connection, course_id: &str, lesson_id: &str) -> Result<(AiRequest, u8), DbError> {
+/// Whether `lesson` is the last lesson of the last module of `plan`.
+fn is_final_lesson(plan: &Value, lesson: &repo_lessons::Lesson) -> bool {
+    let Some(modules) = plan["modules"].as_array().filter(|modules| !modules.is_empty()) else {
+        return false;
+    };
+    let last = modules.len() - 1;
+    let lessons = modules[last]["lessons"].as_array().map_or(0, Vec::len);
+    usize::try_from(lesson.module_index) == Ok(last)
+        && lessons > 0
+        && usize::try_from(lesson.lesson_index) == Ok(lessons - 1)
+}
+
+/// The writer's request for a lesson of a planned course, the course's depth and whether the
+/// lesson is the plan's final one (only depth 5 places a project there).
+fn lesson_request(conn: &Connection, course_id: &str, lesson_id: &str) -> Result<(AiRequest, u8, bool), DbError> {
     let course = repo_courses::get_course(conn, course_id)?;
     let depth = match course.depth {
         4 => 4,
@@ -182,16 +202,17 @@ fn lesson_request(conn: &Connection, course_id: &str, lesson_id: &str) -> Result
         .ok_or_else(|| DbError::Invalid("the course has no plan".to_owned()))?;
     let lesson = repo_lessons::get_lesson(conn, lesson_id)?;
     let earlier = repo_lessons::earlier_summaries(conn, lesson_id)?;
+    let final_lesson = depth == 5 && is_final_lesson(&plan, &lesson);
     let request = AiRequest {
         role: Role::Writer,
         model: settings::model_for(conn, Role::Writer)?,
         effort: Effort::Medium,
         system: course_lesson_system(depth),
-        user: lesson_message(&course.query, &plan, &lesson, &earlier)?,
+        user: lesson_message(&course.query, &plan, &lesson, &earlier, final_lesson)?,
         schema: None, // `lesson::generate_lesson` sets the depth's schema
         images: vec![],
     };
-    Ok((request, depth))
+    Ok((request, depth, final_lesson))
 }
 
 /// Generates and saves one lesson, logging what happened. The error is the reason to report.
@@ -206,12 +227,13 @@ async fn write_course_lesson(
         reason
     };
     // The lock is released when this returns, before anything is awaited.
-    let (request, depth) = with_conn(run.db, |conn| lesson_request(conn, run.course_id, lesson_id)).map_err(logged)?;
+    let (request, depth, final_lesson) =
+        with_conn(run.db, |conn| lesson_request(conn, run.course_id, lesson_id)).map_err(logged)?;
     let on_phase = |phase| match phase {
         Phase::Writing => run.progress(ProgressPhase::Writing, 10, "Writing the lesson"),
         Phase::Validating => run.progress(ProgressPhase::Validating, 80, "Checking the lesson"),
     };
-    let outcome = lesson::generate_lesson(client, validator, request, depth, &on_phase)
+    let outcome = lesson::generate_lesson(client, validator, request, depth, final_lesson, &on_phase)
         .await
         .map_err(|error| logged(error.to_string()))?;
     match outcome {
@@ -1009,6 +1031,58 @@ mod tests {
              plannedActivityTypes: [\"mcq\",\"short_answer\"]\n\
              estimatedMinutes: 12\n";
         assert!(user.ends_with(expected), "{user}");
+    }
+
+    #[tokio::test]
+    async fn only_the_final_lesson_of_a_depth_five_course_is_asked_for_a_project() {
+        let mut with_project = fixture(D5);
+        let project = json!({
+            "kind": "activity",
+            "activity": {
+                "type": "project", "key": "capstone", "prompt": "Build it.", "objectiveKeys": ["light-capture"],
+                "difficulty": 4, "bloom": "create", "points": 10, "hints": [], "explanation": "It uses the course.",
+                "estimatedSeconds": 3600, "brief": "Explain photosynthesis.",
+                "deliverables": [{ "key": "essay", "description": "A short essay.", "kind": "text" }],
+                "rubric": [
+                    { "key": "a", "criterion": "Correct", "points": 4 },
+                    { "key": "b", "criterion": "Clear", "points": 3 },
+                    { "key": "c", "criterion": "Complete", "points": 3 }
+                ],
+                "milestones": ["Outline", "Draft"]
+            }
+        });
+        with_project["blocks"]
+            .as_array_mut()
+            .expect("blocks")
+            .insert(1, project);
+        let (client, test) = recorded([
+            summarised("Not last."),
+            summarised("Prefetched."),
+            answer(&with_project),
+        ]);
+        let (course_id, lessons) = test.planned(5);
+
+        test.open(&lessons[0]);
+        test.idle().await;
+        test.open(&lessons[lessons.len() - 1]);
+        test.idle().await;
+
+        let instruction = "Include exactly one activity of type project";
+        let requests = client.requests();
+        assert!(!requests[0].user.contains(instruction), "{}", requests[0].user);
+        let last = requests.last().expect("a request");
+        assert!(last.user.contains(instruction), "{}", last.user);
+        assert!(last.user.contains("Lesson 3: "), "{}", last.user);
+        let saved = test.lesson(&lessons[lessons.len() - 1]);
+        assert_eq!(saved.status, "ready", "{:?}", test.statuses(&course_id));
+        let content = saved.content_json.expect("content");
+        let projects = content["blocks"]
+            .as_array()
+            .expect("blocks")
+            .iter()
+            .filter(|block| block["kind"] == "activity" && block["activity"]["type"] == "project")
+            .count();
+        assert_eq!(projects, 1);
     }
 
     #[tokio::test]
