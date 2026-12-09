@@ -7,6 +7,8 @@ pub mod gen;
 pub mod media;
 pub mod nav_guard;
 pub mod secrets;
+#[cfg(debug_assertions)]
+pub mod selftest;
 pub mod settings;
 
 use std::sync::Arc;
@@ -17,48 +19,77 @@ use tauri::Manager;
 /// `com.feynman.app.dev` for dev builds (tauri.conf.json) and `com.feynman.app` for the
 /// release `.deb` (tauri.release.conf.json, merged in by `make deb`).
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(nav_guard::plugin())
-        .setup(|app| {
-            let dir = app.path().app_data_dir()?;
-            std::fs::create_dir_all(&dir)?;
-            eprintln!("feynman: app data directory {}", dir.display());
-            let db = db::Db::open(&dir)?;
-            // Whatever was resolving these stopped with the last run.
-            db::repo_media::fail_stale_pending(&*db.conn()?, "image")?;
-            app.manage(db.clone());
-            app.manage(media::commands::Resolver(Arc::new(media::commands::NoResolver)));
-            let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
-            app.manage(secrets::Secrets(Arc::clone(&store)));
-            let http = Arc::new(ai::client::HttpClient::new(store));
-            app.manage(ai::Ai(Arc::new(cost::MeteredClient::new(http, db))));
-            app.manage(Arc::new(gen::validate_ipc::PendingValidations::default()));
-            Ok(())
-        })
-        .invoke_handler(tauri::generate_handler![
-            ai::grade::grade_with_ai,
-            secrets::set_secret,
-            secrets::has_secret,
-            secrets::delete_secret,
-            settings::get_settings,
-            settings::update_setting,
-            cost::estimate_cost,
-            cost::month_to_date_spend,
-            db::commands::list_recent_courses,
-            db::commands::get_course,
-            db::commands::touch_course_opened,
-            db::commands::delete_course,
-            db::commands::list_lessons,
-            db::commands::get_lesson,
-            db::commands::list_activities,
-            db::commands::save_attempt,
-            db::commands::list_attempts,
-            media::commands::list_lesson_media,
-            media::commands::read_media,
-            media::commands::retry_media,
-            gen::orchestrator::start_generation,
-            gen::validate_ipc::validate_lesson_result,
-        ])
+    let builder = tauri::Builder::default().plugin(nav_guard::plugin()).setup(|app| {
+        let dir = app.path().app_data_dir()?;
+        std::fs::create_dir_all(&dir)?;
+        eprintln!("feynman: app data directory {}", dir.display());
+        let db = db::Db::open(&dir)?;
+        // Whatever was resolving these stopped with the last run.
+        db::repo_media::fail_stale_pending(&*db.conn()?, "image")?;
+        app.manage(db.clone());
+        app.manage(media::commands::Resolver(Arc::new(media::commands::NoResolver)));
+        let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
+        app.manage(secrets::Secrets(Arc::clone(&store)));
+        let http = Arc::new(ai::client::HttpClient::new(store));
+        app.manage(ai::Ai(Arc::new(cost::MeteredClient::new(http, db))));
+        app.manage(Arc::new(gen::validate_ipc::PendingValidations::default()));
+        Ok(())
+    });
+    // Tauri takes one `invoke_handler`, so the debug list (with the self-test commands) is a second copy.
+    #[cfg(debug_assertions)]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        ai::grade::grade_with_ai,
+        secrets::set_secret,
+        secrets::has_secret,
+        secrets::delete_secret,
+        settings::get_settings,
+        settings::update_setting,
+        cost::estimate_cost,
+        cost::month_to_date_spend,
+        db::commands::list_recent_courses,
+        db::commands::get_course,
+        db::commands::touch_course_opened,
+        db::commands::delete_course,
+        db::commands::list_lessons,
+        db::commands::get_lesson,
+        db::commands::list_activities,
+        db::commands::save_attempt,
+        db::commands::list_attempts,
+        media::commands::list_lesson_media,
+        media::commands::read_media,
+        media::commands::retry_media,
+        gen::orchestrator::start_generation,
+        gen::validate_ipc::validate_lesson_result,
+        selftest::selftest_mode,
+        selftest::selftest_forged_probe,
+        selftest::selftest_report,
+    ]);
+    #[cfg(not(debug_assertions))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        ai::grade::grade_with_ai,
+        secrets::set_secret,
+        secrets::has_secret,
+        secrets::delete_secret,
+        settings::get_settings,
+        settings::update_setting,
+        cost::estimate_cost,
+        cost::month_to_date_spend,
+        db::commands::list_recent_courses,
+        db::commands::get_course,
+        db::commands::touch_course_opened,
+        db::commands::delete_course,
+        db::commands::list_lessons,
+        db::commands::get_lesson,
+        db::commands::list_activities,
+        db::commands::save_attempt,
+        db::commands::list_attempts,
+        media::commands::list_lesson_media,
+        media::commands::read_media,
+        media::commands::retry_media,
+        gen::orchestrator::start_generation,
+        gen::validate_ipc::validate_lesson_result,
+    ]);
+    builder
         .run(tauri::generate_context!())
         .expect("error while running Feynman");
 }

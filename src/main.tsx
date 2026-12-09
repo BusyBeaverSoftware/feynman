@@ -1,5 +1,5 @@
 import "katex/dist/katex.min.css"; // Vite bundles the fonts with it, so maths works offline
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { installLessonValidator } from "./ipc/gen";
@@ -9,11 +9,37 @@ installLessonValidator().catch((error: unknown) => {
   console.error("the lesson validator could not be installed", error);
 });
 
+/**
+ * The lab sandbox self-test (`make lab-security`), when a debug build was started for it. The check is a build-time
+ * constant, so a release bundle drops this function's body and the self-test chunks with it.
+ */
+async function selftestPage(): Promise<ReactNode> {
+  if (import.meta.env.TAURI_ENV_DEBUG !== "true") return null;
+  const { selftestMode } = await import("./ipc/selftest");
+  const selftest = await selftestMode();
+  if (selftest?.mode !== "lab") return null;
+  const { LabSelftest } = await import("./labs/selftest/LabSelftest");
+  return <LabSelftest canary={selftest.canary} />;
+}
+
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");
+const mountPoint = createRoot(root);
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+selftestPage()
+  .catch((error: unknown) => {
+    console.error("the self-test could not start", error);
+    return null;
+  })
+  .then((page) => {
+    mountPoint.render(
+      page ?? (
+        <StrictMode>
+          <App />
+        </StrictMode>
+      ),
+    );
+  })
+  .catch((error: unknown) => {
+    console.error("the app could not render", error);
+  });
