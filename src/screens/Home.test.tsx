@@ -142,7 +142,7 @@ describe("Home", () => {
     expect(startGeneration).not.toHaveBeenCalled();
   });
 
-  it("shows all five depths, with Lesson chosen and only depths 1 to 3 enabled", async () => {
+  it("shows all five depths, all enabled, with Lesson chosen", async () => {
     await renderHome();
     const radios = within(screen.getByRole("group", { name: "Depth" })).getAllByRole("radio");
 
@@ -151,15 +151,20 @@ describe("Home", () => {
       const radio = depthRadio(level.name);
       expect(radio).toBe(radios[index]);
       const cost = ["< $0.01", "$0.06", "$0.20", "$0.60", "$3.50"][index] ?? "";
-      if (level.depth <= 3) {
-        expect(radio).toBeEnabled();
-        expect(radio).toHaveAccessibleDescription(`${level.structure} · estimated ${cost}`);
-      } else {
-        expect(radio).toBeDisabled();
-        expect(radio).toHaveAccessibleDescription(`${level.structure} (coming later) · estimated ${cost}`);
-      }
+      expect(radio).toBeEnabled();
+      expect(radio).toHaveAccessibleDescription(`${level.structure} · estimated ${cost}`);
     }
     expect(depthRadio("Lesson")).toBeChecked();
+  });
+
+  it("starts a depth-4 course", async () => {
+    vi.mocked(startGeneration).mockReturnValue(new Promise(() => undefined));
+    await renderHome();
+    fireEvent.click(depthRadio(DEPTH_LEVELS[4].name));
+    type("TCP");
+    fireEvent.click(learnButton());
+
+    expect(startGeneration).toHaveBeenCalledWith("TCP", 4);
   });
 
   it("disables Learn without an Anthropic key and links to Settings", async () => {
@@ -241,12 +246,6 @@ describe("Home", () => {
     pressAlt(2);
     expect(depthRadio("Explainer")).toBeChecked();
     pressAlt(3);
-    expect(depthRadio("Lesson")).toBeChecked();
-  });
-
-  it.each([4, 5])("ignores Alt+%i while that depth is disabled", async (digit) => {
-    await renderHome();
-    pressAlt(digit);
     expect(depthRadio("Lesson")).toBeChecked();
   });
 
