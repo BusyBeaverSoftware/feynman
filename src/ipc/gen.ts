@@ -10,7 +10,8 @@ export type GenerationPhase =
 
 export interface GenerationProgress {
   courseId: string;
-  lessonId: string;
+  /** Absent while a course is being planned. */
+  lessonId?: string;
   phase: GenerationPhase;
   pct: number;
   /** For `failed`, the reason. */
@@ -23,7 +24,7 @@ interface ValidateRequest {
   lesson: unknown;
 }
 
-/** Starts a depth-2 or depth-3 generation and resolves to the new course's id at once. */
+/** Starts a generation (depth 2 to 5) and resolves to the new course's id at once. */
 export function startGeneration(query: string, depth: DepthLevel): Promise<string> {
   return invoke("start_generation", { query, depth });
 }

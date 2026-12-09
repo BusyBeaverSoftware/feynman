@@ -1,6 +1,7 @@
 //! Generation pipeline (ISSUE-006). `lesson`, `plan` and `repair` touch neither Tauri nor the database;
-//! `orchestrator` saves what they return and `validate_ipc` asks the webview.
+//! `orchestrator` and `jit` save what they return and `validate_ipc` asks the webview.
 
+pub mod jit;
 pub mod lesson;
 pub mod orchestrator;
 pub mod plan;
