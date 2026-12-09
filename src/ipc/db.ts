@@ -1,6 +1,6 @@
 /** The database commands (src-tauri/src/db/commands.rs). */
 import { invoke } from "@tauri-apps/api/core";
-import type { Activity, Attempt, Course, Lesson, NewAttempt } from "./types";
+import type { Activity, Attempt, AttemptResult, Course, Lesson, NewAttempt, PendingAttempt } from "./types";
 
 /** Every course, archived ones included, most recently opened (or created) first. */
 export function listCourses(): Promise<Course[]> {
@@ -48,4 +48,17 @@ export function saveAttempt(attempt: NewAttempt): Promise<Attempt> {
 
 export function listAttempts(activityId: string): Promise<Attempt[]> {
   return invoke("list_attempts", { activityId });
+}
+
+/** Replaces the result of the attempt numbered `attemptNumber` of an activity. */
+export function updateAttemptResult(
+  activityId: string,
+  attemptNumber: number,
+  result: AttemptResult,
+): Promise<Attempt> {
+  return invoke("update_attempt_result", { activityId, attemptNumber, result });
+}
+
+export function listPendingAttempts(): Promise<PendingAttempt[]> {
+  return invoke("list_pending_attempts");
 }

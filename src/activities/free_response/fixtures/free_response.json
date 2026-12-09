@@ -1,0 +1,25 @@
+{
+  "type": "free_response",
+  "key": "why-seasons",
+  "prompt": "Explain why Earth has seasons.",
+  "objectiveKeys": ["explain-seasons"],
+  "difficulty": 3,
+  "bloom": "understand",
+  "points": 6,
+  "hints": ["Think about the tilt of the axis, not the distance to the Sun."],
+  "explanation": "Seasons come from the tilt of Earth's axis, not from its distance to the Sun.",
+  "estimatedSeconds": 240,
+  "modelAnswer": "Earth's axis is tilted about 23.5° from its orbit. As Earth orbits the Sun, each hemisphere leans toward the Sun for part of the year, receiving more direct light and longer days: summer. Half a year later it leans away: winter.",
+  "rubric": [
+    { "key": "axis-tilt", "criterion": "Names the tilt of Earth's axis as the cause.", "points": 3, "required": true },
+    {
+      "key": "direct-light",
+      "criterion": "Says the leaning hemisphere gets more direct light and longer days.",
+      "points": 2,
+      "required": false
+    },
+    { "key": "not-distance", "criterion": "Does not blame the distance to the Sun.", "points": 1, "required": false }
+  ],
+  "wordRange": [40, 150],
+  "grading": "ai"
+}
