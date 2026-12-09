@@ -275,3 +275,14 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **Existing depth-4/5 courses are not changed to review on:** only new courses get the default.
 - **The plan file stays `status: todo`;** #77 sets it to done.
 - **.deb rebuilt and version bumped to 0.1.5,** since the toggle is user-visible.
+## #28 narration packaging and encoding (2026-12-08)
+
+The first two are the user's decisions on #28; the rest were taken while building part 2 (#113).
+
+- **Piper ships as a resource directory run with `tokio::process`** (DEC-43), not as a Tauri sidecar. Only `tauri.release.conf.json` lists it, so `make check` works without `src-tauri/binaries/`.
+- **libopus is linked statically from the source bundled with `audiopus_sys`** (DEC-44); audio is resampled to 24 kHz by hand-written linear interpolation.
+- **The voice download's timeouts are PLACEHOLDERs:** 20 s to connect and 30 s between reads, with no limit on the whole request.
+- **The build needs `autoconf`, `automake` and `libtool`, not `cmake`:** `audiopus` 0.2 builds libopus with autotools.
+- **The Piper archive has no licence file,** so the fetch script also downloads espeak-ng's `COPYING` (GPL-3.0) from its 1.52.0 tag, pinned by sha256.
+- **`encode_ogg_opus` takes the voice-rate PCM and resamples it itself,** because `OpusHead` records the voice's rate.
+- **tokio also has the `macros` feature** (`join!`): Piper's input is written while its output is read.
