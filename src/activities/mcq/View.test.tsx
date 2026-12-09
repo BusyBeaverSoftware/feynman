@@ -137,11 +137,15 @@ describe("McqView", () => {
     render(<Harness mode="graded" response={{ selected: ["red", "yellow"] }} />);
     const rows = inputs().map((input) => input.closest("label")?.parentElement?.textContent);
     expect(rows).toEqual([
-      "1.Red Correct" + "Screens emit red light directly.",
+      "1.Red CorrectScreens emit red light directly.",
       "2.GreenCorrect answer",
       "3.BlueCorrect answer",
-      "4.Yellow Not quite" + "Yellow light is a mix of red and green.",
+      "4.Yellow Not quiteYellow light is a mix of red and green.",
     ]);
+    for (const word of ["Correct", "Not quite"]) {
+      const mark = screen.getByText(word).closest(".outcome-mark");
+      expect(mark?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
   });
 
   it("gives away nothing while answering", () => {

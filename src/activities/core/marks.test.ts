@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -12,14 +12,7 @@ describe("activity views", () => {
   const views = readdirSync(ACTIVITIES, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !ALLOWED.has(entry.name))
     .map((entry) => join(ACTIVITIES, entry.name, "View.tsx"))
-    .filter((file) => {
-      try {
-        readFileSync(file);
-        return true;
-      } catch {
-        return false;
-      }
-    });
+    .filter((file) => existsSync(file));
 
   it("finds the views to scan", () => {
     expect(views.length).toBeGreaterThanOrEqual(5);
