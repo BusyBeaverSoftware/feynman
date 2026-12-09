@@ -35,6 +35,11 @@ export function touchCourseOpened(id: string): Promise<void> {
   return invoke("touch_course_opened", { id });
 }
 
+/** Adds reading time, in milliseconds, to the lesson's total. */
+export function addReadingTime(lessonId: string, ms: number): Promise<void> {
+  return invoke("add_reading_time", { lessonId, ms });
+}
+
 /** Deletes the course, everything under it and its media files. */
 export function deleteCourse(id: string): Promise<void> {
   return invoke("delete_course", { id });

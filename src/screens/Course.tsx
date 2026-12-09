@@ -24,7 +24,7 @@ import {
   touchCourseOpened,
   updateAttemptResult,
 } from "../ipc/db";
-import { onProgress, type GenerationProgress } from "../ipc/gen";
+import { generateLesson, onProgress, type GenerationProgress } from "../ipc/gen";
 import { createGradeContext } from "../ipc/grading";
 import { attachProjectFile, listLessonMedia, onMediaUpdated, retryMedia } from "../ipc/media";
 import { setCourseReviewEnabled } from "../ipc/review";
@@ -32,6 +32,7 @@ import type { Activity, Attempt, Course as CourseRow, Draft, Lesson, Media } fro
 import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
 import { LessonView } from "../lesson/LessonView";
 import { NarrationBar } from "../lesson/NarrationBar";
+import { useReadingTime } from "../lesson/useReadingTime";
 import { useLessonMedia } from "../lesson/useLessonMedia";
 import { useNarration } from "../lesson/useNarration";
 import { useShortcut } from "../keyboard/useShortcut";
@@ -49,6 +50,7 @@ interface SavedActivity {
 }
 
 type Shown =
+  | { kind: "planning" }
   | { kind: "generating" }
   | { kind: "failed" }
   | { kind: "unreadable" }
@@ -105,16 +107,22 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     let ignore = false; // StrictMode runs this twice: the first run's results are dropped
     let unlisten: (() => void) | undefined;
     let mediaUnlisten: (() => void) | undefined;
+    let planning = false; // a depth-4/5 course whose plan is not made yet
     let target: { lessonId: string; depth: DepthLevel } | undefined;
     const gradeContext = createGradeContext();
 
     // Subscribe before loading, so that no event falls between the two.
     let queue = onProgress((event) => {
       if (ignore || event.courseId !== courseId) return;
-      setProgress(event);
+      // The plan's `done` is not the lesson's: showing it would read "done (100%)" over a lesson still to write.
+      if (!(event.phase === "done" && event.lessonId === undefined)) setProgress(event);
       const changed = event.lessonId;
       const ended = event.phase === "done" || event.phase === "failed";
       if (ended && changed !== undefined) enqueue(() => refresh(changed));
+      // The course plan is made: its first lesson exists now. A failed plan leaves nothing to open.
+      else if (event.phase === "done" && planning) enqueue(open);
+      else if (event.phase === "failed")
+        setShown((current) => (current?.kind === "planning" ? { kind: "failed" } : current));
     }).then((stop) => {
       if (ignore) stop();
       else unlisten = stop;
@@ -157,9 +165,19 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
       });
       const lessons = await listLessons(courseId);
       const lesson = lessonId === undefined ? lessons[0] : lessons.find(({ id }) => id === lessonId);
+      const planned = course.depth === 4 || course.depth === 5;
+      if (!lesson && lessonId === undefined && planned) {
+        // The plan makes the lessons; a `done` event without a lesson id opens the first one.
+        planning = course.status !== "failed";
+        if (!ignore) setShown({ kind: course.status === "failed" ? "failed" : "planning" });
+        return;
+      }
       if (!lesson) throw new Error(t.noSuchLesson);
+      planning = false;
       target = { lessonId: lesson.id, depth: course.depth as DepthLevel };
       await show(lesson, target.depth);
+      // Depths 4 and 5 write each lesson when it is opened; the backend returns at once.
+      if (planned && !ignore) await generateLesson(lesson.id);
     }
 
     /** Rows from events win over the list, because every change emits an event. */
@@ -196,6 +214,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     };
   }, [courseId, lessonId]);
 
+  useReadingTime(shown?.kind === "ready" ? shown.lessonId : undefined);
   const narrationMedia = useLessonMedia(shown?.kind === "ready" ? shown.lessonId : undefined);
   const narration = useNarration(narrationMedia);
   useShortcut(
@@ -352,6 +371,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     <main>
       {loadFailure !== undefined && <p role="alert">{t.openFailed(loadFailure)}</p>}
       {loadFailure === undefined && shown === undefined && <p role="status">{t.opening}</p>}
+      {shown?.kind === "planning" && <p role="status">{t.planning}</p>}
       {shown?.kind === "generating" && (
         <p role="status">{progress ? t.generatingPhase(progress.phase, progress.pct) : t.generating}</p>
       )}

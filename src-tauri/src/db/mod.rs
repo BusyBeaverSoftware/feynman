@@ -22,14 +22,15 @@ use rusqlite::{Connection, Params, Row};
 use rusqlite_migration::{Migrations, M};
 use serde_json::Value;
 
-/// Every schema change, oldest first. Later ones append `006_*.sql` and so on.
+/// Every schema change, oldest first. Later ones append `007_*.sql` and so on.
 const STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/001_init.sql")),
     M::up(include_str!("../../migrations/002_media_link.sql")),
     M::up(include_str!("../../migrations/003_progress_views.sql")),
     M::up(include_str!("../../migrations/004_activity_drafts.sql")),
     M::up(include_str!("../../migrations/005_media_file_kind.sql")),
-    M::up(include_str!("../../migrations/006_media_title.sql")),
+    M::up(include_str!("../../migrations/006_reading_time.sql")),
+    M::up(include_str!("../../migrations/007_media_title.sql")),
 ];
 
 pub static MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);

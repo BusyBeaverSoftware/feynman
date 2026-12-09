@@ -76,6 +76,18 @@ pub fn set_lesson_status(conn: &Connection, id: &str, status: &str) -> Result<()
     expect_row(changed, id)
 }
 
+/// Adds `ms` of reading time to a lesson. A negative amount is rejected and changes nothing.
+pub fn add_reading_time(conn: &Connection, id: &str, ms: i64) -> Result<(), DbError> {
+    if ms < 0 {
+        return Err(DbError::Invalid(format!("reading time cannot be negative: {ms}")));
+    }
+    let changed = conn.execute(
+        "UPDATE lessons SET reading_ms = reading_ms + ?2 WHERE id = ?1",
+        params![id, ms],
+    )?;
+    expect_row(changed, id)
+}
+
 /// Marks a lesson `generating`, unless it already has content: `false` for a `ready` or `completed`
 /// one, and for an unknown id. A row left `generating` by an earlier run is claimed again, so call
 /// this only when no task is working on the lesson.
@@ -141,6 +153,27 @@ mod tests {
     use super::*;
     use crate::db::repo_courses::create_course;
     use crate::db::test_support::memory_db;
+
+    fn reading_ms(conn: &Connection, id: &str) -> i64 {
+        conn.query_row("SELECT reading_ms FROM lessons WHERE id = ?1", [id], |row| row.get(0))
+            .expect("reading_ms")
+    }
+
+    #[test]
+    fn reading_time_accumulates_and_rejects_negative_or_unknown() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let course = create_course(&conn, "q", 5).expect("course").id;
+        let lesson = insert_lesson(&conn, &course, 0, 0, "a", "planned").expect("lesson").id;
+
+        add_reading_time(&conn, &lesson, 1_500).expect("added");
+        add_reading_time(&conn, &lesson, 500).expect("added");
+        assert_eq!(reading_ms(&conn, &lesson), 2_000);
+
+        assert!(matches!(add_reading_time(&conn, &lesson, -1), Err(DbError::Invalid(_))));
+        assert_eq!(reading_ms(&conn, &lesson), 2_000);
+        assert!(add_reading_time(&conn, "missing", 5).is_err());
+    }
 
     #[test]
     fn lessons_are_listed_in_module_then_lesson_order() {

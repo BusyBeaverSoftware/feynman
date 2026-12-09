@@ -6,7 +6,7 @@ depends_on: [ISSUE-029, ISSUE-030, ISSUE-022]
 estimate: M
 labels: [learning-over-time, feature, progress]
 spec_ordinal: 44
-status: todo
+status: done
 github: "#32"
 ---
 

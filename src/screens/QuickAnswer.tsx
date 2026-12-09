@@ -15,9 +15,6 @@ import { courseRoute } from "./courseRoute";
 
 const t = en.quickAnswer;
 
-/** A quick answer asks for no media, so it has no rows to show or retry. */
-const NO_MEDIA: ReadonlyMap<number, Media> = new Map();
-
 /** The depths Go deeper offers: every one above 1. */
 const DEEPER_DEPTHS: readonly DepthLevel[] = [2, 3, 4, 5];
 
@@ -28,6 +25,9 @@ type Shown =
   | { kind: "ready"; content: LessonContent };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** A quick answer has no images. */
+const NO_MEDIA: ReadonlyMap<number, Media> = new Map();
 
 export function QuickAnswer() {
   const { courseId = "" } = useParams();

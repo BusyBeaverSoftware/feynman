@@ -47,6 +47,11 @@ pub fn touch_course_opened(db: tauri::State<'_, Db>, id: String) -> Result<(), S
 }
 
 #[tauri::command(async)]
+pub fn add_reading_time(db: tauri::State<'_, Db>, lesson_id: String, ms: i64) -> Result<(), String> {
+    with_conn(&db, |conn| repo_lessons::add_reading_time(conn, &lesson_id, ms))
+}
+
+#[tauri::command(async)]
 pub fn delete_course(db: tauri::State<'_, Db>, id: String) -> Result<(), String> {
     with_conn(&db, |conn| repo_courses::delete_course(conn, db.data_dir(), &id))
 }

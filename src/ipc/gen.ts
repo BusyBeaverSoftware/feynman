@@ -9,7 +9,7 @@ export type GenerationPhase =
   "estimating" | "planning" | "writing" | "validating" | "media" | "narration" | "done" | "failed";
 
 /** The depths the backend can generate and Home can offer; EPIC-04 adds the others. */
-export const GENERATABLE_DEPTHS: readonly DepthLevel[] = [1, 2, 3];
+export const GENERATABLE_DEPTHS: readonly DepthLevel[] = [1, 2, 3, 4, 5];
 
 /** The whole of a depth-1 answer written so far. */
 export interface QuickText {
@@ -36,6 +36,15 @@ interface ValidateRequest {
 /** Starts a generation (depth 1 to 5) and resolves to the new course's id at once. */
 export function startGeneration(query: string, depth: DepthLevel): Promise<string> {
   return invoke("start_generation", { query, depth });
+}
+
+/** Starts generating a depth-4/5 lesson the learner opened; returns at once, progress comes as events. */
+export function generateLesson(lessonId: string): Promise<void> {
+  return invoke("generate_lesson", { lessonId });
+}
+
+export function cancelGeneration(courseId: string): Promise<void> {
+  return invoke("cancel_generation", { courseId });
 }
 
 export function onProgress(callback: (progress: GenerationProgress) => void): Promise<UnlistenFn> {
