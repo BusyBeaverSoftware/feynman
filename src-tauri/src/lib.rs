@@ -90,6 +90,19 @@ mod tests {
         );
     }
 
+    // Only the release build bundles Piper: tauri-build fails on a listed resource that is missing,
+    // and `binaries/` is only there after `make piper`.
+    #[test]
+    fn only_the_release_build_bundles_piper_as_a_resource() {
+        let release = parse(include_str!("../tauri.release.conf.json"));
+        assert_eq!(release["bundle"]["resources"], json!({"binaries/piper/": "piper/"}));
+        assert_eq!(release["bundle"].get("externalBin"), None);
+
+        let dev = parse(include_str!("../tauri.conf.json"));
+        assert_eq!(dev["bundle"].get("resources"), None);
+        assert_eq!(dev["bundle"].get("externalBin"), None);
+    }
+
     // Lab sandboxes must never get IPC (DEC-21): only the `main` window exists and has a capability.
     #[test]
     fn the_only_capability_file_covers_only_the_main_window() {
