@@ -19,6 +19,10 @@ interface ActivityCardProps {
   askConfidence: boolean;
   onAttempt(envelope: AttemptEnvelope<unknown>, result: GradeResult): void | Promise<void>;
   /** The learner replaced the grade of an attempt with their own. */
+  /** A saved, ungraded response; it opens the card in answering mode when the plugin's schema accepts it. */
+  draft?: unknown;
+  /** Saves the current response as the activity's draft; shown only for plugins with `savesDrafts`. */
+  onSaveDraft?(response: unknown): Promise<void>;
   onOverride?(attemptNumber: number, result: GradeResult): void | Promise<void>;
   resolvePlugin?: (type: string) => AnyActivityPlugin | undefined;
 }
@@ -53,18 +57,25 @@ function PluginCard(props: PluginCardProps) {
     const parsed = plugin.responseSchema.safeParse(props.lastAttempt.response);
     return parsed.success ? { ...props.lastAttempt, response: parsed.data } : undefined;
   });
+  // A draft that parses wins over a graded attempt: the learner was working on the next one.
+  const [restoredDraft] = useState(() => {
+    if (props.draft === undefined || props.draft === null) return undefined;
+    const parsed = plugin.responseSchema.safeParse(props.draft);
+    return parsed.success ? { response: parsed.data } : undefined;
+  });
   const [response, setResponse] = useState<unknown>(() =>
-    restored ? restored.response : plugin.initialResponse(content),
+    restoredDraft ? restoredDraft.response : restored ? restored.response : plugin.initialResponse(content),
   );
   const [hintsRevealed, setHintsRevealed] = useState(0);
   const [confidence, setConfidence] = useState<Confidence>();
   const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
   // A restored card shows the last of the prior attempts; otherwise this is the next one.
-  const [attemptNumber, setAttemptNumber] = useState(props.priorAttemptCount + (restored ? 0 : 1));
+  const [attemptNumber, setAttemptNumber] = useState(props.priorAttemptCount + (restored && !restoredDraft ? 0 : 1));
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<GradeResult | undefined>(restored?.result);
+  const [result, setResult] = useState<GradeResult | undefined>(restoredDraft ? undefined : restored?.result);
   // Hints can still be revealed after grading; a self-grade is penalised only for those used before it.
-  const [gradedHints, setGradedHints] = useState(restored?.hintsUsed ?? 0);
+  const [gradedHints, setGradedHints] = useState(restoredDraft ? 0 : (restored?.hintsUsed ?? 0));
+  const [draftStatus, setDraftStatus] = useState<{ saved: true } | { saved: false; message: string }>();
   const [disputing, setDisputing] = useState(false);
   const [selfGrade, setSelfGrade] = useState<number>();
   // The marks of a plugin's own self-grading area; seeded when Disagree opens.
@@ -105,6 +116,17 @@ function PluginCard(props: PluginCardProps) {
       },
       graded,
     );
+  }
+
+  async function saveDraft() {
+    if (!props.onSaveDraft) return;
+    setDraftStatus(undefined);
+    try {
+      await props.onSaveDraft(response);
+      setDraftStatus({ saved: true });
+    } catch (error) {
+      setDraftStatus({ saved: false, message: error instanceof Error ? error.message : String(error) });
+    }
   }
 
   async function applySelfGrade(
@@ -203,6 +225,15 @@ function PluginCard(props: PluginCardProps) {
       <button type="button" disabled={!canCheck} onClick={() => void check()}>
         Check
       </button>
+      {plugin.savesDrafts === true && props.onSaveDraft && !result && !busy && (
+        <>
+          <button type="button" onClick={() => void saveDraft()}>
+            Save draft
+          </button>
+          {draftStatus?.saved === true && <p role="status">Draft saved</p>}
+          {draftStatus?.saved === false && <p role="alert">Draft not saved: {draftStatus.message}</p>}
+        </>
+      )}
       {failure !== undefined && <p role="alert">Grading failed: {failure}</p>}
       {result && (
         <>

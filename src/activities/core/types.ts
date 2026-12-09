@@ -130,6 +130,7 @@ export interface ActivityPlugin<C extends ActivityContentBase<string>, R> {
   gradesOffline: boolean; // false when grading needs the network (AI graders)
   minDepth: DepthLevel;
   reviewable: boolean; // produces reviewSeeds
+  savesDrafts?: boolean; // ActivityCard offers Save draft while answering
   generationGuide: string; // ≤ 1,200 chars: when to use this type and how to write it well; injected into prompts
   validate(content: C): ValidationIssue[]; // semantic checks the schema cannot express
   /** Checks that need to run the content's code. Called only on content that `validate` accepts. */

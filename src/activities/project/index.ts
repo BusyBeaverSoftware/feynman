@@ -21,6 +21,7 @@ export const projectPlugin: ActivityPlugin<ProjectContent, ProjectResponse> = {
   gradesOffline: false,
   minDepth: 5,
   reviewable: false,
+  savesDrafts: true,
   generationGuide,
   validate: validateProject,
   initialResponse: () => ({ deliverables: {} }),

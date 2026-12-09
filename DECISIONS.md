@@ -359,3 +359,9 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 
 - Both job kinds that save a lesson with image requests (`Job::Whole`, `Job::CourseLesson`) call `spawn_images` in `gen/jit.rs` after the lesson's `Done`. It is an untracked task: it is not in `Generations`, so `cancel_generation` neither aborts it nor reports a finished lesson as failed, and the next lesson's pre-fetch does not wait for it.
 - Cancelling a course therefore does not stop image lookups already started. Whether it should is a product decision for part 4.
+
+## #42b project drafts (2026-12-09)
+
+- The issue named the migration `003_activity_drafts.sql`, but `003_progress_views.sql` already exists, so the table is created by `004_activity_drafts.sql`. The spec's SQL block lists it as 004 (003 is noted there as the Progress views).
+- Drafts are deleted only in Rust, inside `save_attempt`'s transaction (also for a `pending` attempt); the front end has no delete command.
+- `ActivityCard` restores a draft only if it parses with the plugin's `responseSchema`; the reader passes no draft to a retaken assessment card (`take.take > 0`).

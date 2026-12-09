@@ -600,3 +600,77 @@ describe("ActivityCard with a plugin self-grade", () => {
     expect(button("Use my grade")).toBeDisabled();
   });
 });
+
+describe("ActivityCard drafts", () => {
+  const draftPlugin = definePlugin({ ...fixturePlugin, savesDrafts: true });
+  const graded: GradeResult = {
+    rawScore: 0,
+    score: 0,
+    outcome: "incorrect",
+    feedback: "Saved feedback.",
+    grader: "ai",
+    reviewSeeds: [],
+  };
+
+  it("shows Save draft only for a plugin that saves drafts", () => {
+    const onSaveDraft = vi.fn<NonNullable<Props["onSaveDraft"]>>();
+    const plain = renderCard({ onSaveDraft });
+    expect(screen.queryByRole("button", { name: "Save draft" })).not.toBeInTheDocument();
+    plain.unmount();
+
+    renderCard({ onSaveDraft, resolvePlugin: () => draftPlugin });
+    expect(button("Save draft")).toBeEnabled();
+  });
+
+  it("saves the current response and says so, without grading", async () => {
+    const onSaveDraft = vi.fn<NonNullable<Props["onSaveDraft"]>>().mockResolvedValue();
+    const { onAttempt } = renderCard({ onSaveDraft, resolvePlugin: () => draftPlugin });
+
+    type("Par");
+    await click("Save draft");
+
+    expect(onSaveDraft).toHaveBeenCalledWith({ text: "Par" });
+    expect(screen.getByRole("status")).toHaveTextContent("Draft saved");
+    expect(onAttempt).not.toHaveBeenCalled();
+    expect(answerBox()).toBeEnabled();
+  });
+
+  it("shows the error when saving fails", async () => {
+    const onSaveDraft = vi.fn<NonNullable<Props["onSaveDraft"]>>().mockRejectedValue(new Error("disk full"));
+    renderCard({ onSaveDraft, resolvePlugin: () => draftPlugin });
+
+    await click("Save draft");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("disk full");
+    expect(screen.queryByText("Draft saved")).not.toBeInTheDocument();
+  });
+
+  it("opens answering with a draft, even over a graded last attempt, as the next attempt", async () => {
+    const { onAttempt } = renderCard({
+      priorAttemptCount: 2,
+      lastAttempt: { response: { text: "Lyon" }, result: graded, hintsUsed: 1 },
+      draft: { text: "Par" },
+      resolvePlugin: () => draftPlugin,
+    });
+
+    expect(answerBox()).toHaveValue("Par");
+    expect(answerBox()).toBeEnabled();
+    expect(screen.queryByText("Saved feedback.")).not.toBeInTheDocument();
+
+    await click("Check");
+
+    expect(onAttempt.mock.calls[0]?.[0].attemptNumber).toBe(3);
+  });
+
+  it("ignores a draft that does not parse", () => {
+    renderCard({
+      priorAttemptCount: 2,
+      lastAttempt: { response: { text: "Lyon" }, result: graded, hintsUsed: 1 },
+      draft: 42,
+      resolvePlugin: () => draftPlugin,
+    });
+
+    expect(answerBox()).toHaveValue("Lyon");
+    expect(answerBox()).toBeDisabled();
+  });
+});

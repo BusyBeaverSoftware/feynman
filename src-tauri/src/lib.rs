@@ -86,6 +86,8 @@ pub fn run() {
             db::commands::list_activities,
             db::commands::save_attempt,
             db::commands::list_attempts,
+            db::commands::save_draft,
+            db::commands::get_draft,
             db::commands::list_objective_mastery,
             db::commands::set_objective_mastery,
             db::commands::set_course_review_enabled,

@@ -7,6 +7,7 @@ use rusqlite::Connection;
 use super::repo_activities::{self, Activity};
 use super::repo_attempts::{self, Attempt, AttemptResult, NewAttempt, PendingAttempt};
 use super::repo_courses::{self, Course};
+use super::repo_drafts::{self, Draft};
 use super::repo_lessons::{self, Lesson};
 use super::repo_mastery::{self, ObjectiveMastery};
 use super::repo_progress;
@@ -73,6 +74,16 @@ pub fn save_attempt(db: tauri::State<'_, Db>, attempt: NewAttempt) -> Result<Att
 #[tauri::command(async)]
 pub fn list_attempts(db: tauri::State<'_, Db>, activity_id: String) -> Result<Vec<Attempt>, String> {
     with_conn(&db, |conn| repo_attempts::list_attempts(conn, &activity_id))
+}
+
+#[tauri::command(async)]
+pub fn save_draft(db: tauri::State<'_, Db>, activity_id: String, response: serde_json::Value) -> Result<Draft, String> {
+    with_conn(&db, |conn| repo_drafts::save_draft(conn, &activity_id, &response))
+}
+
+#[tauri::command(async)]
+pub fn get_draft(db: tauri::State<'_, Db>, activity_id: String) -> Result<Option<Draft>, String> {
+    with_conn(&db, |conn| repo_drafts::get_draft(conn, &activity_id))
 }
 
 #[tauri::command(async)]

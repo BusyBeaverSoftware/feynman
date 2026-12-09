@@ -5,6 +5,7 @@ import type {
   Attempt,
   AttemptResult,
   Course,
+  Draft,
   Lesson,
   NewAttempt,
   ObjectiveMastery,
@@ -57,6 +58,15 @@ export function saveAttempt(attempt: NewAttempt): Promise<Attempt> {
 
 export function listAttempts(activityId: string): Promise<Attempt[]> {
   return invoke("list_attempts", { activityId });
+}
+
+/** Saves the activity's draft, replacing an earlier one. */
+export function saveDraft(activityId: string, response: unknown): Promise<Draft> {
+  return invoke("save_draft", { activityId, response });
+}
+
+export function getDraft(activityId: string): Promise<Draft | null> {
+  return invoke("get_draft", { activityId });
 }
 
 /** Only the objectives that have any evidence. */
