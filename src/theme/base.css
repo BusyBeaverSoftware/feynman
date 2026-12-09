@@ -261,6 +261,26 @@ legend {
   margin: 0 0 var(--space-4);
 }
 
+.lesson figure {
+  margin: 0 0 var(--space-4);
+}
+
+.lesson figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* A fixed height, so that the lesson does not jump when the image arrives. */
+.image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12rem;
+  margin: 0 0 var(--space-4);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius);
+}
+
 .activity-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);

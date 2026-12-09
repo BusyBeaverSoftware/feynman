@@ -4,12 +4,14 @@ import { App } from "./App";
 import { SHORTCUTS } from "./keyboard/shortcuts";
 import { getCourse, listCourses, listRecentCourses } from "./ipc/db";
 import { onProgress } from "./ipc/gen";
+import { onMediaUpdated } from "./ipc/media";
 import { countDueCards, listReviewSession } from "./ipc/review";
 import { hasSecret } from "./ipc/secrets";
 import { getSettings } from "./ipc/settings";
 
 vi.mock("./ipc/db");
 vi.mock("./ipc/gen");
+vi.mock("./ipc/media");
 vi.mock("./ipc/review");
 vi.mock("./ipc/secrets");
 vi.mock("./ipc/settings");
@@ -99,6 +101,7 @@ describe("App shell", () => {
 
   it.each(["#/course/course-1", "#/course/course-1/lesson-1"])("opens the lesson reader at %s", async (hash) => {
     vi.mocked(onProgress).mockResolvedValue(() => undefined);
+    vi.mocked(onMediaUpdated).mockResolvedValue(() => undefined);
     vi.mocked(getCourse).mockReturnValue(new Promise(() => undefined));
     window.location.hash = hash;
     render(<App />);
@@ -129,6 +132,7 @@ describe("App shell", () => {
 
   it.each(["", "#/settings", "#/course/course-1"])("focuses the query box on Ctrl+K from %j", async (hash) => {
     vi.mocked(onProgress).mockResolvedValue(() => undefined);
+    vi.mocked(onMediaUpdated).mockResolvedValue(() => undefined);
     vi.mocked(getCourse).mockReturnValue(new Promise(() => undefined));
     window.location.hash = hash;
     render(<App />);
@@ -149,6 +153,7 @@ describe("App shell", () => {
 
   it.each(["", "#/settings", "#/course/course-1"])("opens Review on Ctrl+R from %j, without a reload", async (hash) => {
     vi.mocked(onProgress).mockResolvedValue(() => undefined);
+    vi.mocked(onMediaUpdated).mockResolvedValue(() => undefined);
     vi.mocked(getCourse).mockReturnValue(new Promise(() => undefined));
     window.location.hash = hash;
     render(<App />);

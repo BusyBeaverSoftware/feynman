@@ -16,13 +16,15 @@ import {
   updateAttemptResult,
 } from "../ipc/db";
 import { onProgress, type GenerationPhase, type GenerationProgress } from "../ipc/gen";
+import { listLessonMedia, onMediaUpdated, readMedia, retryMedia } from "../ipc/media";
 import { addReviewCards, setCourseReviewEnabled } from "../ipc/review";
-import type { Activity, Attempt, Course as CourseRow, Lesson, LessonStatus } from "../ipc/types";
+import type { Activity, Attempt, Course as CourseRow, Lesson, LessonStatus, Media } from "../ipc/types";
 import d2 from "../lesson/fixtures/lesson.d2.json";
 import { Course } from "./Course";
 
 vi.mock("../ipc/db");
 vi.mock("../ipc/gen");
+vi.mock("../ipc/media");
 vi.mock("../ipc/review");
 // jsdom cannot lay out SVG, so the fixture's diagram is not really drawn.
 vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), parse: vi.fn(), render: vi.fn() } }));
@@ -96,6 +98,8 @@ function attempt(attemptNumber: number, selected: string[], result: GradeResult 
 
 let emit: (progress: GenerationProgress) => void;
 const unlisten = vi.fn();
+let emitMedia: (media: Media) => void;
+const unlistenMedia = vi.fn();
 
 function progressed(phase: GenerationPhase, pct: number, message = "", courseId = course.id) {
   return act(async () => {
@@ -114,6 +118,14 @@ beforeEach(() => {
   vi.mocked(saveAttempt).mockResolvedValue(attempt(1, ["red"]));
   vi.mocked(listObjectiveMastery).mockResolvedValue([]);
   vi.mocked(setObjectiveMastery).mockResolvedValue();
+  vi.mocked(listLessonMedia).mockResolvedValue([]);
+  vi.mocked(retryMedia).mockResolvedValue();
+  vi.mocked(readMedia).mockResolvedValue(new ArrayBuffer(4));
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:image", revokeObjectURL: vi.fn() }));
+  vi.mocked(onMediaUpdated).mockImplementation((callback) => {
+    emitMedia = callback;
+    return Promise.resolve(unlistenMedia);
+  });
   vi.mocked(onProgress).mockImplementation((callback) => {
     emit = callback;
     return Promise.resolve(unlisten);
@@ -171,6 +183,100 @@ describe("Course", () => {
     expect(getLesson).toHaveBeenCalledWith("lesson-1");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(elsewhere).toHaveFocus();
+  });
+
+  describe("images", () => {
+    const withImage = {
+      ...d2,
+      blocks: [
+        d2.blocks[0],
+        {
+          kind: "image",
+          request: {
+            query: "rgb subpixels",
+            alt: "Subpixels up close",
+            purpose: "illustrative",
+            allowGenerated: false,
+          },
+        },
+        ...d2.blocks.slice(1),
+      ],
+    };
+
+    function mediaRow(patch: Partial<Media>): Media {
+      return {
+        id: "media-1",
+        courseId: course.id,
+        lessonId: "lesson-1",
+        blockIndex: 1,
+        kind: "image",
+        status: "pending",
+        requestJson: null,
+        localPath: null,
+        remoteUrl: null,
+        source: null,
+        license: null,
+        attribution: null,
+        sha256: null,
+        failure: null,
+        mime: null,
+        ...patch,
+      };
+    }
+
+    beforeEach(() => {
+      vi.mocked(listLessons).mockResolvedValue([lessonRow("ready", withImage)]);
+    });
+
+    it("shows the text at once and the placeholder while the image is pending", async () => {
+      vi.mocked(listLessonMedia).mockReturnValue(new Promise(() => undefined));
+      renderReader();
+      await title();
+
+      expect(screen.getByText("Look closely at a white area", { exact: false })).toBeInTheDocument();
+      expect(screen.getByText("Finding an image…")).toHaveAttribute("aria-busy", "true");
+    });
+
+    it("updates the block from a media event, without reloading the lesson", async () => {
+      vi.mocked(listLessonMedia).mockResolvedValue([mediaRow({})]);
+      renderReader();
+      await title();
+      await screen.findByText("Finding an image…");
+
+      await act(async () => {
+        emitMedia(
+          mediaRow({ status: "ready", attribution: "A. Photographer", license: "CC BY 4.0", mime: "image/png" }),
+        );
+        await Promise.resolve();
+      });
+
+      expect(await screen.findByRole("img", { name: "Subpixels up close" })).toBeInTheDocument();
+      expect(screen.getByText("A. Photographer · CC BY 4.0")).toBeInTheDocument();
+      expect(getLesson).not.toHaveBeenCalled();
+    });
+
+    it("retries a failed download", async () => {
+      vi.mocked(listLessonMedia).mockResolvedValue([mediaRow({ status: "failed", failure: "network" })]);
+      renderReader();
+      await title();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+      expect(retryMedia).toHaveBeenCalledWith("media-1");
+    });
+
+    it("ignores a media event for another lesson", async () => {
+      renderReader();
+      await title();
+      await screen.findByText("Finding an image…");
+
+      await act(async () => {
+        emitMedia(mediaRow({ lessonId: "lesson-2", status: "failed", failure: "no_match" }));
+        await Promise.resolve();
+      });
+
+      expect(screen.queryByText("No suitable licensed image found")).toBeNull();
+    });
   });
 
   it("reloads no lesson for an event that names none", async () => {
