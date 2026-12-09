@@ -157,14 +157,16 @@ describe("CategorizeView", () => {
 
   it("says in text whether each item is right, and where it belongs if not", () => {
     render(<Harness mode="graded" response={{ placement: { bat: "mammal", penguin: "fish" } }} />);
-    expect(itemsIn("1. Mammal")).toEqual(["Bat ✓"]);
-    expect(itemsIn("3. Fish")).toEqual(["Penguin ✗ belongs in Bird"]);
-    expect(itemsIn("Unsorted")).toContain("Shark ✗ belongs in Fish");
+    expect(itemsIn("1. Mammal")).toEqual(["Bat  Correct"]);
+    expect(itemsIn("3. Fish")).toEqual(["Penguin  Not quite (belongs in Bird)"]);
+    expect(itemsIn("Unsorted")).toContain("Shark  Not quite (belongs in Fish)");
+    const mark = screen.getAllByText("Not quite")[0]?.closest(".outcome-mark");
+    expect(mark?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
   it("gives away nothing while answering", () => {
     render(<Harness response={{ placement: { bat: "mammal", penguin: "fish" } }} />);
-    expect(screen.queryByText(/✓|✗|belongs/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Correct|Not quite|belongs/)).not.toBeInTheDocument();
   });
 
   it("can be checked in an ActivityCard once one item is placed", async () => {
