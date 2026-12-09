@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod http;
 pub mod openverse;
+pub mod resolve;
 pub mod search;
 pub mod store;
 pub mod verify;
