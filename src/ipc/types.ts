@@ -133,3 +133,50 @@ export interface NewReview {
   dueAt: string;
   elapsedMs: number;
 }
+
+/** The Progress screen's numbers (src-tauri/src/db/repo_progress.rs). */
+export interface AssessmentScore {
+  lessonTitle: string;
+  assessmentKey: string;
+  /** 0 to 1. */
+  score: number;
+}
+
+export interface ObjectiveProgress {
+  key: string;
+  text: string;
+  /** 0 to 1. */
+  mastery: number;
+}
+
+export interface CourseProgress {
+  id: string;
+  title: string;
+  depth: number;
+  lessonsTotal: number;
+  lessonsCompleted: number;
+  assessments: AssessmentScore[];
+  objectives: ObjectiveProgress[];
+}
+
+export interface DayCount {
+  /** A local date, YYYY-MM-DD. */
+  day: string;
+  count: number;
+}
+
+export interface ProviderSpend {
+  provider: string;
+  monthToDateUsd: number;
+  allTimeUsd: number;
+}
+
+export interface Progress {
+  courses: CourseProgress[];
+  dueToday: number;
+  dueNext7Days: number;
+  /** 30 entries, oldest first. */
+  reviewsPerDay: DayCount[];
+  studyMs: number;
+  spend: ProviderSpend[];
+}
