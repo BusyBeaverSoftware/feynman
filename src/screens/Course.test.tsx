@@ -232,6 +232,7 @@ describe("Course", () => {
         sha256: null,
         failure: null,
         mime: null,
+        title: null,
         ...patch,
       };
     }
@@ -901,6 +902,7 @@ describe("narration", () => {
         sha256: null,
         failure: null,
         mime: "audio/ogg",
+        title: null,
       },
     ]);
     vi.mocked(readMedia).mockResolvedValue(new ArrayBuffer(4));

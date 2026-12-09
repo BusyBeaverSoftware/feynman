@@ -8,6 +8,7 @@ import { DiagramBlock } from "./DiagramBlock";
 import { ImageBlock } from "./ImageBlock";
 import type { Block, Lesson } from "./schema";
 import { TextBlock } from "./TextBlock";
+import { VideoBlock } from "./VideoBlock";
 import { WorkedExampleBlock } from "./WorkedExampleBlock";
 
 interface LessonViewProps {
@@ -42,7 +43,7 @@ function renderBlock(
     case "image":
       return <ImageBlock block={block} media={media.get(index)} onRetry={onRetryMedia} />;
     case "video":
-      return null; // EPIC-05 renders media
+      return <VideoBlock block={block} media={media.get(index)} onRetry={onRetryMedia} />;
   }
 }
 

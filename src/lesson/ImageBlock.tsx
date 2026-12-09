@@ -1,8 +1,7 @@
 // An image the lesson asked for: the picture with its credit once it is found, else a placeholder or the reason there is none.
-import { useEffect, useState } from "react";
-import { readMedia } from "../ipc/media";
 import type { Media } from "../ipc/types";
 import type { Block } from "./schema";
+import { useMediaUrl } from "./useMediaUrl";
 
 interface ImageBlockProps {
   block: Extract<Block, { kind: "image" }>;
@@ -11,38 +10,9 @@ interface ImageBlockProps {
   onRetry: (media: Media) => void;
 }
 
-/** A blob URL for the bytes of a `ready` row, revoked when the row changes or the block unmounts. */
-function useImageUrl(media: Media | undefined): { url?: string; failed: boolean } {
-  const [loaded, setLoaded] = useState<{ id: string; url?: string; failed: boolean }>();
-  const id = media?.status === "ready" ? media.id : undefined;
-  const mime = media?.mime ?? undefined;
-
-  useEffect(() => {
-    if (id === undefined) return;
-    let ignore = false; // StrictMode runs this twice, and a row can change while its bytes load
-    let url: string | undefined;
-    readMedia(id)
-      .then((bytes) => {
-        if (ignore) return;
-        url = URL.createObjectURL(new Blob([bytes], mime === undefined ? undefined : { type: mime }));
-        setLoaded({ id, url, failed: false });
-      })
-      .catch((error: unknown) => {
-        console.error("read_media failed", error);
-        if (!ignore) setLoaded({ id, failed: true });
-      });
-    return () => {
-      ignore = true;
-      if (url !== undefined) URL.revokeObjectURL(url);
-    };
-  }, [id, mime]);
-
-  return loaded?.id === id ? { url: loaded?.url, failed: loaded?.failed ?? false } : { failed: false };
-}
-
 export function ImageBlock({ block, media, onRetry }: ImageBlockProps) {
   const { alt } = block.request;
-  const { url, failed } = useImageUrl(media);
+  const { url, failed } = useMediaUrl(media);
   const credit =
     media?.source === "imagegen"
       ? "AI-generated illustration"

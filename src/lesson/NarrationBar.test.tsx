@@ -32,6 +32,7 @@ function row(id: string, blockIndex: number, status: MediaStatus, kind: Media["k
     sha256: null,
     failure: status === "failed" ? "network" : null,
     mime: null,
+    title: null,
   };
 }
 
