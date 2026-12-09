@@ -17,7 +17,16 @@ const explainerOfWords = (count: number) => {
 };
 
 describe("DEPTH_LEVELS", () => {
-  const seven = ["mcq", "short_answer", "flashcards", "fill_blank", "categorize", "matching", "ordering"];
+  const lessonTypes = [
+    "mcq",
+    "short_answer",
+    "flashcards",
+    "fill_blank",
+    "categorize",
+    "matching",
+    "ordering",
+    "simulation_lab",
+  ];
 
   it.each([
     [1, "Quick direct answer", [], [0, 0], [0, 0], [50, 250], [0, 0], 0, [0, 0], false, false],
@@ -34,9 +43,9 @@ describe("DEPTH_LEVELS", () => {
       false,
       false,
     ],
-    [3, "Lesson", seven, [3, 6], [5, 8], [1500, 3000], [1, 3], 1, [0, 1], false, false],
-    [4, "Mini-course", seven, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, false],
-    [5, "Thorough course", seven, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, true],
+    [3, "Lesson", lessonTypes, [3, 6], [5, 8], [1500, 3000], [1, 3], 1, [0, 1], false, false],
+    [4, "Mini-course", lessonTypes, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, false],
+    [5, "Thorough course", lessonTypes, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, true],
   ] as const)(
     "holds the spec's values for depth %i",
     (depth, name, types, inline, assessment, wordRange, worked, maxVideos, labs, reviewDefault, adaptive) => {

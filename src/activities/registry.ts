@@ -7,6 +7,7 @@ import { matchingPlugin } from "./matching";
 import { mcqPlugin } from "./mcq";
 import { orderingPlugin } from "./ordering";
 import { shortAnswerPlugin } from "./short_answer";
+import { simulationLabPlugin } from "./simulation_lab";
 
 export type AnyActivityPlugin = ActivityPlugin<ActivityContentBase<string>, unknown>;
 
@@ -26,6 +27,7 @@ export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [
   definePlugin(categorizePlugin),
   definePlugin(matchingPlugin),
   definePlugin(orderingPlugin),
+  definePlugin(simulationLabPlugin),
 ];
 
 export function getPlugin(type: string): AnyActivityPlugin | undefined {

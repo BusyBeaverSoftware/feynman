@@ -44,7 +44,8 @@
         "fill_blank",
         "categorize",
         "matching",
-        "ordering"
+        "ordering",
+        "simulation_lab"
       ],
       "inlineActivities": [3, 6],
       "assessmentItems": [5, 8],
@@ -66,7 +67,8 @@
         "fill_blank",
         "categorize",
         "matching",
-        "ordering"
+        "ordering",
+        "simulation_lab"
       ],
       "inlineActivities": [2, 5],
       "assessmentItems": [3, 5],
@@ -88,7 +90,8 @@
         "fill_blank",
         "categorize",
         "matching",
-        "ordering"
+        "ordering",
+        "simulation_lab"
       ],
       "inlineActivities": [2, 5],
       "assessmentItems": [3, 5],
@@ -149,6 +152,13 @@
       "schemaVersion": 1,
       "minDepth": 2,
       "generationGuide": "Use ordering to check that the learner knows a sequence: steps of a process, events in time, stages, or lines of code (a Parsons problem).\n- List 3 to 10 items in the CORRECT order. The app shuffles them for display.\n- Give every item a unique key. Do not let the key or the text give away the position: no \"1.\", \"Step 2\" or \"finally\".\n- Make the prompt say what the order is by, such as \"from first to last\" or \"from smallest to largest\".\n- Only one order may be right. Do not include items that could swap places without being wrong.\n- No two items may have the same text, even with different indentation. Merge lines such as repeated closing braces into a neighbouring item.\n- Keep each item short: one step or one line.\n- Set monospace to true for code lines, keeping their indentation; otherwise false."
+    },
+    {
+      "type": "simulation_lab",
+      "displayName": "Simulation lab",
+      "schemaVersion": 1,
+      "minDepth": 3,
+      "generationGuide": "Use simulation_lab when the learner should discover how a dynamic system behaves by changing its parameters.\n- moduleSource: plain JavaScript (no import or export) defining function init(params), function step(state, params, dt) and function draw(ctx, state, w, h). init and step return a state object, never null or a primitive. Use no network, DOM, timers, self, postMessage or globalThis.\n- draw repaints the whole canvas (w 640, h 400) with 2D context calls only.\n- params: 1 to 6 sliders. key is a JavaScript name; min < max, step > 0, initial within range.\n- dt: seconds of model time per tick, 0.001 to 1; the app runs 30 ticks per second. Keep the model stable over the whole slider range.\n- tasks: 1 to 5, weights summing to 1. check is one JavaScript expression over (state, params, t), t in seconds, e.g. \"state.y < 0.01 && t > 2\". It runs after every tick and must never throw. A task should need the learner to change a slider.\n- observationPrompt (optional): ask what the learner saw and why.\n- points 5 to 50. Explain in intro what the picture shows."
     }
   ]
 }
