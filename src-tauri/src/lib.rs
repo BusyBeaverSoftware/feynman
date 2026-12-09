@@ -53,6 +53,8 @@ pub fn run() {
             db::commands::list_activities,
             db::commands::save_attempt,
             db::commands::list_attempts,
+            db::commands::update_attempt_result,
+            db::commands::list_pending_attempts,
             media::commands::list_lesson_media,
             media::commands::read_media,
             media::commands::retry_media,
