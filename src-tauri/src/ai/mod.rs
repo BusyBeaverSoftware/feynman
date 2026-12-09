@@ -1,6 +1,7 @@
 //! Claude API client (ISSUE-005). Backend only: every call goes through [`AiClient`], so tests use
 //! [`recorded::RecordedClient`] and never reach the live API.
 
+pub mod base64;
 pub mod client;
 pub mod grade;
 pub mod pricing;
@@ -35,6 +36,15 @@ pub enum Effort {
     High,
 }
 
+/// An image sent with the user message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageInput {
+    /// For example `image/png`.
+    pub media_type: String,
+    /// The file's bytes, encoded.
+    pub base64: String,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct AiRequest {
     pub role: Role,
@@ -43,6 +53,8 @@ pub struct AiRequest {
     /// Byte-stable per role and depth: it is the cached prefix.
     pub system: String,
     pub user: String,
+    /// Shown to the model before `user`; usually empty.
+    pub images: Vec<ImageInput>,
     /// JSON Schema for structured output; `None` for plain text.
     pub schema: Option<serde_json::Value>,
 }

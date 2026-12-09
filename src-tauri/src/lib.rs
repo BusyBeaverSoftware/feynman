@@ -27,11 +27,19 @@ pub fn run() {
             // Whatever was resolving these stopped with the last run.
             db::repo_media::fail_stale_pending(&*db.conn()?, "image")?;
             app.manage(db.clone());
-            app.manage(media::commands::Resolver(Arc::new(media::commands::NoResolver)));
             let store: Arc<dyn secrets::SecretStore> = Arc::new(secrets::KeyringStore);
             app.manage(secrets::Secrets(Arc::clone(&store)));
             let http = Arc::new(ai::client::HttpClient::new(store));
-            app.manage(ai::Ai(Arc::new(cost::MeteredClient::new(http, db))));
+            let client: Arc<dyn ai::AiClient> = Arc::new(cost::MeteredClient::new(http, db.clone()));
+            app.manage(ai::Ai(Arc::clone(&client)));
+            let media_http = media::http::MediaHttp::new();
+            app.manage(media_http.clone());
+            app.manage(media::commands::Resolver(Arc::new(media::resolve::ImageResolver {
+                db,
+                ai: client,
+                http: media_http,
+                emit: Arc::new(media::resolve::emitter(app.handle().clone())),
+            })));
             app.manage(Arc::new(gen::validate_ipc::PendingValidations::default()));
             app.manage(gen::jit::Generations::default());
             Ok(())
@@ -46,6 +54,8 @@ pub fn run() {
             cost::estimate_cost,
             cost::month_to_date_spend,
             db::commands::list_recent_courses,
+            db::commands::list_courses,
+            db::commands::set_course_archived,
             db::commands::get_course,
             db::commands::touch_course_opened,
             db::commands::delete_course,

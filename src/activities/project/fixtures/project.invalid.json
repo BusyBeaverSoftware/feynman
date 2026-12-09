@@ -1,0 +1,16 @@
+{
+  "type": "project",
+  "key": "bad-project",
+  "prompt": "Build a monthly budget.",
+  "objectiveKeys": ["plan-budget"],
+  "difficulty": 4,
+  "bloom": "create",
+  "points": 20,
+  "hints": [],
+  "explanation": "A budget lists income and costs.",
+  "estimatedSeconds": 3600,
+  "brief": "Design a monthly budget.",
+  "deliverables": [],
+  "rubric": [{ "key": "income", "criterion": "Lists every source of income.", "points": 5 }],
+  "milestones": ["List your income"]
+}

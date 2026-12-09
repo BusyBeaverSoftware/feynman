@@ -186,6 +186,7 @@ mod tests {
             effort: role.default_effort(),
             system: "system".to_owned(),
             user: "user".to_owned(),
+            images: vec![],
             schema: None,
         }
     }

@@ -204,6 +204,13 @@
       "schemaVersion": 1,
       "minDepth": 3,
       "generationGuide": "Use simulation_lab when the learner should discover how a dynamic system behaves by changing its parameters.\n- moduleSource: plain JavaScript (no import or export) defining function init(params), function step(state, params, dt) and function draw(ctx, state, w, h). init and step return a state object, never null or a primitive. Use no network, DOM, timers, self, postMessage or globalThis.\n- draw repaints the whole canvas (w 640, h 400) with 2D context calls only.\n- params: 1 to 6 sliders. key is a JavaScript name; min < max, step > 0, initial within range.\n- dt: seconds of model time per tick, 0.001 to 1; the app runs 30 ticks per second. Keep the model stable over the whole slider range.\n- tasks: 1 to 5, weights summing to 1. check is one JavaScript expression over (state, params, t), t in seconds, e.g. \"state.y < 0.01 && t > 2\". It runs after every tick and must never throw. A task should need the learner to change a slider.\n- observationPrompt (optional): ask what the learner saw and why.\n- points 5 to 50. Explain in intro what the picture shows."
+    },
+    {
+      "type": "project",
+      "displayName": "Project",
+      "schemaVersion": 1,
+      "minDepth": 5,
+      "generationGuide": "Use project as the capstone of a course: one per course, and only where the lesson asks for it.\n- brief describes a task that needs the whole course, in Markdown.\n- deliverables lists 1 to 4 things the learner hands in, each with a different key, a description and a kind: \"text\" (written), \"code\" or \"file\".\n- rubric lists 3 to 8 criteria with different keys. Each is one checkable claim about good work. points are whole numbers that add up to the activity's points.\n- milestones lists 2 to 5 short steps the learner can tick off while working; they are not graded.\n- points is 5 to 50; estimatedSeconds is 10 to 14400."
     }
   ]
 }

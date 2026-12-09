@@ -8,6 +8,7 @@ export const en = {
   rail: {
     label: "Main",
     home: "Home",
+    library: "Library",
     review: "Review",
     settings: "Settings",
   },
@@ -44,6 +45,27 @@ export const en = {
     cancel: "Cancel",
     estimateFailed: (cause: string) => reason("Could not estimate the cost", cause),
     costSettingsFailed: (cause: string) => reason("Could not load the cost settings", cause),
+  },
+
+  library: {
+    title: "Library",
+    textLabel: "Filter by title or question",
+    depthLabel: "Depth",
+    depthAll: "All",
+    showLegend: "Show",
+    showActive: "Active",
+    showArchived: "Archived",
+    empty: "Your courses will appear here",
+    noMatch: "No courses match these filters",
+    archive: "Archive",
+    restore: "Restore",
+    delete: "Delete",
+    cancel: "Cancel",
+    confirmDelete: (name: string) => `Delete "${name}" and its files? This cannot be undone.`,
+    loadFailed: (cause: string) => reason("Could not load the courses", cause),
+    archiveFailed: (cause: string) => reason("Could not archive the course", cause),
+    restoreFailed: (cause: string) => reason("Could not restore the course", cause),
+    deleteFailed: (cause: string) => reason("Could not delete the course", cause),
   },
 
   course: {

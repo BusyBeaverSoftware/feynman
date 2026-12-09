@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { estimateCost, monthToDateSpend } from "./ipc/cost";
-import { getCourse, listRecentCourses } from "./ipc/db";
+import { getCourse, listCourses, listRecentCourses } from "./ipc/db";
 import { onProgress } from "./ipc/gen";
 import { countDueCards, listReviewSession } from "./ipc/review";
 import { hasSecret } from "./ipc/secrets";
@@ -23,6 +23,7 @@ describe("App shell", () => {
     vi.mocked(listRecentCourses).mockResolvedValue([]);
     vi.mocked(estimateCost).mockResolvedValue(0.2);
     vi.mocked(monthToDateSpend).mockResolvedValue(0);
+    vi.mocked(listCourses).mockResolvedValue([]);
     vi.mocked(countDueCards).mockResolvedValue(0);
     vi.mocked(listReviewSession).mockResolvedValue([]);
     // Left loading: this test is about the routes.
@@ -45,13 +46,24 @@ describe("App shell", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Feynman" })).toBeInTheDocument();
   });
 
+  it("opens the Library from the rail", async () => {
+    render(<App />);
+    const link = screen.getByRole("link", { name: "Library" });
+    expect(link).toHaveAttribute("href", "#/library");
+
+    fireEvent.click(link);
+    expect(await screen.findByRole("heading", { level: 1, name: "Library" })).toBeInTheDocument();
+    expect(await screen.findByText("Your courses will appear here")).toBeInTheDocument();
+  });
+
   it("has a left rail naming the screens, marking the current one", () => {
     render(<App />);
     const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
 
-    expect(links).toEqual(["Home", "Review", "Settings"].map((name) => screen.getByRole("link", { name })));
+    expect(links).toEqual(["Home", "Library", "Review", "Settings"].map((name) => screen.getByRole("link", { name })));
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(links[1]).not.toHaveAttribute("aria-current");
+    expect(links[2]).not.toHaveAttribute("aria-current");
   });
 
   it("lets Tab reach the rail, query, depth, Learn and the recent list in that order", async () => {
@@ -71,6 +83,8 @@ describe("App shell", () => {
     const { container } = render(<App />);
     const order = [
       screen.getByRole("link", { name: "Home" }),
+      screen.getByRole("link", { name: "Library" }),
+      screen.getByRole("link", { name: "Review" }),
       screen.getByRole("link", { name: "Settings" }),
       screen.getByRole("textbox", { name: "What do you want to learn?" }),
       screen.getByRole("radio", { name: "Explainer" }),
