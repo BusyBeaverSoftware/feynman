@@ -336,3 +336,50 @@ describe("Course", () => {
     expect(unlisten).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Course keyboard shortcuts", () => {
+  const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
+  const blocks = () => Array.from(screen.getByRole("article").querySelectorAll<HTMLElement>("[data-block]"));
+
+  it("moves focus between the blocks that show something with J and K", async () => {
+    renderReader();
+    await title();
+    const shown = blocks();
+    expect(shown).toHaveLength(d2.blocks.filter(({ kind }) => !["diagram", "image", "video"].includes(kind)).length);
+    for (const block of shown) expect(block).not.toBeEmptyDOMElement();
+
+    press("j");
+    expect(shown[0]).toHaveFocus();
+    press("j");
+    expect(shown[1]).toHaveFocus();
+    press("k");
+    expect(shown[0]).toHaveFocus();
+    press("k");
+    expect(shown[0]).toHaveFocus(); // nothing before the first
+
+    shown.at(-1)?.focus();
+    press("j");
+    expect(shown.at(-1)).toHaveFocus(); // nothing after the last
+  });
+
+  it("moves on from the block that holds the focused control", async () => {
+    renderReader();
+    await title();
+    const hint = mcq().getByRole("button", { name: /^Hint/ });
+    const index = blocks().findIndex((block) => block.contains(hint));
+    hint.focus();
+
+    press("j");
+    expect(blocks()[index + 1]).toHaveFocus();
+  });
+
+  it("leaves J alone on a checkbox", async () => {
+    renderReader();
+    await title();
+    const [checkbox] = mcq().getAllByRole("checkbox");
+    checkbox?.focus();
+
+    press("j");
+    expect(checkbox).toHaveFocus();
+  });
+});
