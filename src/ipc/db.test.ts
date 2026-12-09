@@ -28,6 +28,8 @@ describe("database IPC", () => {
     await db.listActivities("lesson");
     await db.saveAttempt(attempt);
     await db.listAttempts("activity");
+    await db.updateAttemptResult("activity", 2, { resultJson: { grader: "self" }, score: 1, outcome: "correct" });
+    await db.listPendingAttempts();
 
     expect(vi.mocked(invoke).mock.calls).toEqual([
       ["list_recent_courses", { limit: 5 }],
@@ -39,6 +41,15 @@ describe("database IPC", () => {
       ["list_activities", { lessonId: "lesson" }],
       ["save_attempt", { attempt }],
       ["list_attempts", { activityId: "activity" }],
+      [
+        "update_attempt_result",
+        {
+          activityId: "activity",
+          attemptNumber: 2,
+          result: { resultJson: { grader: "self" }, score: 1, outcome: "correct" },
+        },
+      ],
+      ["list_pending_attempts"],
     ]);
   });
 });

@@ -3,6 +3,7 @@ import { categorizePlugin } from "./categorize";
 import type { ActivityContentBase, ActivityPlugin } from "./core/types";
 import { fillBlankPlugin } from "./fill_blank";
 import { flashcardsPlugin } from "./flashcards";
+import { freeResponsePlugin } from "./free_response";
 import { matchingPlugin } from "./matching";
 import { mcqPlugin } from "./mcq";
 import { orderingPlugin } from "./ordering";
@@ -29,6 +30,7 @@ export const ACTIVITY_PLUGINS: readonly AnyActivityPlugin[] = [
   definePlugin(matchingPlugin),
   definePlugin(orderingPlugin),
   definePlugin(teachBackPlugin),
+  definePlugin(freeResponsePlugin),
   definePlugin(simulationLabPlugin),
 ];
 

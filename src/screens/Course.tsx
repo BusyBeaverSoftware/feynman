@@ -19,6 +19,7 @@ import {
   listLessons,
   saveAttempt,
   touchCourseOpened,
+  updateAttemptResult,
 } from "../ipc/db";
 import { onProgress, type GenerationProgress } from "../ipc/gen";
 import { createGradeContext } from "../ipc/grading";
@@ -181,6 +182,19 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     });
   }
 
+  async function saveOverride(activityId: string, attemptNumber: number, result: GradeResult) {
+    setSaveFailure(undefined);
+    try {
+      await updateAttemptResult(activityId, attemptNumber, {
+        resultJson: result,
+        score: result.score,
+        outcome: result.outcome,
+      });
+    } catch (error) {
+      setSaveFailure(errorMessage(error));
+    }
+  }
+
   function renderActivity(
     activity: ActivityContentBase<string>,
     activities: Map<string, SavedActivity>,
@@ -203,6 +217,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
         gradeContext={gradeContext}
         askConfidence={false} // PLACEHOLDER: the spec names no setting for the confidence prompt
         onAttempt={save}
+        onOverride={(attemptNumber, result) => saveOverride(row.id, attemptNumber, result)}
       />
     );
   }

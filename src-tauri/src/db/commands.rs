@@ -5,7 +5,7 @@
 use rusqlite::Connection;
 
 use super::repo_activities::{self, Activity};
-use super::repo_attempts::{self, Attempt, NewAttempt};
+use super::repo_attempts::{self, Attempt, AttemptResult, NewAttempt, PendingAttempt};
 use super::repo_courses::{self, Course};
 use super::repo_lessons::{self, Lesson};
 use super::repo_review::{self, NewReviewCard, ReviewSessionCard};
@@ -97,6 +97,18 @@ pub fn record_review(
 }
 
 #[tauri::command(async)]
+pub fn update_attempt_result(
+    db: tauri::State<'_, Db>,
+    activity_id: String,
+    attempt_number: i64,
+    result: AttemptResult,
+) -> Result<Attempt, String> {
+    with_conn(&db, |conn| {
+        repo_attempts::update_attempt_result(conn, &activity_id, attempt_number, result)
+    })
+}
+
+#[tauri::command(async)]
 pub fn set_card_suspended(db: tauri::State<'_, Db>, id: String, suspended: bool) -> Result<(), String> {
     with_conn(&db, |conn| repo_review::set_card_suspended(conn, &id, suspended))
 }
@@ -104,4 +116,9 @@ pub fn set_card_suspended(db: tauri::State<'_, Db>, id: String, suspended: bool)
 #[tauri::command(async)]
 pub fn count_due_cards(db: tauri::State<'_, Db>) -> Result<i64, String> {
     with_conn(&db, repo_review::count_due_cards)
+}
+
+#[tauri::command(async)]
+pub fn list_pending_attempts(db: tauri::State<'_, Db>) -> Result<Vec<PendingAttempt>, String> {
+    with_conn(&db, repo_attempts::list_pending_attempts)
 }
