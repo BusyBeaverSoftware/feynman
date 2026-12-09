@@ -5,7 +5,7 @@ import { stubLabHost } from "../../labs/testing";
 import { definePlugin, type AnyActivityPlugin } from "../registry";
 import { ActivityCard } from "./ActivityCard";
 import { fixtureContent, fixturePlugin } from "./testFixturePlugin";
-import type { GradeContext, GradeResult, Outcome } from "./types";
+import type { GradeContext, GradeResult, Outcome, SelfGradeSupport } from "./types";
 
 type Props = ComponentProps<typeof ActivityCard>;
 
@@ -500,5 +500,100 @@ describe("ActivityCard with a saved attempt", () => {
     await click("Check");
 
     expect(onAttempt.mock.calls[0]?.[0].attemptNumber).toBe(3);
+  });
+});
+
+describe("ActivityCard with a plugin self-grade", () => {
+  type Marks = { text: string; mark?: "yes" | "no" };
+  const aiResult: GradeResult = {
+    rawScore: 0,
+    score: 0,
+    outcome: "incorrect",
+    items: [{ itemKey: "one", score: 0, correct: false }],
+    feedback: "The grader says no.",
+    grader: "ai",
+    graderModel: "grader-model",
+    misconceptions: ["a mix-up"],
+    canDispute: true,
+    reviewSeeds: [],
+  };
+  const selfGrade: SelfGradeSupport<unknown, Marks> = {
+    View: ({ response, onChange }) => (
+      <label>
+        Marked yes
+        <input
+          type="checkbox"
+          checked={response.mark === "yes"}
+          onChange={() => {
+            onChange({ ...response, mark: "yes" });
+          }}
+        />
+      </label>
+    ),
+    start: (_content, response) => ({ text: response.text }),
+    score: (_content, response) =>
+      response.mark === undefined ? undefined : { rawScore: 0.5, items: [], feedback: "Marked by you." },
+  };
+
+  async function renderGraded(result: GradeResult) {
+    const onOverride = vi.fn<NonNullable<Props["onOverride"]>>();
+    const withHook = { ...plugin, grade: () => Promise.resolve(result), selfGrade } as unknown as AnyActivityPlugin;
+    renderCard({ resolvePlugin: () => withHook, askConfidence: false, onOverride });
+    type("x");
+    await click("Check");
+    return { onOverride };
+  }
+
+  it("shows the plugin's View instead of the three grades, and applies nothing until it is complete", async () => {
+    const { onOverride } = await renderGraded(aiResult);
+
+    await click("Disagree");
+
+    expect(screen.queryByRole("group", { name: "Your grade" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Marked yes" })).toBeInTheDocument();
+    expect(button("Use my grade")).toBeDisabled();
+    expect(onOverride).not.toHaveBeenCalled();
+  });
+
+  it("overrides with the plugin's score, as a self grade without the AI's extras", async () => {
+    const { onOverride } = await renderGraded(aiResult);
+    await click("Disagree");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marked yes" }));
+    await click("Use my grade");
+
+    expect(onOverride).toHaveBeenCalledTimes(1);
+    expect(onOverride.mock.calls[0]?.[1]).toStrictEqual({
+      rawScore: 0.5,
+      score: 0.5,
+      outcome: "partial",
+      items: [],
+      feedback: "Marked by you.",
+      grader: "self",
+      overriddenByLearner: true,
+      reviewSeeds: [],
+    });
+    expect(screen.getByText("Marked by you.")).toBeInTheDocument();
+  });
+
+  it("offers Mark it myself for a pending result", async () => {
+    await renderGraded({ ...aiResult, outcome: "pending" });
+
+    expect(screen.queryByRole("button", { name: "Disagree" })).not.toBeInTheDocument();
+    await click("Mark it myself");
+    expect(screen.getByRole("checkbox", { name: "Marked yes" })).toBeInTheDocument();
+  });
+
+  it("starts the next attempt with the marks cleared", async () => {
+    await renderGraded(aiResult);
+    await click("Disagree");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marked yes" }));
+
+    fireEvent.click(button("Try again"));
+    type("x");
+    await click("Check");
+    await click("Disagree");
+
+    expect(screen.getByRole("checkbox", { name: "Marked yes" })).not.toBeChecked();
+    expect(button("Use my grade")).toBeDisabled();
   });
 });
