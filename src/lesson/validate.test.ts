@@ -4,6 +4,8 @@ import { createInProcessSimSandbox } from "../labs/testing";
 import d2 from "./fixtures/lesson.d2.json";
 import tooMany from "./fixtures/lesson.d2.too-many-activities.json";
 import d3 from "./fixtures/lesson.d3.json";
+import d4 from "./fixtures/lesson.d4.json";
+import d5 from "./fixtures/lesson.d5.json";
 import { validateLesson, validateLessonWithRuntime } from "./validate";
 
 type RuntimeValidate = (content: ActivityContentBase<string>) => Promise<ValidationIssue[]>;
@@ -56,6 +58,8 @@ describe("validateLesson", () => {
   it("accepts the valid fixtures", () => {
     expect(validateLesson(d2, 2)).toEqual({ errors: [], warnings: [] });
     expect(validateLesson(d3, 3)).toEqual({ errors: [], warnings: [] });
+    expect(validateLesson(d4, 4)).toEqual({ errors: [], warnings: [] });
+    expect(validateLesson(d5, 5)).toEqual({ errors: [], warnings: [] });
   });
 
   it("appends the depth checks", () => {

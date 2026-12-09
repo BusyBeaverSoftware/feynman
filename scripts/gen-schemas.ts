@@ -8,7 +8,7 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { aiGradeResponseSchema } from "../src/activities/core/aiGrade";
 import { ACTIVITY_PLUGINS, type AnyActivityPlugin } from "../src/activities/registry";
 import { DEPTH_LEVELS } from "../src/depth/levels";
-import { lessonSchemaForDepth } from "../src/lesson/schema";
+import { coursePlanSchemaForDepth, lessonSchemaForDepth } from "../src/lesson/schema";
 import { isAllowedKeyword, isRecord } from "./schema-allowlist";
 
 /** Constraints that are moved into `description`. Zod still enforces them in the validate_lesson round trip. */
@@ -83,7 +83,7 @@ function generationManifest(plugins: readonly AnyActivityPlugin[]) {
 
 /**
  * File name -> formatted file text, for every file in schemas/: the schemas the app sends to Claude and the generation
- * manifest. `plugins` sets the activity files and the manifest; the lesson schemas follow the registry.
+ * manifest. `plugins` sets the activity files and the manifest; the lesson and course plan schemas follow the registry.
  */
 export async function generateSchemas(
   plugins: readonly AnyActivityPlugin[] = ACTIVITY_PLUGINS,
@@ -95,6 +95,10 @@ export async function generateSchemas(
     ]),
     ["lesson.d2.json", zodToStructuredOutputSchema(lessonSchemaForDepth(2))],
     ["lesson.d3.json", zodToStructuredOutputSchema(lessonSchemaForDepth(3))],
+    ["lesson.d4.json", zodToStructuredOutputSchema(lessonSchemaForDepth(4))],
+    ["lesson.d5.json", zodToStructuredOutputSchema(lessonSchemaForDepth(5))],
+    ["course-plan.d4.json", zodToStructuredOutputSchema(coursePlanSchemaForDepth(4))],
+    ["course-plan.d5.json", zodToStructuredOutputSchema(coursePlanSchemaForDepth(5))],
     ["ai-grade-response.json", zodToStructuredOutputSchema(aiGradeResponseSchema)],
     ["generation-manifest.json", generationManifest(plugins)],
   ];

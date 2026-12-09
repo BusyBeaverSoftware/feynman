@@ -242,3 +242,15 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **An image row still `pending` at startup is failed as `network`,** so it can be retried. Until something resolves media (#24c), a new or retried row stays `pending` until the next start.
 - **`media://updated` carries the whole `Media` row.** Nothing emits it yet.
 - **The Planner's numbered assumptions (1, 2, 8 and 10, in its comment on #24) are not copied here:** the coder of #102 could not read that comment. The points above come from the text of #102.
+## #18 depth-4/5 course plans (2026-12-08)
+
+The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were taken while building part 1 (#99).
+
+- **Plan rules are checked in Rust** (`gen/plan.rs::check_plan`). The structured-output schema allows only `minItems` 0 or 1, so counts and key references cannot go in it.
+- **A plan that is still invalid after one repair call fails.** Nothing in a plan can be dropped the way a lesson's block can.
+- **An unknown objective key in a course lesson is a warning**, not an error. Applies where lessons are saved (part 2); nothing in part 1 checks it.
+- **A depth-5 plan without a `project` is accepted.** The spec's interface has it optional; the prompt asks for it.
+- **`generate_lesson` also takes `on_phase`**, which the issue's signature leaves out: only it knows when validation starts.
+- **A plan call reports the `Writing` and `Validating` phases.** The caller knows it is planning, so there is no new `Phase` variant.
+- **KaTeX's stylesheet is imported in `main.tsx`**, not `Markdown.tsx`: `npm run gen:schemas` loads the latter in Node, which cannot load CSS.
+- **No .deb rebuild or version bump.** Nothing a user sees changed.

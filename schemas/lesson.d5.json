@@ -1,0 +1,2206 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["key", "text"],
+        "additionalProperties": false
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "text"
+              },
+              "markdown": {
+                "type": "string"
+              },
+              "narrate": {
+                "type": "boolean"
+              }
+            },
+            "required": ["kind", "markdown", "narrate"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "diagram"
+              },
+              "mermaid": {
+                "type": "string"
+              },
+              "caption": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "mermaid", "caption"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "image"
+              },
+              "request": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "alt": {
+                    "type": "string"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": ["illustrative", "factual"]
+                  },
+                  "allowGenerated": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["query", "alt", "purpose", "allowGenerated"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "request"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "video"
+              },
+              "request": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "maxMinutes": {
+                    "type": "number"
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                },
+                "required": ["query", "maxMinutes", "why"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "request"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "callout"
+              },
+              "tone": {
+                "type": "string",
+                "enum": ["key-idea", "warning", "analogy", "misconception"]
+              },
+              "markdown": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "tone", "markdown"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "worked-example"
+              },
+              "problem": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "markdown": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["markdown"],
+                  "additionalProperties": false
+                }
+              },
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "problem", "steps", "answer"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "activity"
+              },
+              "activity": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "mcq"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 20)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 3600)"
+                      },
+                      "options": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "correct": {
+                              "type": "boolean"
+                            },
+                            "rationale": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["key", "text", "correct", "rationale"],
+                          "additionalProperties": false
+                        },
+                        "description": "(constraints: minItems 2, maxItems 6)"
+                      },
+                      "multipleCorrect": {
+                        "type": "boolean"
+                      },
+                      "shuffle": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "options",
+                      "multipleCorrect",
+                      "shuffle"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "short_answer"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 20)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 3600)"
+                      },
+                      "answerKind": {
+                        "type": "string",
+                        "enum": ["text", "number"]
+                      },
+                      "accepted": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1,
+                        "description": "(constraints: maxItems 10)"
+                      },
+                      "match": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "caseSensitive": {
+                                "type": "boolean"
+                              },
+                              "ignorePunctuation": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["caseSensitive", "ignorePunctuation"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "tolerance": {
+                                "type": "number",
+                                "description": "(constraints: minimum 0)"
+                              },
+                              "relative": {
+                                "type": "boolean"
+                              },
+                              "unit": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tolerance", "relative"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "maxLength": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 200)"
+                      },
+                      "allowAiEquivalence": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "answerKind",
+                      "accepted",
+                      "match",
+                      "maxLength",
+                      "allowAiEquivalence"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "flashcards"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 20)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 0)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 3600)"
+                      },
+                      "cards": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "front": {
+                              "type": "string"
+                            },
+                            "back": {
+                              "type": "string"
+                            },
+                            "mnemonic": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["key", "front", "back"],
+                          "additionalProperties": false
+                        },
+                        "description": "(constraints: minItems 3, maxItems 30)"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "cards"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "fill_blank"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 20)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 3600)"
+                      },
+                      "template": {
+                        "type": "string"
+                      },
+                      "blanks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "accepted": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1
+                            },
+                            "caseSensitive": {
+                              "type": "boolean"
+                            },
+                            "choices": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": ["key", "accepted", "caseSensitive"],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "description": "(constraints: maxItems 8)"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "template",
+                      "blanks"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "categorize"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 20)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 3600)"
+                      },
+                      "categories": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["key", "label"],
+                          "additionalProperties": false
+                        },
+                        "description": "(constraints: minItems 2, maxItems 5)"
+                      },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "categoryKey": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["key", "text", "categoryKey"],
+                          "additionalProperties": false
+                        },
+                        "description": "(constraints: minItems 4, maxItems 16)"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "categories",
+                      "items"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "matching"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 20)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 3600)"
+                      },
+                      "left": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["key", "text"],
+                          "additionalProperties": false
+                        },
+                        "description": "(constraints: minItems 3, maxItems 8)"
+                      },
+                      "right": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["key", "text"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "pairs": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: minItems 2, maxItems 2)"
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "left",
+                      "right",
+                      "pairs"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "ordering"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 20)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 3600)"
+                      },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["key", "text"],
+                          "additionalProperties": false
+                        },
+                        "description": "(constraints: minItems 3, maxItems 10)"
+                      },
+                      "monospace": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "items",
+                      "monospace"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "teach_back"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 1, maximum 20)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 3600)"
+                      },
+                      "concept": {
+                        "type": "string",
+                        "description": "(constraints: minLength 1)"
+                      },
+                      "audience": {
+                        "type": "string",
+                        "description": "(constraints: minLength 1)"
+                      },
+                      "mustCover": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "description": "(constraints: minLength 1)"
+                        },
+                        "minItems": 1,
+                        "description": "(constraints: maxItems 5)"
+                      },
+                      "forbiddenJargon": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "description": "(constraints: minLength 1)"
+                        },
+                        "description": "(constraints: maxItems 8)"
+                      },
+                      "wordRange": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1)"
+                        },
+                        "description": "(constraints: minItems 2, maxItems 2)"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "concept",
+                      "audience",
+                      "mustCover",
+                      "forbiddenJargon",
+                      "wordRange"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "simulation_lab"
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "objectiveKeys": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "difficulty": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "bloom": {
+                        "type": "string",
+                        "enum": [
+                          "remember",
+                          "understand",
+                          "apply",
+                          "analyze",
+                          "evaluate",
+                          "create"
+                        ]
+                      },
+                      "points": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 5, maximum 50)"
+                      },
+                      "hints": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "(constraints: maxItems 3)"
+                      },
+                      "explanation": {
+                        "type": "string"
+                      },
+                      "estimatedSeconds": {
+                        "type": "integer",
+                        "description": "(constraints: minimum 10, maximum 14400)"
+                      },
+                      "intro": {
+                        "type": "string"
+                      },
+                      "moduleSource": {
+                        "type": "string"
+                      },
+                      "params": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "min": {
+                              "type": "number"
+                            },
+                            "max": {
+                              "type": "number"
+                            },
+                            "step": {
+                              "type": "number"
+                            },
+                            "initial": {
+                              "type": "number"
+                            },
+                            "unit": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "label",
+                            "min",
+                            "max",
+                            "step",
+                            "initial"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "dt": {
+                        "type": "number"
+                      },
+                      "tasks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "prompt": {
+                              "type": "string"
+                            },
+                            "weight": {
+                              "type": "number"
+                            },
+                            "check": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["key", "prompt", "weight", "check"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "observationPrompt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "prompt",
+                      "objectiveKeys",
+                      "difficulty",
+                      "bloom",
+                      "points",
+                      "hints",
+                      "explanation",
+                      "estimatedSeconds",
+                      "intro",
+                      "moduleSource",
+                      "params",
+                      "dt",
+                      "tasks"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": ["kind", "activity"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "assessment"
+              },
+              "title": {
+                "type": "string"
+              },
+              "activities": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "mcq"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 20)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 3600)"
+                        },
+                        "options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "correct": {
+                                "type": "boolean"
+                              },
+                              "rationale": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "text", "correct", "rationale"],
+                            "additionalProperties": false
+                          },
+                          "description": "(constraints: minItems 2, maxItems 6)"
+                        },
+                        "multipleCorrect": {
+                          "type": "boolean"
+                        },
+                        "shuffle": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "options",
+                        "multipleCorrect",
+                        "shuffle"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "short_answer"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 20)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 3600)"
+                        },
+                        "answerKind": {
+                          "type": "string",
+                          "enum": ["text", "number"]
+                        },
+                        "accepted": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1,
+                          "description": "(constraints: maxItems 10)"
+                        },
+                        "match": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "caseSensitive": {
+                                  "type": "boolean"
+                                },
+                                "ignorePunctuation": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "caseSensitive",
+                                "ignorePunctuation"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "tolerance": {
+                                  "type": "number",
+                                  "description": "(constraints: minimum 0)"
+                                },
+                                "relative": {
+                                  "type": "boolean"
+                                },
+                                "unit": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["tolerance", "relative"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "maxLength": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 200)"
+                        },
+                        "allowAiEquivalence": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "answerKind",
+                        "accepted",
+                        "match",
+                        "maxLength",
+                        "allowAiEquivalence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "flashcards"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 20)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 0)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 3600)"
+                        },
+                        "cards": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "front": {
+                                "type": "string"
+                              },
+                              "back": {
+                                "type": "string"
+                              },
+                              "mnemonic": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "front", "back"],
+                            "additionalProperties": false
+                          },
+                          "description": "(constraints: minItems 3, maxItems 30)"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "cards"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "fill_blank"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 20)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 3600)"
+                        },
+                        "template": {
+                          "type": "string"
+                        },
+                        "blanks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "accepted": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "minItems": 1
+                              },
+                              "caseSensitive": {
+                                "type": "boolean"
+                              },
+                              "choices": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": ["key", "accepted", "caseSensitive"],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "description": "(constraints: maxItems 8)"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "template",
+                        "blanks"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "categorize"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 20)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 3600)"
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "label"],
+                            "additionalProperties": false
+                          },
+                          "description": "(constraints: minItems 2, maxItems 5)"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "categoryKey": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "text", "categoryKey"],
+                            "additionalProperties": false
+                          },
+                          "description": "(constraints: minItems 4, maxItems 16)"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "categories",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "matching"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 20)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 3600)"
+                        },
+                        "left": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "text"],
+                            "additionalProperties": false
+                          },
+                          "description": "(constraints: minItems 3, maxItems 8)"
+                        },
+                        "right": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "text"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "pairs": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "(constraints: minItems 2, maxItems 2)"
+                          }
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "left",
+                        "right",
+                        "pairs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "ordering"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 20)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 3600)"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "text"],
+                            "additionalProperties": false
+                          },
+                          "description": "(constraints: minItems 3, maxItems 10)"
+                        },
+                        "monospace": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "items",
+                        "monospace"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "teach_back"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 1, maximum 20)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 3600)"
+                        },
+                        "concept": {
+                          "type": "string",
+                          "description": "(constraints: minLength 1)"
+                        },
+                        "audience": {
+                          "type": "string",
+                          "description": "(constraints: minLength 1)"
+                        },
+                        "mustCover": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "(constraints: minLength 1)"
+                          },
+                          "minItems": 1,
+                          "description": "(constraints: maxItems 5)"
+                        },
+                        "forbiddenJargon": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "(constraints: minLength 1)"
+                          },
+                          "description": "(constraints: maxItems 8)"
+                        },
+                        "wordRange": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "description": "(constraints: minimum 1)"
+                          },
+                          "description": "(constraints: minItems 2, maxItems 2)"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "concept",
+                        "audience",
+                        "mustCover",
+                        "forbiddenJargon",
+                        "wordRange"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "simulation_lab"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "objectiveKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "difficulty": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "bloom": {
+                          "type": "string",
+                          "enum": [
+                            "remember",
+                            "understand",
+                            "apply",
+                            "analyze",
+                            "evaluate",
+                            "create"
+                          ]
+                        },
+                        "points": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 5, maximum 50)"
+                        },
+                        "hints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "(constraints: maxItems 3)"
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "estimatedSeconds": {
+                          "type": "integer",
+                          "description": "(constraints: minimum 10, maximum 14400)"
+                        },
+                        "intro": {
+                          "type": "string"
+                        },
+                        "moduleSource": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              },
+                              "step": {
+                                "type": "number"
+                              },
+                              "initial": {
+                                "type": "number"
+                              },
+                              "unit": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "min",
+                              "max",
+                              "step",
+                              "initial"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "dt": {
+                          "type": "number"
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "prompt": {
+                                "type": "string"
+                              },
+                              "weight": {
+                                "type": "number"
+                              },
+                              "check": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key", "prompt", "weight", "check"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "observationPrompt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key",
+                        "prompt",
+                        "objectiveKeys",
+                        "difficulty",
+                        "bloom",
+                        "points",
+                        "hints",
+                        "explanation",
+                        "estimatedSeconds",
+                        "intro",
+                        "moduleSource",
+                        "params",
+                        "dt",
+                        "tasks"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "passThreshold": {
+                "type": "number",
+                "description": "(constraints: minimum 0.5, maximum 0.9)"
+              }
+            },
+            "required": ["kind", "title", "activities", "passThreshold"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": ["title", "summary", "objectives", "blocks"],
+  "additionalProperties": false
+}
