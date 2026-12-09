@@ -34,3 +34,8 @@ export function recordMasteryEvidence(
   queue = update.catch(() => undefined);
   return update;
 }
+
+/** Resolves once every mastery update started so far has finished, failed or not. */
+export function masterySettled(): Promise<void> {
+  return queue.then(() => undefined);
+}

@@ -19,6 +19,8 @@ import {
   listActivities,
   listAttempts,
   listLessons,
+  listObjectiveMastery,
+  listSuggestionDismissals,
   saveAttempt,
   saveDraft,
   touchCourseOpened,
@@ -30,14 +32,23 @@ import { attachProjectFile, listLessonMedia, onMediaUpdated, retryMedia } from "
 import { setCourseReviewEnabled } from "../ipc/review";
 import type { Activity, Attempt, Course as CourseRow, Draft, Lesson, Media } from "../ipc/types";
 import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
+import { DEPTH_LEVELS } from "../depth/levels";
 import { LessonView } from "../lesson/LessonView";
+import { SuggestionCard } from "../lesson/SuggestionCard";
 import { NarrationBar } from "../lesson/NarrationBar";
 import { useReadingTime } from "../lesson/useReadingTime";
 import { useLessonMedia } from "../lesson/useLessonMedia";
 import { useNarration } from "../lesson/useNarration";
 import { useShortcut } from "../keyboard/useShortcut";
-import { lessonSchemaForDepth, type Lesson as LessonContent } from "../lesson/schema";
-import { isGraded, recordMasteryEvidence } from "../progress/mastery";
+import {
+  coursePlanSchemaForDepth,
+  lessonSchemaForDepth,
+  type Block,
+  type Lesson as LessonContent,
+} from "../lesson/schema";
+import { passed } from "../progress/assessment";
+import { isGraded, masterySettled, recordMasteryEvidence } from "../progress/mastery";
+import { weakObjectives, type WeakObjective } from "../progress/suggest";
 import { seedFromAttempts, seedReviewCards } from "../review/seed";
 import { en } from "../strings/en";
 import { CourseOutline } from "./CourseOutline";
@@ -62,6 +73,16 @@ type Shown =
       activities: Map<string, SavedActivity>;
       gradeContext: GradeContext;
     };
+
+type AssessmentBlockData = Extract<Block, { kind: "assessment" }>;
+
+/** What the reader offers after a submitted assessment: the Suggestion card, or at depth 3 a link to it. */
+interface Offer {
+  /** Names the submission, so that a card of an older submit is never kept. */
+  id: number;
+  helpOf?: AssessmentBlockData;
+  objectives?: WeakObjective[];
+}
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -105,6 +126,8 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
   const [media, setMedia] = useState<ReadonlyMap<number, Media>>(new Map());
   // Also in a ref: an answer still being graded must see a review toggle made in the meantime.
   const courseRef = useRef<CourseRow>();
+  const [offer, setOffer] = useState<Offer>();
+  const submissions = useRef(0);
 
   function updateCourse(next: CourseRow) {
     courseRef.current = next;
@@ -289,6 +312,65 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     };
   }
 
+  /** The objectives to suggest a review for, read once the last answer's mastery update has landed. */
+  async function suggestFor(
+    course: CourseRow,
+    content: LessonContent,
+    block: AssessmentBlockData,
+    helpRequested: boolean,
+  ): Promise<WeakObjective[]> {
+    await masterySettled();
+    const [rows, dismissals] = await Promise.all([
+      listObjectiveMastery(course.id),
+      listSuggestionDismissals(course.id),
+    ]);
+    const texts = new Map<string, string>();
+    // The lesson's own wording wins over the plan's.
+    if (course.depth === 4 || course.depth === 5) {
+      const plan = coursePlanSchemaForDepth(course.depth).safeParse(course.planJson);
+      if (plan.success) for (const { key, text } of plan.data.objectives) texts.set(key, text);
+    }
+    for (const { key, text } of content.objectives) texts.set(key, text);
+    return weakObjectives(rows, dismissals, {
+      assessmentObjectiveKeys: [...new Set(block.activities.flatMap((activity) => activity.objectiveKeys))],
+      helpRequested,
+      texts,
+    });
+  }
+
+  function assessmentSubmitted(content: LessonContent, block: AssessmentBlockData, score: number) {
+    const current = courseRef.current;
+    submissions.current += 1;
+    const id = submissions.current;
+    setOffer(undefined);
+    if (!current) return;
+    const adaptive = DEPTH_LEVELS[current.depth as DepthLevel].adaptive;
+    // Depth 3 only offers help after a fail; the other depths show nothing.
+    if (!adaptive) {
+      if (current.depth === 3 && !passed(score, block.passThreshold)) setOffer({ id, helpOf: block });
+      return;
+    }
+    suggestFor(current, content, block, false)
+      .then((objectives) => {
+        if (submissions.current === id && objectives.length > 0) setOffer({ id, objectives });
+      })
+      .catch((error: unknown) => {
+        console.error("the suggestion could not be worked out", error);
+      });
+  }
+
+  function requestHelp(content: LessonContent, offered: Offer) {
+    const current = courseRef.current;
+    if (!current || !offered.helpOf) return;
+    suggestFor(current, content, offered.helpOf, true)
+      .then((objectives) => {
+        if (submissions.current === offered.id && objectives.length > 0) setOffer({ id: offered.id, objectives });
+      })
+      .catch((error: unknown) => {
+        console.error("the suggestion could not be worked out", error);
+      });
+  }
+
   /** Runs a step that adds review cards, reporting its failure apart from the answer's. */
   async function addToReview(step: (current: CourseRow) => Promise<void>) {
     setReviewFailure(undefined);
@@ -414,7 +496,33 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
             media={media}
             onRetryMedia={retryImage}
             activeBlockIndex={narration.activeBlockIndex}
+            onAssessmentSubmitted={(block, score) => {
+              assessmentSubmitted(shown.content, block, score);
+            }}
           />
+          {offer?.objectives && (
+            <SuggestionCard
+              key={offer.id}
+              courseId={courseId}
+              lessonId={shown.lessonId}
+              objectives={offer.objectives}
+              onDismissed={() => {
+                setOffer(undefined);
+              }}
+            />
+          )}
+          {offer?.helpOf && !offer.objectives && (
+            <p>
+              <button
+                type="button"
+                onClick={() => {
+                  requestHelp(shown.content, offer);
+                }}
+              >
+                {en.suggestion.help}
+              </button>
+            </p>
+          )}
           <NarrationBar lessonId={shown.lessonId} narration={narration} />
         </>
       )}
