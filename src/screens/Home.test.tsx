@@ -188,4 +188,45 @@ describe("Home", () => {
       "Could not load the recent courses: no database",
     ]);
   });
+
+  const pressAlt = (digit: number) =>
+    fireEvent.keyDown(queryBox(), { key: String(digit), code: `Digit${String(digit)}`, altKey: true });
+  const pressCtrlEnter = () => fireEvent.keyDown(queryBox(), { key: "Enter", ctrlKey: true });
+
+  it("selects an enabled depth with Alt and its number", async () => {
+    await renderHome();
+
+    pressAlt(2);
+    expect(depthRadio("Explainer")).toBeChecked();
+    pressAlt(3);
+    expect(depthRadio("Lesson")).toBeChecked();
+  });
+
+  it.each([1, 4, 5])("ignores Alt+%i while that depth is disabled", async (digit) => {
+    await renderHome();
+    pressAlt(digit);
+    expect(depthRadio("Lesson")).toBeChecked();
+  });
+
+  it("starts Learn on Ctrl+Enter, once", async () => {
+    vi.mocked(startGeneration).mockReturnValue(new Promise(() => undefined));
+    await renderHome();
+    type("TCP");
+    pressCtrlEnter();
+    pressCtrlEnter();
+
+    expect(startGeneration).toHaveBeenCalledExactlyOnceWith("TCP", 3);
+  });
+
+  it.each([
+    ["the query is empty", true, ""],
+    ["there is no key", false, "TCP"],
+  ])("ignores Ctrl+Enter while %s", async (_case, hasKey, query) => {
+    vi.mocked(hasSecret).mockResolvedValue(hasKey);
+    await renderHome();
+    type(query);
+    pressCtrlEnter();
+
+    expect(startGeneration).not.toHaveBeenCalled();
+  });
 });

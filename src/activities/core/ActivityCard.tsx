@@ -1,6 +1,7 @@
 // The shell every activity renders in (spec: Scope & Budget » Activity framework: shared base contract).
 // It draws everything common; a plugin's View draws only the answer area.
 import { useId, useState, type KeyboardEvent } from "react";
+import { isTypingTarget, matches, shortcutFor } from "../../keyboard/shortcuts";
 import { Markdown } from "../../lesson/Markdown";
 import { getPlugin, type AnyActivityPlugin } from "../registry";
 import { applyHintPenalty, outcomeFor } from "./scoring";
@@ -129,15 +130,24 @@ function PluginCard(props: PluginCardProps) {
     setStartedAt(new Date().toISOString());
   }
 
+  function revealHint() {
+    setHintsRevealed(hintsRevealed + 1);
+  }
+
   function handleKeyDown(event: KeyboardEvent) {
     if (event.ctrlKey && !event.shiftKey && event.key === "Enter" && canCheck) {
       event.preventDefault(); // or a focused button would also be clicked
       void check();
     }
+    // Reaching this handler means focus is inside this card.
+    if (matches(event.nativeEvent, shortcutFor("hint")) && !isTypingTarget(event.target) && hintsLeft > 0 && !busy) {
+      event.preventDefault();
+      revealHint();
+    }
   }
 
   return (
-    // The section only catches the shortcut bubbling up from the controls inside it.
+    // The section only catches the shortcuts bubbling up from the controls inside it.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <section className="activity-card" onKeyDown={handleKeyDown}>
       <Markdown text={content.prompt} />
@@ -151,13 +161,7 @@ function PluginCard(props: PluginCardProps) {
         </ol>
       )}
       {hintsLeft > 0 && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setHintsRevealed(hintsRevealed + 1);
-          }}
-        >
+        <button type="button" disabled={busy} onClick={revealHint}>
           Hint ({hintsLeft} left)
         </button>
       )}

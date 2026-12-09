@@ -5,6 +5,7 @@ pub mod cost;
 pub mod db;
 pub mod gen;
 pub mod media;
+pub mod nav_guard;
 pub mod secrets;
 pub mod settings;
 
@@ -17,6 +18,7 @@ use tauri::Manager;
 /// release `.deb` (tauri.release.conf.json, merged in by `make deb`).
 pub fn run() {
     tauri::Builder::default()
+        .plugin(nav_guard::plugin())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;

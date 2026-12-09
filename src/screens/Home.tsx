@@ -1,12 +1,13 @@
 // The Home screen (spec: Product Type » Screens and navigation): ask for a course, or reopen a recent one.
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { DepthLevel } from "../activities/core/types";
 import { DEPTH_LEVELS } from "../depth/levels";
 import { listRecentCourses } from "../ipc/db";
 import { startGeneration } from "../ipc/gen";
 import { hasSecret } from "../ipc/secrets";
 import type { Course } from "../ipc/types";
+import { useShortcut } from "../keyboard/useShortcut";
 import { en } from "../strings/en";
 
 const t = en.home;
@@ -25,6 +26,13 @@ export function Home() {
   const [error, setError] = useState<string>();
   const [keyFailure, setKeyFailure] = useState<string>();
   const [recentFailure, setRecentFailure] = useState<string>();
+  const queryBox = useRef<HTMLInputElement>(null);
+  // Set by Ctrl+K, both from another screen and on this one.
+  const focusQuery = (useLocation().state as { focusQuery?: number } | null)?.focusQuery;
+
+  useEffect(() => {
+    if (focusQuery !== undefined) queryBox.current?.focus();
+  }, [focusQuery]);
 
   useEffect(() => {
     hasSecret("anthropic").then(setHasKey, (reason: unknown) => {
@@ -49,6 +57,27 @@ export function Home() {
     }
   }
 
+  function selectDepth(level: DepthLevel) {
+    if (ENABLED_DEPTHS.includes(level)) setDepth(level);
+  }
+
+  useShortcut("depth-1", () => {
+    selectDepth(1);
+  });
+  useShortcut("depth-2", () => {
+    selectDepth(2);
+  });
+  useShortcut("depth-3", () => {
+    selectDepth(3);
+  });
+  useShortcut("depth-4", () => {
+    selectDepth(4);
+  });
+  useShortcut("depth-5", () => {
+    selectDepth(5);
+  });
+  useShortcut("submit", () => void learn(), canLearn);
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     // Enter in the box must not get past a disabled button.
@@ -62,6 +91,7 @@ export function Home() {
         <p>
           <label htmlFor="query">{t.queryLabel}</label>{" "}
           <input
+            ref={queryBox}
             id="query"
             type="text"
             maxLength={500}
