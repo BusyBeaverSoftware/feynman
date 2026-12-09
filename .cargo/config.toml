@@ -1,0 +1,5 @@
+[env]
+# libopus is built from the source bundled with `audiopus_sys` and linked statically (needs cmake),
+# so the .deb does not depend on the system's libopus.
+LIBOPUS_STATIC = "1"
+LIBOPUS_NO_PKG = "1"
