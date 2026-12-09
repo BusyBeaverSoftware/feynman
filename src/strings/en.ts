@@ -96,6 +96,22 @@ export const en = {
     progressFailed: (cause: string) => reason("Your progress could not be updated", cause),
   },
 
+  suggestion: {
+    heading: "A suggestion",
+    shaky: (objectives: string) => `You seem shaky on: ${objectives}.`,
+    offer: "Add a 10-minute review lesson?",
+    add: "Add lesson",
+    notNow: "Not now",
+    help: "Help me with this",
+    adding: "Adding the review lesson…",
+    generating: (phase: string, pct: number) => `Writing the review lesson: ${phase} (${String(pct)}%)`,
+    failed: "Failed",
+    retry: "Retry",
+    open: "Open review lesson",
+    addFailed: (cause: string) => reason("The review lesson could not be added", cause),
+    dismissFailed: (cause: string) => reason("The suggestion could not be dismissed", cause),
+  },
+
   outline: {
     label: "Course outline",
     module: (n: number) => `Module ${String(n)}`,

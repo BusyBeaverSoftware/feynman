@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome } from "../activities/core/types";
 import { listObjectiveMastery, setObjectiveMastery } from "../ipc/db";
 import type { ObjectiveMastery } from "../ipc/types";
-import { isGraded, nextMastery, recordMasteryEvidence } from "./mastery";
+import { isGraded, masterySettled, nextMastery, recordMasteryEvidence } from "./mastery";
 
 vi.mock("../ipc/db");
 
@@ -70,5 +70,35 @@ describe("recordMasteryEvidence", () => {
     await expect(failed).rejects.toBe("disk full");
     await next;
     expect(table.get("a")).toMatchObject({ mastery: 0.4, evidenceCount: 1 });
+  });
+});
+
+describe("masterySettled", () => {
+  it("stays pending while an update is held, and resolves once it is released", async () => {
+    let release: () => void = () => undefined;
+    vi.mocked(setObjectiveMastery).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const update = recordMasteryEvidence("c", ["a"], 1);
+    let settled = false;
+    const waiting = masterySettled().then(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+
+    release();
+    await update;
+    await waiting;
+    expect(settled).toBe(true);
+  });
+
+  it("resolves when an update failed", async () => {
+    vi.mocked(setObjectiveMastery).mockRejectedValue(new Error("disk full"));
+    await expect(recordMasteryEvidence("c", ["a"], 1)).rejects.toThrow("disk full");
+    await expect(masterySettled()).resolves.toBeUndefined();
   });
 });
