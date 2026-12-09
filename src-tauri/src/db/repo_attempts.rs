@@ -37,6 +37,23 @@ pub struct NewAttempt {
     pub outcome: String,
 }
 
+/// The graded part of an attempt, written again when the learner overrides it or a pending grade completes.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AttemptResult {
+    pub result_json: Value,
+    pub score: Option<f64>,
+    pub outcome: String,
+}
+
+/// An attempt still waiting for its grade, with the content of the activity it answers.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingAttempt {
+    pub attempt: Attempt,
+    pub content_json: Value,
+}
+
 fn from_row(row: &Row<'_>) -> Result<Attempt, DbError> {
     Ok(Attempt {
         id: row.get("id")?,
@@ -103,6 +120,54 @@ pub fn list_attempts(conn: &Connection, activity_id: &str) -> Result<Vec<Attempt
         "SELECT * FROM attempts WHERE activity_id = ?1 ORDER BY attempt_number",
         [activity_id],
         from_row,
+    )
+}
+
+/// Replaces the result, score and outcome of one attempt and returns the updated row.
+pub fn update_attempt_result(
+    conn: &Connection,
+    activity_id: &str,
+    attempt_number: i64,
+    result: AttemptResult,
+) -> Result<Attempt, DbError> {
+    let changed = conn.execute(
+        "UPDATE attempts SET result_json = ?1, score = ?2, outcome = ?3
+         WHERE activity_id = ?4 AND attempt_number = ?5",
+        params![
+            serde_json::to_string(&result.result_json)?,
+            result.score,
+            result.outcome,
+            activity_id,
+            attempt_number
+        ],
+    )?;
+    if changed == 0 {
+        return Err(DbError::NotFound(format!("{activity_id}#{attempt_number}")));
+    }
+    let mut rows = query_all(
+        conn,
+        "SELECT * FROM attempts WHERE activity_id = ?1 AND attempt_number = ?2",
+        params![activity_id, attempt_number],
+        from_row,
+    )?;
+    rows.pop()
+        .ok_or_else(|| DbError::NotFound(format!("{activity_id}#{attempt_number}")))
+}
+
+/// Every attempt with outcome `pending`, earliest submitted first, with its activity's content.
+pub fn list_pending_attempts(conn: &Connection) -> Result<Vec<PendingAttempt>, DbError> {
+    query_all(
+        conn,
+        "SELECT attempts.*, activities.content_json AS activity_content
+         FROM attempts JOIN activities ON activities.id = attempts.activity_id
+         WHERE attempts.outcome = 'pending' ORDER BY attempts.submitted_at",
+        [],
+        |row| {
+            Ok(PendingAttempt {
+                attempt: from_row(row)?,
+                content_json: parse_json(row.get("activity_content")?)?,
+            })
+        },
     )
 }
 
@@ -181,5 +246,90 @@ pub(crate) mod tests {
         .expect("deserialized");
 
         assert_eq!(parsed, new_attempt("a"));
+    }
+
+    fn activity_with(conn: &Connection, content: &Value) -> String {
+        let course = create_course(conn, "q", 2).expect("course").id;
+        let lesson = insert_lesson(conn, &course, 0, 0, "L", "planned").expect("lesson").id;
+        insert_activity(conn, &lesson, "one", "mcq", 1, content, None, 0)
+            .expect("activity")
+            .id
+    }
+
+    #[test]
+    fn updating_a_result_changes_its_three_fields_and_returns_the_row() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let activity = activity_with(&conn, &json!({}));
+        save_attempt(&conn, new_attempt(&activity)).expect("first");
+        let second = save_attempt(&conn, new_attempt(&activity)).expect("second");
+
+        let updated = update_attempt_result(
+            &conn,
+            &activity,
+            1,
+            AttemptResult {
+                result_json: json!({ "grader": "self" }),
+                score: None,
+                outcome: "correct".to_owned(),
+            },
+        )
+        .expect("updated");
+
+        assert_eq!(updated.attempt_number, 1);
+        assert_eq!(updated.result_json, json!({ "grader": "self" }));
+        assert_eq!(updated.score, None);
+        assert_eq!(updated.outcome, "correct");
+        assert_eq!(updated.response_json, json!({ "choice": "a" }));
+        let listed = list_attempts(&conn, &activity).expect("listed");
+        assert_eq!(listed.len(), 2);
+        assert_eq!(listed[0], updated);
+        assert_eq!(listed[1], second);
+    }
+
+    #[test]
+    fn updating_a_missing_attempt_is_not_found() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let activity = activity_with(&conn, &json!({}));
+
+        let result = update_attempt_result(
+            &conn,
+            &activity,
+            1,
+            AttemptResult {
+                result_json: json!({}),
+                score: None,
+                outcome: "correct".to_owned(),
+            },
+        );
+
+        assert!(matches!(result, Err(DbError::NotFound(_))));
+    }
+
+    #[test]
+    fn only_pending_attempts_are_listed_with_their_activity_content() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let activity = activity_with(&conn, &json!({ "type": "teach_back" }));
+        save_attempt(&conn, new_attempt(&activity)).expect("graded");
+        let pending = save_attempt(
+            &conn,
+            NewAttempt {
+                outcome: "pending".to_owned(),
+                ..new_attempt(&activity)
+            },
+        )
+        .expect("pending");
+
+        let listed = list_pending_attempts(&conn).expect("listed");
+
+        assert_eq!(
+            listed,
+            [PendingAttempt {
+                attempt: pending,
+                content_json: json!({ "type": "teach_back" })
+            }]
+        );
     }
 }
