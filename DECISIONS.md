@@ -234,3 +234,11 @@ Assumptions 1–10 are the planner's, from its comment on #38. 6, 8 and 9 are fo
 - **H needs focus inside the activity's card.** A block reached with J is outside it, so Tab into the activity first. As J and K do, H does nothing on a radio button or checkbox.
 - **No shortcut acts from inside the help overlay,** which is modal: Tab stays on Close, and Escape or Close dismisses it.
 - **The overlay has only the layout it needs to cover the window.** Theme and focus-ring styling are #11.
+
+## #24 lesson media, part 1: the foundation (#102) (2026-12-08)
+
+- **A media row is linked to its block by `(lesson_id, block_index)`, and `content_json` keeps the request** (DEC-42). Saved lessons still match the block schema. Rows saved before this have no link and get no data migration (pre-1.0).
+- **`read_media` returns the file's bytes, not an asset-protocol URL** (DEC-42). It serves only a `ready` row whose path resolves, after `..` and symlinks, to inside `media/<courseId>/`.
+- **An image row still `pending` at startup is failed as `network`,** so it can be retried. Until something resolves media (#24c), a new or retried row stays `pending` until the next start.
+- **`media://updated` carries the whole `Media` row.** Nothing emits it yet.
+- **The Planner's numbered assumptions (1, 2, 8 and 10, in its comment on #24) are not copied here:** the coder of #102 could not read that comment. The points above come from the text of #102.
