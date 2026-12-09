@@ -1,6 +1,7 @@
 //! Claude API client (ISSUE-005). Backend only: every call goes through [`AiClient`], so tests use
 //! [`recorded::RecordedClient`] and never reach the live API.
 
+pub mod base64;
 pub mod client;
 pub mod grade;
 pub mod pricing;
