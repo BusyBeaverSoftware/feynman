@@ -108,7 +108,7 @@ feynman/
     binaries/                  # piper/, fetched by scripts/fetch-piper.sh (not in git)
 ```
 
-Front-end dependencies: `react`, `react-router`, `zod`, `zod-to-json-schema`, `ts-fsrs`, `@codemirror/*` (code editor), `mermaid` (diagrams), `katex` (maths), `markdown-it` (CommonMark + GFM tables, HTML disabled), `pyodide` (bundled, not CDN), `sql.js`, `sucrase` (TypeScript-to-JS for labs), `@tauri-apps/api`. Backend crates: `tauri` 2, `reqwest` (rustls), `tokio`, `serde`/`serde_json`, `rusqlite` (bundled SQLite) with `rusqlite_migration`, `jsonschema`, `keyring`, `ulid`, `sha2`, `audiopus` + `ogg` (narration encoding), `thiserror`, `tracing`. Any other dependency needs a Decisions Log row.
+Front-end dependencies: `react`, `react-router`, `zod`, `zod-to-json-schema`, `ts-fsrs`, `@codemirror/*` (code editor), `mermaid` (diagrams), `katex` (maths), `markdown-it` (CommonMark + GFM tables, HTML disabled), `pyodide` (bundled, not CDN), `sql.js`, `sucrase` (TypeScript-to-JS for labs), `@tauri-apps/api`. Backend crates: `tauri` 2, `reqwest` (rustls), `tokio`, `serde`/`serde_json`, `rusqlite` (bundled SQLite) with `rusqlite_migration`, `jsonschema`, `keyring`, `ulid`, `sha2`, `tauri-plugin-dialog` (project file deliverables), `audiopus` + `ogg` (narration encoding), `thiserror`, `tracing`. Any other dependency needs a Decisions Log row.
 
 ### Claude API integration
 
@@ -231,6 +231,11 @@ CREATE UNIQUE INDEX media_block ON media(lesson_id, block_index, kind);
 -- 004_activity_drafts.sql
 CREATE TABLE activity_drafts (activity_id TEXT PRIMARY KEY REFERENCES activities(id) ON DELETE CASCADE,
   response_json TEXT NOT NULL, saved_at TEXT NOT NULL);
+
+-- 005_media_file_kind.sql rebuilds `media` (SQLite cannot alter a CHECK) so that `kind` also allows 'file':
+-- a project's file deliverable, with lesson_id NULL and request_json {"name": <file name>}.
+-- kind TEXT NOT NULL CHECK (kind IN ('image','video','narration','file')), every other column unchanged;
+-- media_block is created again.
 ```
 
 Media files live at `media/<courseId>/<sha256>.<ext>` beside the database; deleting a course deletes its rows by cascade and its media directory in the same `delete_course` command. Chosen over JSON-per-course folders and an embedded document store (DEC-15). The front end never opens the database; it calls typed commands in `src/ipc/` that map one-to-one to `db/repo_*.rs` functions.
@@ -740,6 +745,7 @@ Worth having, designed for but not in v1; each fits the base contract without ch
 | DEC-43 | Ship Piper as a resource directory (`/usr/lib/feynman/piper/`) run with `tokio::process`; user-decided (#28, 2026-12-09) | Tauri's `externalBin` (installs single files into `/usr/bin`, clashing with Debian's `piper` package); `tauri-plugin-shell` | user-decided | Platform & Stack » Media pipeline |
 | DEC-44 | Encode narration with a static libopus built from the bundled source, at 24 kHz through a hand-written linear resampler; user-decided (#28, 2026-12-09) | The system's libopus | user-decided | Platform & Stack » Media pipeline |
 | DEC-45 | Project drafts in an `activity_drafts` table, deleted when an attempt is saved; user-decided (#42, 2026-12-09) | Webview localStorage (outside the database and course deletion); no drafts | user-decided | Scope & Budget » Activity: project; Platform & Stack » Local data store |
+| DEC-46 | Project files are picked with `tauri-plugin-dialog`, opened from Rust so no path crosses IPC; user-decided (#42, 2026-12-09) | HTML file input (bytes through IPC); no file deliverables | user-decided | Scope & Budget » Activity: project; Platform & Stack » Local data store |
 
 ## Risks
 

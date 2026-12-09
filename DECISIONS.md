@@ -374,6 +374,15 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - The issue named the migration `003_activity_drafts.sql`, but `003_progress_views.sql` already exists, so the table is created by `004_activity_drafts.sql`. The spec's SQL block lists it as 004 (003 is noted there as the Progress views).
 - Drafts are deleted only in Rust, inside `save_attempt`'s transaction (also for a `pending` attempt); the front end has no delete command.
 - `ActivityCard` restores a draft only if it parses with the plugin's `responseSchema`; the reader passes no draft to a retaken assessment card (`take.take > 0`).
+## #42c project files (2026-12-09)
+
+- The issue named the migration `004_media_file_kind.sql`, but `004_activity_drafts.sql` exists, so the `media` rebuild is `005_media_file_kind.sql`.
+- PLACEHOLDER: the spec sets no attachment size limit, so `MAX_ATTACHMENT_BYTES` is 100 MB (`media/commands.rs`). Larger files are refused before anything is read or written.
+- "200 KB" for text sent to the grader is 200 × 1024 = 204,800 bytes; a larger or non-UTF-8 file is listed by name only.
+- The dialog opens inside `attach_project_file` (Rust), which takes only an `activity_id`; no path crosses IPC and `capabilities/main.json` is unchanged. The command waits on the dialog callback through a `tokio::sync::oneshot` channel instead of `blocking_pick_file`.
+- File rows have `lesson_id NULL`, so `list_for_lesson` never returns them; they go with the course by cascade. A replaced file's bytes stay on disk (out of scope).
+- `buildRequest` in `project/grade.ts` is now async (it reads file text); a deliverable with no file is written as "(no file attached)".
+
 ## #115 narration bar
 
 - **Playback starts at the first narration row, or where it was paused,** not at the block focused with J/K. "From the current block" is read as "from where reading stopped".

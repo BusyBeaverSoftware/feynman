@@ -25,13 +25,12 @@ export const projectPlugin: ActivityPlugin<ProjectContent, ProjectResponse> = {
   generationGuide,
   validate: validateProject,
   initialResponse: () => ({ deliverables: {} }),
-  // File deliverables are not checked until ISSUE-042c.
   canSubmit: (content, response) =>
     content.deliverables.every((d) => {
       const given = response.deliverables[d.key];
       if (d.kind === "text") return (given?.text ?? "").trim() !== "";
       if (d.kind === "code") return (given?.code?.content ?? "").trim() !== "";
-      return true;
+      return given?.file !== undefined;
     }),
   grade: gradeProject,
   View: ProjectView,

@@ -26,7 +26,7 @@ import {
 } from "../ipc/db";
 import { onProgress, type GenerationProgress } from "../ipc/gen";
 import { createGradeContext } from "../ipc/grading";
-import { listLessonMedia, onMediaUpdated, retryMedia } from "../ipc/media";
+import { attachProjectFile, listLessonMedia, onMediaUpdated, retryMedia } from "../ipc/media";
 import { setCourseReviewEnabled } from "../ipc/review";
 import type { Activity, Attempt, Course as CourseRow, Draft, Lesson, Media } from "../ipc/types";
 import type { ActivityTake, AssessmentItem } from "../lesson/AssessmentBlock";
@@ -340,6 +340,7 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
           await saveDraft(row.id, response);
         }}
         gradeContext={gradeContext}
+        pickFile={() => attachProjectFile(row.id)}
         askConfidence={false} // PLACEHOLDER: the spec names no setting for the confidence prompt
         onAttempt={(envelope, result) => save(content.objectiveKeys, envelope, result, take)}
         onOverride={(attemptNumber, result) => saveOverride(row.id, attemptNumber, result)}
