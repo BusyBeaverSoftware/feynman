@@ -25,6 +25,16 @@ pub fn list_recent_courses(db: tauri::State<'_, Db>, limit: u32) -> Result<Vec<C
 }
 
 #[tauri::command(async)]
+pub fn list_courses(db: tauri::State<'_, Db>) -> Result<Vec<Course>, String> {
+    with_conn(&db, repo_courses::list_courses)
+}
+
+#[tauri::command(async)]
+pub fn set_course_archived(db: tauri::State<'_, Db>, id: String, archived: bool) -> Result<(), String> {
+    with_conn(&db, |conn| repo_courses::set_course_archived(conn, &id, archived))
+}
+
+#[tauri::command(async)]
 pub fn get_course(db: tauri::State<'_, Db>, id: String) -> Result<Course, String> {
     with_conn(&db, |conn| repo_courses::get_course(conn, &id))
 }

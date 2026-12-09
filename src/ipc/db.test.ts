@@ -28,6 +28,8 @@ describe("database IPC", () => {
     await db.listActivities("lesson");
     await db.saveAttempt(attempt);
     await db.listAttempts("activity");
+    await db.listCourses();
+    await db.setCourseArchived("course", true);
     await db.listObjectiveMastery("course");
     await db.setObjectiveMastery("course", "objective", 0.4, 1);
     await db.updateAttemptResult("activity", 2, { resultJson: { grader: "self" }, score: 1, outcome: "correct" });
@@ -43,6 +45,8 @@ describe("database IPC", () => {
       ["list_activities", { lessonId: "lesson" }],
       ["save_attempt", { attempt }],
       ["list_attempts", { activityId: "activity" }],
+      ["list_courses"],
+      ["set_course_archived", { id: "course", archived: true }],
       ["list_objective_mastery", { courseId: "course" }],
       ["set_objective_mastery", { courseId: "course", objectiveKey: "objective", mastery: 0.4, evidenceCount: 1 }],
       [
