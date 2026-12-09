@@ -5,6 +5,7 @@ import type { DepthLevel } from "../activities/core/types";
 import { DEPTH_LEVELS } from "../depth/levels";
 import { listRecentCourses } from "../ipc/db";
 import { startGeneration } from "../ipc/gen";
+import { countDueCards } from "../ipc/review";
 import { hasSecret } from "../ipc/secrets";
 import type { Course } from "../ipc/types";
 import { useShortcut } from "../keyboard/useShortcut";
@@ -22,6 +23,7 @@ export function Home() {
   // null until the keyring has answered, so the missing-key notice never flashes up for a stored key.
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [recent, setRecent] = useState<Course[]>();
+  const [dueCount, setDueCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [keyFailure, setKeyFailure] = useState<string>();
@@ -41,6 +43,8 @@ export function Home() {
     listRecentCourses(8).then(setRecent, (reason: unknown) => {
       setRecentFailure(String(reason));
     });
+    // A failed count only hides the link; Review is also in the rail.
+    countDueCards().then(setDueCount, () => undefined);
   }, []);
 
   const canLearn = !busy && hasKey === true && query.trim() !== "";
@@ -139,6 +143,11 @@ export function Home() {
         {keyFailure !== undefined && <p role="alert">{t.keyCheckFailed(keyFailure)}</p>}
         {error !== undefined && <p role="alert">{t.startFailed(error)}</p>}
       </form>
+      {dueCount > 0 && (
+        <p>
+          <Link to="/review">{t.dueForReview(dueCount)}</Link>
+        </p>
+      )}
       <section aria-labelledby="recent-courses">
         <h2 id="recent-courses">{t.recentHeading}</h2>
         {recentFailure !== undefined && <p role="alert">{t.recentFailed(recentFailure)}</p>}

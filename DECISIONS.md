@@ -263,6 +263,13 @@ The first three are the Planner's assumptions 1, 7 and 8 on #18; the rest were t
 - **KaTeX's stylesheet is imported in `main.tsx`**, not `Markdown.tsx`: `npm run gen:schemas` loads the latter in Node, which cannot load CSS.
 - **No .deb rebuild or version bump.** Nothing a user sees changed.
 
+## #29 assessment scores and objective mastery (2026-12-08)
+
+- **An `ungraded` item counts as answered, with score 0,** so a partly rated flashcard deck lowers an assessment's score. The spec does not say; #31 and #32 should expect it.
+- **An answer counts in a take only once it is saved,** so the score shown matches the one after reopening.
+- **A reopened lesson shows a score whenever every item has a non-pending attempt,** even if Submit was never pressed. After a half-finished retake it mixes old and new attempts.
+- **Try again on an item after submitting updates the shown score** at once.
+- **The pass check allows for floating-point rounding** (`1e-9`), so a score exactly at the threshold passes.
 Taken with part 2 (#100). The first five are the Planner's assumptions 2 to 6 on #18.
 
 - **Lesson 1 starts as soon as the plan is saved,** counted as an opened lesson, so lesson 2 is pre-fetched after it.
@@ -310,3 +317,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **The Piper archive has no licence file,** so the fetch script also downloads espeak-ng's `COPYING` (GPL-3.0) from its 1.52.0 tag, pinned by sha256.
 - **`encode_ogg_opus` takes the voice-rate PCM and resamples it itself,** because `OpusHead` records the voice's rate.
 - **tokio also has the `macros` feature** (`join!`): Piper's input is written while its output is read.
+
+## #77 Review screen (2026-12-09)
+
+- **The session list is fixed when the screen opens.** A card rated Again is not shown again in the same session; it comes back in a later one, when `listReviewSession()` finds it due.
+- **Space, 1–4 and S are the screen's own keys,** one listener in `Review.tsx`, not rows of `shortcuts.ts` (like the keys inside an activity). They skip typing targets and any modifier. Ctrl+R is the only new row (`open-review`).
+- **After revealing, focus moves to the back of the card** (not a rating button), so a second Space cannot rate. After a rating or a suspend, focus goes to the next card's Show answer button.
+- **A failed due count on Home hides the link** instead of showing an error; Review stays in the rail.

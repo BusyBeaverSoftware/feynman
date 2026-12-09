@@ -8,6 +8,7 @@ export const en = {
   rail: {
     label: "Main",
     home: "Home",
+    review: "Review",
     settings: "Settings",
   },
 
@@ -30,6 +31,7 @@ export const en = {
     keyCheckFailed: (cause: string) => reason("Could not check for a saved key", cause),
     startFailed: (cause: string) => reason("The course could not be started", cause),
     recentHeading: "Recent courses",
+    dueForReview: (count: number) => `Due for review (${String(count)})`,
     recentFailed: (cause: string) => reason("Could not load the recent courses", cause),
     recentEmpty: "Your courses will appear here",
   },
@@ -45,6 +47,27 @@ export const en = {
     noSuchLesson: "the course has no such lesson",
     addToReview: "Add to review",
     reviewFailed: (cause: string) => reason("Add to review failed", cause),
+    progressFailed: (cause: string) => reason("Your progress could not be updated", cause),
+  },
+
+  review: {
+    title: "Review",
+    ratings: { again: "Again", hard: "Hard", good: "Good", easy: "Easy" },
+    ratingLabel: (label: string, key: number) => `${label} (${String(key)})`,
+    loading: "Loading…",
+    loadFailed: (cause: string) => reason("Could not load the review session", cause),
+    nothingDue: "Nothing is due for review.",
+    finished: "Review finished. Well done.",
+    backHome: "Back to Home",
+    position: (n: number, total: number) => `Card ${String(n)} of ${String(total)}`,
+    newSuffix: " (new)",
+    front: "Card front",
+    back: "Card back",
+    showAnswer: "Show answer (Space)",
+    suspend: "Suspend (S)",
+    openLesson: "Open the lesson",
+    rateFailed: (cause: string) => reason("The rating could not be saved", cause),
+    suspendFailed: (cause: string) => reason("The card could not be suspended", cause),
   },
 
   settings: {
