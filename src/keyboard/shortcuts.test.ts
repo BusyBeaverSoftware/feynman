@@ -30,6 +30,7 @@ describe("SHORTCUTS", () => {
       "J",
       "K",
       "H",
+      "Ctrl+R",
       "?",
     ]);
   });
