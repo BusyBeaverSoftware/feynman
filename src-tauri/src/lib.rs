@@ -7,6 +7,8 @@ pub mod gen;
 pub mod media;
 pub mod nav_guard;
 pub mod secrets;
+#[cfg(debug_assertions)]
+pub mod selftest;
 pub mod settings;
 
 use std::sync::Arc;
@@ -107,6 +109,12 @@ pub fn run() {
             gen::jit::generate_lesson,
             gen::jit::cancel_generation,
             gen::validate_ipc::validate_lesson_result,
+            #[cfg(debug_assertions)]
+            selftest::selftest_mode,
+            #[cfg(debug_assertions)]
+            selftest::selftest_forged_probe,
+            #[cfg(debug_assertions)]
+            selftest::selftest_report,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Feynman");

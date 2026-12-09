@@ -17,7 +17,8 @@ export default defineConfig({
     ws: host ? { protocol: "ws", host, port: 1421 } : undefined,
     watch: { ignored: ["**/src-tauri/**"] },
   },
-  envPrefix: ["VITE_", "TAURI_ENV_*"],
+  // Prefixes, not globs: a trailing `*` would match no variable, and `TAURI_ENV_DEBUG` (main.tsx) would be undefined.
+  envPrefix: ["VITE_", "TAURI_ENV_"],
   build: {
     target: "safari16",
     minify: process.env.TAURI_ENV_DEBUG ? false : "oxc",
