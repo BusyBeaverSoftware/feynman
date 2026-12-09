@@ -81,6 +81,20 @@ pub fn list_activities(conn: &Connection, lesson_id: &str) -> Result<Vec<Activit
     )
 }
 
+/// The id of the course an activity belongs to.
+pub fn course_id_of(conn: &Connection, activity_id: &str) -> Result<String, DbError> {
+    conn.query_row(
+        "SELECT lessons.course_id FROM activities JOIN lessons ON lessons.id = activities.lesson_id
+         WHERE activities.id = ?1",
+        [activity_id],
+        |row| row.get(0),
+    )
+    .map_err(|error| match error {
+        rusqlite::Error::QueryReturnedNoRows => DbError::NotFound(activity_id.to_owned()),
+        other => other.into(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -101,6 +115,18 @@ mod tests {
         let first = insert_activity(&conn, &lesson, "a", "ordering", 2, &content, None, 0).expect("a");
 
         assert_eq!(list_activities(&conn, &lesson).expect("listed"), [first, second]);
+    }
+
+    #[test]
+    fn an_activitys_course_is_found_through_its_lesson() {
+        let db = memory_db();
+        let conn = db.conn().expect("lock");
+        let course = create_course(&conn, "q", 2).expect("course").id;
+        let lesson = insert_lesson(&conn, &course, 0, 0, "L", "planned").expect("lesson").id;
+        let activity = insert_activity(&conn, &lesson, "a", "mcq", 1, &json!({}), None, 0).expect("a");
+
+        assert_eq!(course_id_of(&conn, &activity.id).expect("course"), course);
+        assert!(matches!(course_id_of(&conn, "gone"), Err(DbError::NotFound(_))));
     }
 
     #[test]

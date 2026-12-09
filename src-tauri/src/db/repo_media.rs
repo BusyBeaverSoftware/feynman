@@ -5,6 +5,8 @@ use rusqlite::{params, Connection, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::media::store::Stored;
+
 use super::{expect_row, new_id, parse_json, query_all, query_by_id, DbError};
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -69,6 +71,31 @@ pub fn insert_pending(
             block_index,
             kind,
             serde_json::to_string(request)?
+        ],
+    )?;
+    Ok(id)
+}
+
+/// A new `ready` row of kind `file`, which belongs to a course and no lesson: a project
+/// deliverable. `name` is the file's name as the learner chose it. Returns its id.
+pub fn insert_ready_file(
+    conn: &Connection,
+    course_id: &str,
+    name: &str,
+    stored: &Stored,
+    mime: Option<&str>,
+) -> Result<String, DbError> {
+    let id = new_id();
+    conn.execute(
+        "INSERT INTO media (id, course_id, kind, status, request_json, local_path, sha256, mime)
+         VALUES (?1, ?2, 'file', 'ready', ?3, ?4, ?5, ?6)",
+        params![
+            id,
+            course_id,
+            serde_json::to_string(&serde_json::json!({ "name": name }))?,
+            stored.local_path,
+            stored.sha256,
+            mime
         ],
     )?;
     Ok(id)

@@ -21,6 +21,7 @@ use tauri::{Emitter, Manager};
 pub fn run() {
     tauri::Builder::default()
         .plugin(nav_guard::plugin())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -103,6 +104,8 @@ pub fn run() {
             db::commands::list_pending_attempts,
             media::commands::list_lesson_media,
             media::commands::read_media,
+            media::commands::read_media_text,
+            media::commands::attach_project_file,
             media::commands::retry_media,
             media::commands::narrate_lesson,
             gen::orchestrator::start_generation,
