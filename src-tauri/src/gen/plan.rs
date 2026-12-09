@@ -230,7 +230,7 @@ pub async fn generate_plan(
     };
 
     on_phase(Phase::Writing);
-    let response = send(client, request.clone()).await?;
+    let response = send(client, request.clone(), &|_| {}).await?;
     on_phase(Phase::Validating);
     let mut result = checked(&checks, &response, depth);
     let mut log = Vec::new();

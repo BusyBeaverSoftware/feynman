@@ -6,6 +6,7 @@ import { Course } from "./screens/Course";
 import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
 import { Progress } from "./screens/Progress";
+import { QuickAnswer } from "./screens/QuickAnswer";
 import { Review } from "./screens/Review";
 import { Settings } from "./screens/Settings";
 import { en } from "./strings/en";
@@ -34,6 +35,7 @@ export function App() {
             <Route path="/progress" element={<Progress />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/course/:courseId/:lessonId?" element={<Course />} />
+            <Route path="/answer/:courseId" element={<QuickAnswer />} />
           </Routes>
         </div>
       </div>

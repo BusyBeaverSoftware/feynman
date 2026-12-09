@@ -8,6 +8,15 @@ import { validateLessonWithRuntime } from "../lesson/validate";
 export type GenerationPhase =
   "estimating" | "planning" | "writing" | "validating" | "media" | "narration" | "done" | "failed";
 
+/** The depths the backend can generate and Home can offer; EPIC-04 adds the others. */
+export const GENERATABLE_DEPTHS: readonly DepthLevel[] = [1, 2, 3];
+
+/** The whole of a depth-1 answer written so far. */
+export interface QuickText {
+  courseId: string;
+  text: string;
+}
+
 export interface GenerationProgress {
   courseId: string;
   /** Absent while a course is being planned. */
@@ -24,13 +33,19 @@ interface ValidateRequest {
   lesson: unknown;
 }
 
-/** Starts a generation (depth 2 to 5) and resolves to the new course's id at once. */
+/** Starts a generation (depth 1 to 5) and resolves to the new course's id at once. */
 export function startGeneration(query: string, depth: DepthLevel): Promise<string> {
   return invoke("start_generation", { query, depth });
 }
 
 export function onProgress(callback: (progress: GenerationProgress) => void): Promise<UnlistenFn> {
   return listen<GenerationProgress>("gen://progress", (event) => {
+    callback(event.payload);
+  });
+}
+
+export function onQuickText(callback: (text: QuickText) => void): Promise<UnlistenFn> {
+  return listen<QuickText>("gen://quick-text", (event) => {
     callback(event.payload);
   });
 }

@@ -28,9 +28,14 @@ pub enum LessonOutcome {
     },
 }
 
-/// Sends one request. A refusal is an error: there is nothing to repair.
-pub(super) async fn send(client: &dyn AiClient, request: AiRequest) -> Result<MessageResult, GenError> {
-    let response = client.send(request, &|_| {}).await?;
+/// Sends one request, passing the text to `on_text` as it streams in. A refusal is an error: there
+/// is nothing to repair.
+pub(super) async fn send(
+    client: &dyn AiClient,
+    request: AiRequest,
+    on_text: &(dyn Fn(&str) + Send + Sync),
+) -> Result<MessageResult, GenError> {
+    let response = client.send(request, on_text).await?;
     if response.stop_reason == StopReason::Refusal {
         let category = response
             .stop_details
@@ -226,7 +231,7 @@ pub async fn generate_lesson(
     };
 
     on_phase(Phase::Writing);
-    let response = send(client, request.clone()).await?;
+    let response = send(client, request.clone(), &|_| {}).await?;
     on_phase(Phase::Validating);
     let mut checked = checker.response(&response).await?;
     let mut log = Vec::new();
