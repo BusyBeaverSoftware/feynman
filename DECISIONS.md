@@ -390,3 +390,11 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **`useShortcut` skips events already `defaultPrevented`, and Space on an activation target** (`isActivationTarget`). Flashcards Flip and ordering lift/drop keep Space; a focused button is clicked once.
 - **"Reading block i of n" counts narration rows,** not all lesson blocks. When paused part-way it keeps that text.
 - **Version bump, `make deb` and the manual `.deb` and offline checks are outstanding, waiting on the owner.** Do not bump on this branch: `scripts/bump-version.sh` makes its own commit, and #105 (4e47f50) already bumps to 0.2.0. Run it on main after merge. Outstanding: .deb under 80 MB; `dpkg -c` lists executable `usr/lib/feynman/piper/piper` and no `.onnx`; after install a new depth-2 lesson's narration becomes ready unaided; offline, narration plays, highlight follows and Space toggles; one file ≤ 0.3 MB/min; Ogg Opus plays from a blob URL in WebKitGTK, and `play()` is allowed after `await readMedia`. Then set ISSUE-028 to `done` (it stays `todo` until then).
+
+## #42d project placement (2026-12-09)
+
+- The project goes in the **last lesson of the last module**, not in any lesson of the last module: only that lesson is known to come after everything the course teaches.
+- Only depth 5 allows `project`; depths 2 to 4 have no such type in their schemas. `jit.rs` marks a lesson final only for depth 5, from the saved plan's module and lesson counts.
+- A Rust check (`project_issues`) enforces it on top of the schema: exactly one inline `project` in the final lesson (error at `/blocks`), none in other lessons (error at that activity's `/type`) and none inside an assessment. The usual repair, drop and keep rules apply, so a final lesson that still has no project after one repair is kept and the error logged.
+- The planner is told not to list `project` in `plannedActivityTypes`; a plan that does is still accepted by `check_plan`. A depth-5 plan without `project.brief` stays accepted (#18); the final lesson then gets its project from the course objectives.
+- Lessons already written keep their content; only lessons generated after this change get a project.

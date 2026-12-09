@@ -111,7 +111,8 @@ pub fn plan_system(depth: u8) -> String {
     let level = level(depth);
     let project = if level.project {
         "This course ends with a capstone project. Give project.brief: one task the learner can only do by \
-         combining what the whole course taught."
+         combining what the whole course taught. Do not list project in any lesson's plannedActivityTypes: the \
+         app places the project in the final lesson."
     } else {
         "This course has no project. Leave the project property out."
     };
@@ -255,7 +256,9 @@ mod tests {
             "Course objectives: 4 to 30.",
             "(finalAssessment.itemCount): 15 to 25.",
             "This course ends with a capstone project.",
-            types,
+            "Do not list project in any lesson's plannedActivityTypes: the app places the project in the final lesson.",
+            "Planned activity types: only mcq, short_answer, flashcards, fill_blank, categorize, matching, \
+             ordering, teach_back, free_response, simulation_lab, project.",
         ] {
             assert!(five.contains(line), "{line}");
         }
