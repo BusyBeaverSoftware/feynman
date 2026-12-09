@@ -3,13 +3,16 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { DepthLevel } from "../activities/core/types";
 import { DEPTH_LEVELS } from "../depth/levels";
+import { estimateCost, monthToDateSpend } from "../ipc/cost";
 import { listRecentCourses } from "../ipc/db";
 import { startGeneration } from "../ipc/gen";
 import { countDueCards } from "../ipc/review";
 import { hasSecret } from "../ipc/secrets";
+import { getSettings, type AppSettings } from "../ipc/settings";
 import type { Course } from "../ipc/types";
 import { useShortcut } from "../keyboard/useShortcut";
 import { en } from "../strings/en";
+import { formatEstimate, formatUsd, needsConfirm } from "./cost";
 
 const t = en.home;
 
@@ -28,6 +31,16 @@ export function Home() {
   const [error, setError] = useState<string>();
   const [keyFailure, setKeyFailure] = useState<string>();
   const [recentFailure, setRecentFailure] = useState<string>();
+  // For the estimates and settings: undefined while loading, null if they could not be read.
+  const [estimates, setEstimates] = useState<number[] | null>();
+  const [settings, setSettings] = useState<AppSettings | null>();
+  const [spend, setSpend] = useState<number>();
+  const [estimateFailure, setEstimateFailure] = useState<string>();
+  const [settingsFailure, setSettingsFailure] = useState<string>();
+  const [spendFailure, setSpendFailure] = useState<string>();
+  const [confirming, setConfirming] = useState(false);
+  const learnRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const queryBox = useRef<HTMLInputElement>(null);
   // Set by Ctrl+K, both from another screen and on this one.
   const focusQuery = (useLocation().state as { focusQuery?: number } | null)?.focusQuery;
@@ -43,11 +56,35 @@ export function Home() {
     listRecentCourses(8).then(setRecent, (reason: unknown) => {
       setRecentFailure(String(reason));
     });
+    // In the order of DEPTH_LEVELS, so depth n is at index n - 1.
+    Promise.all(Object.values(DEPTH_LEVELS).map((level) => estimateCost(level.depth))).then(
+      setEstimates,
+      (reason: unknown) => {
+        setEstimates(null);
+        setEstimateFailure(String(reason));
+      },
+    );
+    getSettings().then(setSettings, (reason: unknown) => {
+      setSettings(null);
+      setSettingsFailure(String(reason));
+    });
+    monthToDateSpend().then(setSpend, (reason: unknown) => {
+      setSpendFailure(String(reason));
+    });
     // A failed count only hides the link; Review is also in the rail.
     countDueCards().then(setDueCount, () => undefined);
   }, []);
 
-  const canLearn = !busy && hasKey === true && query.trim() !== "";
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+  }, [confirming]);
+
+  const estimate = estimates?.[depth - 1];
+  // Learn waits for the answers, so a quick click cannot get past the confirm step. A failure does
+  // not block it: the estimate is advisory, and the real cost is metered either way.
+  const costKnown = estimates !== undefined && settings !== undefined;
+  const canLearn = !busy && hasKey === true && query.trim() !== "" && costKnown;
+  const warnAbove = settings?.["cost.monthlyWarnUsd"];
 
   async function learn() {
     setBusy(true);
@@ -62,7 +99,18 @@ export function Home() {
   }
 
   function selectDepth(level: DepthLevel) {
-    if (ENABLED_DEPTHS.includes(level)) setDepth(level);
+    if (!ENABLED_DEPTHS.includes(level) || level === depth) return;
+    setDepth(level);
+    setConfirming(false);
+  }
+
+  // The one way in for Learn, Enter and Ctrl+Enter, so that none of them gets past the confirm step.
+  function submit() {
+    if (estimate !== undefined && settings && needsConfirm(estimate, settings["cost.confirmAboveUsd"])) {
+      setConfirming(true);
+    } else {
+      void learn();
+    }
   }
 
   useShortcut("depth-1", () => {
@@ -80,17 +128,32 @@ export function Home() {
   useShortcut("depth-5", () => {
     selectDepth(5);
   });
-  useShortcut("submit", () => void learn(), canLearn);
+  useShortcut("submit", submit, canLearn);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     // Enter in the box must not get past a disabled button.
-    if (canLearn) void learn();
+    if (canLearn) submit();
+  }
+
+  function confirm() {
+    setConfirming(false);
+    void learn();
+  }
+
+  function cancel() {
+    setConfirming(false);
+    learnRef.current?.focus();
   }
 
   return (
     <main>
       <h1>{t.title}</h1>
+      {spend !== undefined && <p>{t.thisMonth(formatUsd(spend))}</p>}
+      {spend !== undefined && warnAbove !== undefined && spend > warnAbove && (
+        <p role="status">{t.overWarning(formatUsd(warnAbove))}</p>
+      )}
+      {spendFailure !== undefined && <p role="alert">{t.spendFailed(spendFailure)}</p>}
       <form onSubmit={handleSubmit}>
         <p>
           <label htmlFor="query">{t.queryLabel}</label>{" "}
@@ -102,6 +165,7 @@ export function Home() {
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
+              setConfirming(false);
             }}
           />
         </p>
@@ -110,6 +174,7 @@ export function Home() {
           {Object.values(DEPTH_LEVELS).map((level) => {
             const id = `depth-${String(level.depth)}`;
             const enabled = ENABLED_DEPTHS.includes(level.depth);
+            const cost = estimates?.[level.depth - 1];
             return (
               <p key={level.depth}>
                 <input
@@ -120,27 +185,41 @@ export function Home() {
                   checked={depth === level.depth}
                   disabled={!enabled}
                   onChange={() => {
-                    setDepth(level.depth);
+                    selectDepth(level.depth);
                   }}
                 />{" "}
                 <label htmlFor={id}>{level.name}</label>{" "}
                 <span id={`${id}-description`}>
                   {level.structure}
                   {!enabled && t.depthComingLater}
+                  {cost !== undefined && t.estimated(formatEstimate(cost))}
                 </span>
               </p>
             );
           })}
         </fieldset>
-        <button type="submit" disabled={!canLearn}>
+        <button ref={learnRef} type="submit" disabled={!canLearn}>
           {t.learn}
         </button>
+        {confirming && estimate !== undefined && (
+          <div role="group" aria-label={t.confirmLabel}>
+            <p id="confirm-estimate">{t.confirmEstimate(formatEstimate(estimate))}</p>
+            <button ref={confirmRef} type="button" aria-describedby="confirm-estimate" onClick={confirm}>
+              {t.confirm}
+            </button>{" "}
+            <button type="button" onClick={cancel}>
+              {t.cancel}
+            </button>
+          </div>
+        )}
         {hasKey === false && (
           <p>
             {t.needsKey} <Link to="/settings">{t.addKeyLink}</Link>
           </p>
         )}
         {keyFailure !== undefined && <p role="alert">{t.keyCheckFailed(keyFailure)}</p>}
+        {estimateFailure !== undefined && <p role="alert">{t.estimateFailed(estimateFailure)}</p>}
+        {settingsFailure !== undefined && <p role="alert">{t.costSettingsFailed(settingsFailure)}</p>}
         {error !== undefined && <p role="alert">{t.startFailed(error)}</p>}
       </form>
       {dueCount > 0 && (

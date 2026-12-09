@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { SHORTCUTS } from "./keyboard/shortcuts";
+import { estimateCost, monthToDateSpend } from "./ipc/cost";
 import { getCourse, listCourses, listRecentCourses } from "./ipc/db";
 import { onProgress } from "./ipc/gen";
 import { onMediaUpdated } from "./ipc/media";
 import { countDueCards, listReviewSession } from "./ipc/review";
 import { hasSecret } from "./ipc/secrets";
 import { getSettings } from "./ipc/settings";
+import { SHORTCUTS } from "./keyboard/shortcuts";
 
+vi.mock("./ipc/cost");
 vi.mock("./ipc/db");
 vi.mock("./ipc/gen");
 vi.mock("./ipc/media");
@@ -21,6 +23,8 @@ describe("App shell", () => {
     window.location.hash = "";
     vi.mocked(hasSecret).mockResolvedValue(true);
     vi.mocked(listRecentCourses).mockResolvedValue([]);
+    vi.mocked(estimateCost).mockResolvedValue(0.2);
+    vi.mocked(monthToDateSpend).mockResolvedValue(0);
     vi.mocked(listCourses).mockResolvedValue([]);
     vi.mocked(countDueCards).mockResolvedValue(0);
     vi.mocked(listReviewSession).mockResolvedValue([]);

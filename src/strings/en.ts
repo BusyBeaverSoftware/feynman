@@ -36,6 +36,16 @@ export const en = {
     dueForReview: (count: number) => `Due for review (${String(count)})`,
     recentFailed: (cause: string) => reason("Could not load the recent courses", cause),
     recentEmpty: "Your courses will appear here",
+    thisMonth: (spend: string) => `This month: ${spend}`,
+    overWarning: (level: string) => `This month's spend is above your warning level of ${level}.`,
+    spendFailed: (cause: string) => reason("Could not load this month's spend", cause),
+    estimated: (cost: string) => ` · estimated ${cost}`,
+    confirmLabel: "Confirm cost",
+    confirmEstimate: (cost: string) => `This generation is estimated to cost ${cost}.`,
+    confirm: "Confirm",
+    cancel: "Cancel",
+    estimateFailed: (cause: string) => reason("Could not estimate the cost", cause),
+    costSettingsFailed: (cause: string) => reason("Could not load the cost settings", cause),
   },
 
   library: {
@@ -164,5 +174,7 @@ export const en = {
     enterNumber: (label: string) => `Could not save ${label}: enter a number`,
     fieldSaveFailed: (label: string, cause: string) => reason(`Could not save ${label}`, cause),
     loadFailed: (cause: string) => reason("Could not load the settings", cause),
+    thisMonth: (spend: string) => `This month: ${spend}`,
+    spendFailed: (cause: string) => reason("Could not load this month's spend", cause),
   },
 } as const;
