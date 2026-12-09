@@ -1,0 +1,17 @@
+{
+  "type": "teach_back",
+  "key": "one-idea",
+  "prompt": "Explain gravity to a friend.",
+  "objectiveKeys": ["gravity"],
+  "difficulty": 2,
+  "bloom": "understand",
+  "points": 10,
+  "hints": [],
+  "explanation": "Masses attract each other.",
+  "estimatedSeconds": 120,
+  "concept": "gravity",
+  "audience": "a friend",
+  "mustCover": ["masses attract each other"],
+  "forbiddenJargon": [],
+  "wordRange": [200, 50]
+}

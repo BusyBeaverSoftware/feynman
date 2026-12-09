@@ -54,6 +54,7 @@ export interface GradeResult {
   feedback: RichText;
   grader: "deterministic" | "ai" | "runtime" | "self";
   graderModel?: string; // set when grader = 'ai'
+  misconceptions?: string[]; // from an AI grade; stored with the result for adaptive suggestions
   overriddenByLearner?: boolean;
   canDispute?: boolean; // offer Disagree for a grade that did not come from the AI
   reviewSeeds: ReviewSeed[]; // cards to add to spaced review (empty for non-reviewable types)
