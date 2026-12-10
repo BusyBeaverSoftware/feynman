@@ -1,6 +1,7 @@
 // The answer area of a project; ActivityCard draws everything else, including Ctrl+Enter.
 import { useState } from "react";
 import { Markdown } from "../../lesson/Markdown";
+import { CodeEditor } from "../core/CodeEditor";
 import type { ActivityViewProps } from "../core/types";
 import type { ProjectContent, ProjectResponse } from "./schema";
 
@@ -73,19 +74,16 @@ export function ProjectView(props: ActivityViewProps<ProjectContent, ProjectResp
           const code = given?.code ?? { language: "", content: "" };
           return (
             <div key={d.key} style={column}>
-              <label style={column}>
-                {d.description}
-                <textarea
-                  rows={10}
-                  spellCheck={false}
-                  style={{ fontFamily: "monospace" }}
-                  value={code.content}
-                  disabled={disabled}
-                  onChange={(event) => {
-                    update(d.key, { code: { ...code, content: event.target.value } });
-                  }}
-                />
-              </label>
+              <p>{d.description}</p>
+              <CodeEditor
+                label={d.description}
+                value={code.content}
+                language={code.language}
+                disabled={disabled}
+                onChange={(text) => {
+                  update(d.key, { code: { ...code, content: text } });
+                }}
+              />
               <label>
                 Language{" "}
                 <input
