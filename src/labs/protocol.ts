@@ -19,9 +19,13 @@ export interface SimCheck {
 }
 
 export type HostToSandbox =
+  // What a runtime needs before it can run anything, which the sandbox cannot fetch itself. Posted once per frame,
+  // before the first `load` of that runtime. `source` is script text, `assets` are files by name.
+  | { t: "runtime"; runtime: LabRuntime; source?: string; assets?: Record<string, ArrayBuffer> }
   | { t: "load"; runtime: LabRuntime; files: Record<string, string>; setup?: string }
   | { t: "run"; runId: string; entry: string; stdin?: string; timeoutMs: number }
-  | { t: "test"; runId: string; tests: LabTest[]; timeoutMs: number }
+  // `entry` is the file the tests are about; only Python needs it.
+  | { t: "test"; runId: string; tests: LabTest[]; entry?: string; timeoutMs: number }
   | { t: "sim-set"; params: Record<string, number> }
   | { t: "sim-step"; ticks: number }
   | { t: "sim-check"; checks: SimCheck[] };

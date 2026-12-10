@@ -1,5 +1,6 @@
 // The host side of the lab sandbox (spec: Platform & Stack » Lab runtimes and sandboxing): run ids, output
-// collection, timeouts, and replacing a sandbox that stops answering.
+// collection, timeouts, posting a runtime's files, and replacing a sandbox that stops answering.
+import { loadRuntimeBundle, type BundleLoader, type RuntimeBundle } from "./bundles";
 import { sandboxToHostSchema, type HostToSandbox, type LabRuntime, type LabTest, type SandboxToHost } from "./protocol";
 import { transpileTypeScript } from "./transpile";
 
@@ -10,6 +11,11 @@ export const DEFAULT_TEST_TIMEOUT_MS = 10000;
  * frame. Chosen to stay inside #33's "reported within 500 ms of the limit".
  */
 export const KILL_GRACE_MS = 250;
+/**
+ * How long a runtime may take to start in a fresh Worker, on top of `timeoutMs`, which counts only the lab's code.
+ * boot.js enforces the same limit (`PYTHON_START_TIMEOUT_MS`).
+ */
+export const RUNTIME_START_ALLOWANCE_MS: Partial<Record<LabRuntime, number>> = { python: 15000 };
 
 /** The real implementation is `createIframeSandbox` in ./iframe. */
 export interface SandboxFrame {
@@ -42,6 +48,8 @@ export interface LabTestRequest {
   files: Record<string, string>;
   setup?: string;
   tests: LabTest[];
+  /** The file the tests are about. Python needs it when there is more than one `.py` file. */
+  entry?: string;
   timeoutMs?: number;
 }
 export interface LabTestResult {
@@ -51,6 +59,11 @@ export interface LabTestResult {
 export interface LabRuntimeHost {
   run(req: LabRunRequest): Promise<LabRunResult>;
   test(req: LabTestRequest): Promise<LabTestResult>;
+  /**
+   * Gets a runtime's files into the sandbox ahead of the first call, for when a lab opens. It never rejects: if the
+   * files cannot be loaded, the next `run` or `test` tries again and reports it.
+   */
+  prepare(runtime: LabRuntime): Promise<void>;
   dispose(): void;
 }
 
@@ -69,8 +82,12 @@ function disposedError(): Error {
   return new Error("lab host disposed");
 }
 
-export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeHost {
+export function createLabRuntimeHost(
+  createSandbox: SandboxFactory,
+  loadBundle: BundleLoader = loadRuntimeBundle,
+): LabRuntimeHost {
   let frame: SandboxFrame | null = null;
+  const posted = new Set<LabRuntime>(); // the runtimes whose files the current frame has
   let disposed = false;
   let runCount = 0;
   let queue: Promise<unknown> = Promise.resolve();
@@ -80,9 +97,21 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
   function discardFrame(): void {
     frame?.destroy();
     frame = null;
+    posted.clear();
   }
 
-  function exchange<T>({ load, command, timeoutMs, receive, expired }: Exchange<T>): Promise<T> {
+  /** Posts a runtime's files to a ready sandbox, unless it has them. Posting copies them, so the cache keeps its own. */
+  function postRuntime(sandbox: SandboxFrame, runtime: LabRuntime, bundle: RuntimeBundle | undefined): void {
+    if (!bundle || posted.has(runtime)) return;
+    posted.add(runtime);
+    sandbox.post({ t: "runtime", runtime, ...bundle });
+  }
+
+  function exchange<T>(
+    runtime: LabRuntime,
+    bundle: RuntimeBundle | undefined,
+    { load, command, timeoutMs, receive, expired }: Exchange<T>,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const sandbox = (frame ??= createSandbox());
       runCount += 1;
@@ -99,11 +128,14 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
         resolve(result);
       });
       // Started before `ready` is awaited, so a sandbox that never boots times out too.
-      const timer = setTimeout(() => {
-        stop();
-        discardFrame();
-        resolve(expired(performance.now() - startedAt));
-      }, timeoutMs + KILL_GRACE_MS);
+      const timer = setTimeout(
+        () => {
+          stop();
+          discardFrame();
+          resolve(expired(performance.now() - startedAt));
+        },
+        timeoutMs + (RUNTIME_START_ALLOWANCE_MS[runtime] ?? 0) + KILL_GRACE_MS,
+      );
       function stop(): void {
         settled = true;
         stopActive = null;
@@ -115,6 +147,7 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
       sandbox.ready
         .then(() => {
           if (settled) return;
+          postRuntime(sandbox, runtime, bundle);
           sandbox.post(load);
           sandbox.post(command(runId));
         })
@@ -141,9 +174,41 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
     });
   }
 
+  /** Makes sure there is a sandbox and that it has the runtime's files, without running anything. */
+  function deliver(runtime: LabRuntime, bundle: RuntimeBundle): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const sandbox = (frame ??= createSandbox());
+      let settled = false;
+      const timer = setTimeout(giveUp, DEFAULT_RUN_TIMEOUT_MS); // or a sandbox that never boots would hold the queue
+      function stop(): void {
+        settled = true;
+        stopActive = null;
+        clearTimeout(timer);
+      }
+      function giveUp(): void {
+        stop();
+        discardFrame();
+        resolve();
+      }
+      stopActive = stop;
+      sandbox.ready.then(
+        () => {
+          if (settled) return;
+          stop();
+          postRuntime(sandbox, runtime, bundle);
+          resolve();
+        },
+        () => {
+          if (!settled) giveUp();
+        },
+      );
+    });
+  }
+
   /**
-   * Queues one exchange of `code` as the sandbox is to run it: TypeScript is transpiled first, and `rejected` answers
-   * for code that does not parse, without the sandbox. Transpiling inside the queued job keeps the call order.
+   * Queues one exchange of `code` as the sandbox is to run it: the runtime's files are loaded and TypeScript is
+   * transpiled first, and `rejected` answers when either fails, without the sandbox. Doing both inside the queued job
+   * keeps the call order.
    */
   function enqueueCode<T>(
     runtime: LabRuntime,
@@ -152,11 +217,21 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
     rejected: (error: string) => T,
   ): Promise<T> {
     return enqueue(async () => {
-      if (runtime !== "typescript") return exchange(call(code.files, code.tests));
-      const transpiled = await transpileTypeScript(code.files, code.tests);
+      let bundle: RuntimeBundle | undefined;
+      try {
+        bundle = await loadBundle(runtime);
+      } catch (thrown) {
+        const reason = thrown instanceof Error ? thrown.message : String(thrown);
+        return rejected(`could not load the ${runtime} runtime: ${reason}`);
+      }
+      let { files, tests } = code;
+      if (runtime === "typescript") {
+        const transpiled = await transpileTypeScript(files, tests);
+        if (!transpiled.ok) return rejected(transpiled.error);
+        ({ files, tests } = transpiled);
+      }
       if (disposed) throw disposedError(); // or the exchange would create a sandbox nothing destroys
-      if (!transpiled.ok) return rejected(transpiled.error);
-      return exchange(call(transpiled.files, transpiled.tests));
+      return exchange(runtime, bundle, call(files, tests));
     });
   }
 
@@ -190,21 +265,34 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
       );
     },
 
-    test({ runtime, files, setup, tests, timeoutMs = DEFAULT_TEST_TIMEOUT_MS }) {
+    test({ runtime, files, setup, tests, entry, timeoutMs = DEFAULT_TEST_TIMEOUT_MS }) {
       const failAll = (message: string) => tests.map(({ testId }) => ({ testId, passed: false, message }));
+      const expired = (): LabTestResult => ({ results: failAll("timed out"), timedOut: true });
       return enqueueCode<LabTestResult>(
         runtime,
         { files, tests },
         (code, codeTests) => ({
           load: { t: "load", runtime, files: code, setup },
-          command: (runId) => ({ t: "test", runId, tests: codeTests, timeoutMs }),
+          command: (runId) => ({ t: "test", runId, tests: codeTests, entry, timeoutMs }),
           timeoutMs,
-          receive: (msg, runId) =>
-            msg.t === "test-done" && msg.runId === runId ? { results: msg.results, timedOut: false } : undefined,
-          expired: () => ({ results: failAll("timed out"), timedOut: true }),
+          receive(msg, runId) {
+            if (!("runId" in msg) || msg.runId !== runId) return undefined;
+            // The sandbox reports a timeout as `run-done`, for tests too. Waiting for the backstop instead would add
+            // the whole start allowance to it.
+            if (msg.t === "run-done" && msg.error === "timeout") return expired();
+            return msg.t === "test-done" ? { results: msg.results, timedOut: false } : undefined;
+          },
+          expired,
         }),
         (error) => ({ results: failAll(error), timedOut: false }),
       );
+    },
+
+    prepare(runtime) {
+      return enqueue(async () => {
+        const bundle = await loadBundle(runtime);
+        if (bundle && !disposed) await deliver(runtime, bundle);
+      }).catch(() => undefined);
     },
 
     dispose() {

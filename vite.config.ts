@@ -2,13 +2,14 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { labSandbox } from "./scripts/vite-plugin-lab-sandbox.ts";
+import { labRuntimes } from "./scripts/vite-plugin-runtimes.ts";
 
 // Tauri expects a fixed dev-server port and must not have the screen cleared under its own logs.
 // https://v2.tauri.app/start/frontend/vite/
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  plugins: [react(), labSandbox()],
+  plugins: [react(), labSandbox(), labRuntimes()],
   clearScreen: false,
   server: {
     port: 1420,
