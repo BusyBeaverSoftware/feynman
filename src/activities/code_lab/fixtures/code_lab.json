@@ -1,0 +1,60 @@
+{
+  "type": "code_lab",
+  "key": "sum-of-evens",
+  "prompt": "Write a function that adds up the even numbers in a list.",
+  "objectiveKeys": ["filter-and-reduce"],
+  "difficulty": 2,
+  "bloom": "apply",
+  "points": 10,
+  "hints": ["A number is even when `n % 2 === 0`."],
+  "explanation": "Keep only the even numbers with `filter`, then add them with `reduce`, starting from 0.",
+  "estimatedSeconds": 600,
+  "language": "javascript",
+  "instructions": "Complete `sumEvens(numbers)` in `solution.js` so that it returns the sum of the even numbers, or 0 when there are none. `main.js` reads space-separated numbers from `stdin` and prints the result.",
+  "files": [
+    {
+      "path": "main.js",
+      "content": "const numbers = stdin.split(\" \").filter(Boolean).map(Number);\nif (numbers.length > 0) console.log(sumEvens(numbers));\n",
+      "editable": false
+    },
+    {
+      "path": "solution.js",
+      "content": "function sumEvens(numbers) {\n  // Your code here.\n  return 0;\n}\n",
+      "editable": true
+    }
+  ],
+  "entry": "main.js",
+  "tests": [
+    {
+      "key": "mixed",
+      "name": "Adds only the even numbers",
+      "hidden": false,
+      "weight": 0.5,
+      "kind": "assert",
+      "code": "if (sumEvens([1, 2, 3, 4]) !== 6) throw new Error(\"sumEvens([1, 2, 3, 4]) should be 6\");"
+    },
+    {
+      "key": "empty",
+      "name": "Returns 0 for an empty list",
+      "hidden": false,
+      "weight": 0.2,
+      "kind": "assert",
+      "code": "if (sumEvens([]) !== 0) throw new Error(\"sumEvens([]) should be 0\");"
+    },
+    {
+      "key": "from-input",
+      "name": "Sums numbers read from input",
+      "hidden": true,
+      "weight": 0.3,
+      "kind": "stdout",
+      "stdin": "5 -2 10 7 -4",
+      "expectedStdout": "4"
+    }
+  ],
+  "referenceSolution": [
+    {
+      "path": "solution.js",
+      "content": "function sumEvens(numbers) {\n  return numbers.filter((n) => n % 2 === 0).reduce((sum, n) => sum + n, 0);\n}\n"
+    }
+  ]
+}
