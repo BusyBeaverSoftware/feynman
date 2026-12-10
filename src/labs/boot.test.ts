@@ -1,5 +1,5 @@
 // @vitest-environment node
-// boot.js's handling of simulations: the whole inline script, with a fake Worker and parent window.
+// boot.js's handling of the host's messages: the whole inline script, with a fake Worker and parent window.
 import { describe, expect, it, vi } from "vitest";
 import { readSandboxScript } from "../../scripts/vite-plugin-lab-sandbox";
 import type { HostToSandbox } from "./protocol";
@@ -30,19 +30,22 @@ function boot() {
     listener = added;
   };
   const url = { createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() };
+  // The added `return` hands the test the script's stored bundles, which nothing reads yet.
+  const body = `${readSandboxScript()}\nreturn bundles;`;
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- evaluating the sandbox script is the point
-  const script = new Function("parent", "addEventListener", "Worker", "URL", "ImageBitmap", readSandboxScript()) as (
+  const script = new Function("parent", "addEventListener", "Worker", "URL", "ImageBitmap", body) as (
     ...globals: unknown[]
-  ) => void;
-  script(parent, addEventListener, FakeWorker, url, FakeBitmap);
+  ) => Map<string, unknown>;
+  const bundles = script(parent, addEventListener, FakeWorker, url, FakeBitmap);
   parent.postMessage.mockClear(); // the `ready`
 
   return {
     workers,
     parent,
     url,
-    send: (data: HostToSandbox) => {
-      listener({ source: parent, data });
+    bundles,
+    send: (data: HostToSandbox, source: unknown = parent) => {
+      listener({ source, data });
     },
   };
 }
@@ -114,5 +117,31 @@ describe("boot.js simulations", () => {
     const { workers, send } = boot();
     send(step);
     expect(workers).toEqual([]);
+  });
+});
+
+describe("boot.js runtime bundles", () => {
+  const bundle: HostToSandbox = { t: "runtime", runtime: "python", source: "code", assets: { a: new ArrayBuffer(1) } };
+
+  it("stores a bundle from the parent under its runtime", () => {
+    const { bundles, workers, send } = boot();
+    send(bundle);
+    expect([...bundles]).toEqual([["python", bundle]]);
+    expect(workers).toEqual([]);
+  });
+
+  it("ignores a bundle from any other source", () => {
+    const { bundles, send } = boot();
+    send(bundle, {});
+    send(bundle, null);
+    expect(bundles.size).toBe(0);
+  });
+
+  it("does not forward a bundle to a running simulation", () => {
+    const { workers, send } = boot();
+    send(simulationLoad);
+    send(bundle);
+    expect(workers[0]?.terminated).toBe(false);
+    expect(workers[0]?.received).toEqual([simulationLoad]);
   });
 });

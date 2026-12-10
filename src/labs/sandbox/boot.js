@@ -8,12 +8,18 @@
 /** @typedef {import("../protocol").HostToSandbox} HostToSandbox */
 /** @typedef {import("../protocol").SandboxToHost} SandboxToHost */
 /** @typedef {Extract<HostToSandbox, { t: "load" }>} Load */
+/** @typedef {Extract<HostToSandbox, { t: "runtime" }>} Runtime */
 /** @typedef {Extract<HostToSandbox, { t: "run" | "test" }>} Command */
 /** @typedef {Extract<HostToSandbox, { t: "sim-set" | "sim-step" | "sim-check" }>} SimCommand */
 
 /** @type {Partial<Record<Load["runtime"], () => void>>} */
 const runtimes = { javascript: javascriptWorker, typescript: javascriptWorker };
 
+/**
+ * The runtime bundles the host has sent this frame.
+ * @type {Map<Runtime["runtime"], Runtime>}
+ */
+const bundles = new Map();
 /** @type {Load | undefined} */
 let loaded;
 /** Ends the current run, if there is one: its timer, its Worker and its Blob URL. */
@@ -120,7 +126,9 @@ function start(command, { runtime, files, setup }) {
 addEventListener("message", (event) => {
   if (event.source !== parent) return;
   const msg = /** @type {HostToSandbox} */ (event.data);
-  if (msg.t === "load") {
+  if (msg.t === "runtime") {
+    bundles.set(msg.runtime, msg);
+  } else if (msg.t === "load") {
     loaded = msg;
     if (msg.runtime === "simulation") startSimulation(msg);
     else stopSimulation();

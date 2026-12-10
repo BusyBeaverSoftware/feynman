@@ -19,9 +19,11 @@ export interface SimCheck {
 }
 
 export type HostToSandbox =
+  // A runtime's files, posted once per sandbox frame before its first `load`.
+  | { t: "runtime"; runtime: LabRuntime; source?: string; assets?: Record<string, ArrayBuffer> }
   | { t: "load"; runtime: LabRuntime; files: Record<string, string>; setup?: string }
   | { t: "run"; runId: string; entry: string; stdin?: string; timeoutMs: number }
-  | { t: "test"; runId: string; tests: LabTest[]; timeoutMs: number }
+  | { t: "test"; runId: string; tests: LabTest[]; timeoutMs: number; entry?: string }
   | { t: "sim-set"; params: Record<string, number> }
   | { t: "sim-step"; ticks: number }
   | { t: "sim-check"; checks: SimCheck[] };
