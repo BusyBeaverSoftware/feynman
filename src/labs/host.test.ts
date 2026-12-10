@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BundleLoader, RuntimeBundle } from "./bundles";
 import { createLabRuntimeHost, type LabRunRequest, type LabTestRequest } from "./host";
 import { FakeSandbox, stubLabHost } from "./testing";
 
@@ -13,13 +14,13 @@ const testRequest: LabTestRequest = {
   ],
 };
 
-function setup() {
+function setup(loadBundle?: BundleLoader) {
   const frames: FakeSandbox[] = [];
   const host = createLabRuntimeHost(() => {
     const frame = new FakeSandbox();
     frames.push(frame);
     return frame;
-  });
+  }, loadBundle);
   const frame = (index = 0): FakeSandbox => {
     const found = frames[index];
     if (!found) throw new Error(`no frame ${String(index)}`);
@@ -263,6 +264,18 @@ describe("test()", () => {
   });
 });
 
+describe("test() entry", () => {
+  it("passes entry through on the test message", async () => {
+    const { host, frame } = setup();
+    const result = host.test({ ...testRequest, entry: "main.py" });
+    await flush();
+    await boot(frame());
+    expect(frame().posted[1]).toMatchObject({ t: "test", entry: "main.py" });
+    frame().emit({ t: "test-done", runId: "run-1", results: [] });
+    await result;
+  });
+});
+
 describe("overlapping calls", () => {
   it("posts the second load only after the first call resolves", async () => {
     const { host, frame } = setup();
@@ -422,6 +435,191 @@ describe("TypeScript", () => {
     await vi.dynamicImportSettled();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(frames).toEqual([]);
+  });
+});
+
+describe("runtime bundles", () => {
+  const bundle: RuntimeBundle = { source: "runtime code", assets: { "a.wasm": new ArrayBuffer(4) } };
+  const runtimeMessage = { t: "runtime", runtime: "python", ...bundle };
+  const pythonRun: LabRunRequest = { runtime: "python", files: { "main.py": "code" }, entry: "main.py" };
+  const onlyPython: BundleLoader = (runtime) => Promise.resolve(runtime === "python" ? bundle : undefined);
+  const types = (frame: FakeSandbox) => frame.posted.map((msg) => msg.t);
+
+  it("posts the bundle before load, and only once per frame", async () => {
+    const { host, frame } = setup(onlyPython);
+    const first = host.run(pythonRun);
+    await flush();
+    await boot(frame());
+    expect(frame().posted[0]).toEqual(runtimeMessage);
+    expect(types(frame())).toEqual(["runtime", "load", "run"]);
+    frame().emit(done("run-1"));
+    await first;
+
+    const second = host.run(pythonRun);
+    await flush();
+    expect(types(frame())).toEqual(["runtime", "load", "run", "load", "run"]);
+    frame().emit(done("run-2"));
+    await second;
+  });
+
+  it("posts it again to the frame that replaces a timed-out one", async () => {
+    const { host, frame } = setup(onlyPython);
+    const killed = host.run({ ...pythonRun, timeoutMs: 100 });
+    await flush();
+    await boot(frame());
+    await vi.advanceTimersByTimeAsync(350);
+    await killed;
+
+    const next = host.run(pythonRun);
+    await flush();
+    await boot(frame(1));
+    expect(frame(1).posted[0]).toEqual(runtimeMessage);
+    expect(types(frame(1))).toEqual(["runtime", "load", "run"]);
+    frame(1).emit(done("run-2"));
+    await next;
+  });
+
+  it("posts nothing extra for a runtime without a bundle", async () => {
+    const { host, frame } = setup(onlyPython);
+    const result = host.run(runRequest);
+    await flush();
+    await boot(frame());
+    expect(types(frame())).toEqual(["load", "run"]);
+    frame().emit(done("run-1"));
+    await result;
+  });
+
+  it("posts it once across prepare() and run()", async () => {
+    const { host, frames, frame } = setup(onlyPython);
+    const prepared = host.prepare("python");
+    const result = host.run(pythonRun);
+    await flush();
+    expect(frame().posted).toEqual([]);
+
+    await boot(frame());
+    await prepared;
+    expect(types(frame())).toEqual(["runtime", "load", "run"]);
+    expect(frames).toHaveLength(1);
+    frame().emit(done("run-1"));
+    await result;
+  });
+
+  it("boots a frame in prepare() for a runtime without a bundle, and posts nothing", async () => {
+    const { host, frame } = setup(onlyPython);
+    const prepared = host.prepare("javascript");
+    await flush();
+    await boot(frame());
+
+    await expect(prepared).resolves.toBeUndefined();
+    expect(frame().posted).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives up on a frame that never boots in prepare(), so later calls still run", async () => {
+    const { host, frame } = setup(onlyPython);
+    const prepared = host.prepare("python");
+    const result = host.run(pythonRun);
+    await vi.advanceTimersByTimeAsync(5250);
+
+    await expect(prepared).resolves.toBeUndefined();
+    expect(frame(0).destroyed).toBe(true);
+    await boot(frame(1));
+    expect(types(frame(1))).toEqual(["runtime", "load", "run"]);
+    frame(1).emit(done("run-1"));
+    await result;
+    expect(frame(0).posted).toEqual([]);
+  });
+
+  const offline: BundleLoader = () => Promise.reject(new Error("offline"));
+  const loadError = "could not load the python runtime: offline";
+
+  it("reports a bundle that does not load from run(), without contacting the sandbox", async () => {
+    const { host, frames } = setup(offline);
+    const onOutput = vi.fn();
+
+    await expect(host.run({ ...pythonRun, onOutput })).resolves.toEqual({
+      stdout: "",
+      stderr: `${loadError}\n`,
+      exitOk: false,
+      timedOut: false,
+      durationMs: 0,
+      error: loadError,
+    });
+    expect(onOutput.mock.calls).toEqual([["stderr", `${loadError}\n`]]);
+    expect(frames).toEqual([]);
+  });
+
+  it("fails every test when the bundle does not load", async () => {
+    const { host, frames } = setup(offline);
+
+    await expect(host.test(testRequest)).resolves.toEqual({
+      results: [
+        { testId: "a", passed: false, message: loadError },
+        { testId: "b", passed: false, message: loadError },
+      ],
+      timedOut: false,
+    });
+    expect(frames).toEqual([]);
+  });
+
+  it("resolves prepare() when the bundle does not load", async () => {
+    const { host, frames } = setup(offline);
+
+    await expect(host.prepare("python")).resolves.toBeUndefined();
+    expect(frames).toEqual([]);
+  });
+
+  it.each(["run", "prepare"] as const)("creates no sandbox when disposed while %s() loads a bundle", async (method) => {
+    let finish: () => void = () => {};
+    const { host, frames } = setup(
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            resolve(bundle);
+          };
+        }),
+    );
+    const call: Promise<unknown> = method === "run" ? host.run(pythonRun) : host.prepare("python");
+    const rejected = expect(call).rejects.toThrow("lab host disposed");
+    await flush();
+
+    host.dispose();
+    finish();
+    await rejected;
+    await flush();
+    expect(frames).toEqual([]);
+  });
+
+  it("reports no output when disposed before a bundle fails to load", async () => {
+    let fail: () => void = () => {};
+    const { host } = setup(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = () => {
+            reject(new Error("offline"));
+          };
+        }),
+    );
+    const onOutput = vi.fn();
+    const rejected = expect(host.run({ ...pythonRun, onOutput })).rejects.toThrow("lab host disposed");
+    await flush();
+
+    host.dispose();
+    fail();
+    await rejected;
+    await flush();
+    expect(onOutput).not.toHaveBeenCalled();
+  });
+
+  it("leaves no timer behind when disposed while prepare() waits for the frame", async () => {
+    const { host, frame } = setup(onlyPython);
+    const rejected = expect(host.prepare("python")).rejects.toThrow("lab host disposed");
+    await flush();
+
+    host.dispose();
+    await rejected;
+    expect(frame().destroyed).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

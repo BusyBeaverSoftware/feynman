@@ -93,4 +93,4 @@ function noLabHost(): Promise<never> {
 }
 
 /** For the `GradeContext` of activities that never run a lab. */
-export const stubLabHost: LabRuntimeHost = { run: noLabHost, test: noLabHost, dispose: () => {} };
+export const stubLabHost: LabRuntimeHost = { run: noLabHost, test: noLabHost, prepare: noLabHost, dispose: () => {} };

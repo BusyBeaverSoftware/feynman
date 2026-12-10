@@ -1,5 +1,6 @@
 // The host side of the lab sandbox (spec: Platform & Stack » Lab runtimes and sandboxing): run ids, output
-// collection, timeouts, and replacing a sandbox that stops answering.
+// collection, timeouts, runtime bundles, and replacing a sandbox that stops answering.
+import { loadRuntimeBundle, type BundleLoader, type RuntimeBundle } from "./bundles";
 import { sandboxToHostSchema, type HostToSandbox, type LabRuntime, type LabTest, type SandboxToHost } from "./protocol";
 import { transpileTypeScript } from "./transpile";
 
@@ -42,6 +43,7 @@ export interface LabTestRequest {
   files: Record<string, string>;
   setup?: string;
   tests: LabTest[];
+  entry?: string;
   timeoutMs?: number;
 }
 export interface LabTestResult {
@@ -51,12 +53,14 @@ export interface LabTestResult {
 export interface LabRuntimeHost {
   run(req: LabRunRequest): Promise<LabRunResult>;
   test(req: LabTestRequest): Promise<LabTestResult>;
+  /** Gets a runtime into the sandbox ahead of its first call. A failure is reported by that call, not here. */
+  prepare(runtime: LabRuntime): Promise<void>;
   dispose(): void;
 }
 
 /** One `load` + `run`/`test` round trip with the sandbox. */
 interface Exchange<T> {
-  load: HostToSandbox;
+  load: Extract<HostToSandbox, { t: "load" }>;
   command: (runId: string) => HostToSandbox;
   timeoutMs: number;
   /** Returns the call's result once `msg` completes it. */
@@ -69,8 +73,12 @@ function disposedError(): Error {
   return new Error("lab host disposed");
 }
 
-export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeHost {
+export function createLabRuntimeHost(
+  createSandbox: SandboxFactory,
+  loadBundle: BundleLoader = loadRuntimeBundle,
+): LabRuntimeHost {
   let frame: SandboxFrame | null = null;
+  const frameRuntimes = new Set<LabRuntime>(); // the runtimes whose bundle `frame` has been sent
   let disposed = false;
   let runCount = 0;
   let queue: Promise<unknown> = Promise.resolve();
@@ -80,9 +88,20 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
   function discardFrame(): void {
     frame?.destroy();
     frame = null;
+    frameRuntimes.clear();
   }
 
-  function exchange<T>({ load, command, timeoutMs, receive, expired }: Exchange<T>): Promise<T> {
+  /** Sends `bundle` unless the frame already has it. The buffers are copied, never transferred: they stay cached. */
+  function postBundle(sandbox: SandboxFrame, runtime: LabRuntime, bundle: RuntimeBundle | undefined): void {
+    if (!bundle || frameRuntimes.has(runtime)) return;
+    sandbox.post({ t: "runtime", runtime, ...bundle });
+    frameRuntimes.add(runtime);
+  }
+
+  function exchange<T>(
+    { load, command, timeoutMs, receive, expired }: Exchange<T>,
+    bundle: RuntimeBundle | undefined,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const sandbox = (frame ??= createSandbox());
       runCount += 1;
@@ -115,6 +134,7 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
       sandbox.ready
         .then(() => {
           if (settled) return;
+          postBundle(sandbox, load.runtime, bundle);
           sandbox.post(load);
           sandbox.post(command(runId));
         })
@@ -124,6 +144,41 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
           discardFrame();
           reject(error instanceof Error ? error : new Error(String(error)));
         });
+    });
+  }
+
+  /**
+   * Waits for a frame to be ready and sends it `bundle`. It has a time limit of its own, because the calls queued behind
+   * it do not start theirs until it ends.
+   */
+  function warm(runtime: LabRuntime, bundle: RuntimeBundle | undefined): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const sandbox = (frame ??= createSandbox());
+      let settled = false;
+      const timer = setTimeout(abandon, DEFAULT_RUN_TIMEOUT_MS + KILL_GRACE_MS);
+      function stop(): void {
+        settled = true;
+        stopActive = null;
+        clearTimeout(timer);
+      }
+      function abandon(): void {
+        stop();
+        discardFrame();
+        resolve();
+      }
+      stopActive = stop;
+
+      sandbox.ready.then(
+        () => {
+          if (settled) return;
+          stop();
+          postBundle(sandbox, runtime, bundle);
+          resolve();
+        },
+        () => {
+          if (!settled) abandon();
+        },
+      );
     });
   }
 
@@ -142,8 +197,9 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
   }
 
   /**
-   * Queues one exchange of `code` as the sandbox is to run it: TypeScript is transpiled first, and `rejected` answers
-   * for code that does not parse, without the sandbox. Transpiling inside the queued job keeps the call order.
+   * Queues one exchange of `code` as the sandbox is to run it: TypeScript is transpiled first, then the runtime's bundle
+   * is loaded. `rejected` answers, without the sandbox, for code that does not parse and for a bundle that does not load.
+   * Doing both inside the queued job keeps the call order.
    */
   function enqueueCode<T>(
     runtime: LabRuntime,
@@ -152,11 +208,24 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
     rejected: (error: string) => T,
   ): Promise<T> {
     return enqueue(async () => {
-      if (runtime !== "typescript") return exchange(call(code.files, code.tests));
-      const transpiled = await transpileTypeScript(code.files, code.tests);
+      let { files, tests } = code;
+      if (runtime === "typescript") {
+        const transpiled = await transpileTypeScript(files, tests);
+        if (disposed) throw disposedError();
+        if (!transpiled.ok) return rejected(transpiled.error);
+        ({ files, tests } = transpiled);
+      }
+      let bundle: RuntimeBundle | undefined;
+      try {
+        bundle = await loadBundle(runtime);
+      } catch (error) {
+        if (disposed) throw disposedError();
+        return rejected(
+          `could not load the ${runtime} runtime: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
       if (disposed) throw disposedError(); // or the exchange would create a sandbox nothing destroys
-      if (!transpiled.ok) return rejected(transpiled.error);
-      return exchange(call(transpiled.files, transpiled.tests));
+      return exchange(call(files, tests), bundle);
     });
   }
 
@@ -190,14 +259,14 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
       );
     },
 
-    test({ runtime, files, setup, tests, timeoutMs = DEFAULT_TEST_TIMEOUT_MS }) {
+    test({ runtime, files, setup, tests, entry, timeoutMs = DEFAULT_TEST_TIMEOUT_MS }) {
       const failAll = (message: string) => tests.map(({ testId }) => ({ testId, passed: false, message }));
       return enqueueCode<LabTestResult>(
         runtime,
         { files, tests },
         (code, codeTests) => ({
           load: { t: "load", runtime, files: code, setup },
-          command: (runId) => ({ t: "test", runId, tests: codeTests, timeoutMs }),
+          command: (runId) => ({ t: "test", runId, tests: codeTests, timeoutMs, entry }),
           timeoutMs,
           receive: (msg, runId) =>
             msg.t === "test-done" && msg.runId === runId ? { results: msg.results, timedOut: false } : undefined,
@@ -205,6 +274,19 @@ export function createLabRuntimeHost(createSandbox: SandboxFactory): LabRuntimeH
         }),
         (error) => ({ results: failAll(error), timedOut: false }),
       );
+    },
+
+    prepare(runtime) {
+      return enqueue(async () => {
+        let bundle: RuntimeBundle | undefined;
+        try {
+          bundle = await loadBundle(runtime);
+        } catch {
+          return; // The next call loads it again and reports why it failed.
+        }
+        if (disposed) throw disposedError();
+        await warm(runtime, bundle);
+      });
     },
 
     dispose() {
