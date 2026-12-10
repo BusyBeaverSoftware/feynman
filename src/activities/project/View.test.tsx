@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { stubLayout, typeInto, viewOf } from "../core/codeEditorTestUtils";
 import type { ActivityViewProps } from "../core/types";
 import validFixture from "./fixtures/project.json";
 import { projectPlugin } from "./index";
@@ -8,6 +9,9 @@ import { ProjectView } from "./View";
 
 const content = projectContentSchema.parse(validFixture);
 const empty: ProjectResponse = { deliverables: {} };
+const codeEditor = () => screen.getByRole("textbox", { name: "A script that totals the budget" });
+
+beforeAll(stubLayout);
 
 function view(props: Partial<ActivityViewProps<ProjectContent, ProjectResponse>> = {}) {
   return <ProjectView content={content} response={empty} mode="answering" busy={false} onChange={vi.fn()} {...props} />;
@@ -23,8 +27,7 @@ describe("ProjectView", () => {
       "Check the balance",
     ]);
     expect(screen.getByRole("textbox", { name: "A written budget plan" })).toBeInTheDocument();
-    const code = screen.getByRole("textbox", { name: "A script that totals the budget" });
-    expect(code).toHaveStyle({ fontFamily: "monospace" });
+    expect(codeEditor()).toHaveClass("cm-content");
     expect(screen.getByRole("textbox", { name: "Language" })).toBeInTheDocument();
   });
   it("ticking a milestone does not call onChange", () => {
@@ -39,22 +42,42 @@ describe("ProjectView", () => {
     render(view({ onChange }));
     fireEvent.change(screen.getByRole("textbox", { name: "A written budget plan" }), { target: { value: "Plan" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Language" }), { target: { value: "python" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "A script that totals the budget" }), {
-      target: { value: "x = 1" },
-    });
+    typeInto(codeEditor(), "x = 1");
     expect(onChange).toHaveBeenNthCalledWith(1, { deliverables: { plan: { text: "Plan" } } });
     expect(onChange).toHaveBeenNthCalledWith(2, {
       deliverables: { calc: { code: { language: "python", content: "" } } },
+    });
+    expect(onChange).toHaveBeenNthCalledWith(3, {
+      deliverables: { calc: { code: { language: "", content: "x = 1" } } },
     });
     for (const [next] of onChange.mock.calls as [unknown][]) {
       expect(projectResponseSchema.safeParse(next).success).toBe(true);
     }
   });
+  it("shows the saved code and keeps its language on an edit", () => {
+    const onChange = vi.fn();
+    const response = { deliverables: { calc: { code: { language: "python", content: "x = 1" } } } };
+    render(view({ response, onChange }));
+    expect(viewOf(codeEditor()).state.doc.toString()).toBe("x = 1");
+    typeInto(codeEditor(), "x = 2");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      deliverables: { calc: { code: { language: "python", content: "x = 2" } } },
+    });
+  });
   it("disables inputs while busy or not answering, but not the milestones", () => {
+    const expectDisabled = () => {
+      expect(screen.getByRole("textbox", { name: "A written budget plan" })).toBeDisabled();
+      expect(screen.getByRole("textbox", { name: "Language" })).toBeDisabled();
+      expect(codeEditor()).toHaveAttribute("aria-readonly", "true");
+      expect(codeEditor()).toHaveAttribute("contenteditable", "false");
+      for (const box of screen.getAllByRole("checkbox")) expect(box).toBeEnabled();
+    };
     const { rerender } = render(view({ busy: true }));
-    for (const box of screen.getAllByRole("textbox")) expect(box).toBeDisabled();
+    expectDisabled();
     rerender(view({ mode: "graded" }));
-    for (const box of screen.getAllByRole("textbox")) expect(box).toBeDisabled();
+    expectDisabled();
+    rerender(view());
+    expect(codeEditor()).toHaveAttribute("contenteditable", "true");
   });
   describe("a file deliverable", () => {
     const withFile = { ...content, deliverables: [{ key: "doc", description: "A file", kind: "file" as const }] };
