@@ -6,7 +6,7 @@ depends_on: [ISSUE-033]
 estimate: M
 labels: [hands-on-labs, feature, labs]
 spec_ordinal: 17
-status: todo
+status: done
 github: "#36"
 ---
 
@@ -27,10 +27,10 @@ Python labs run fully offline in Pyodide bundled with the app.
 
 ## Acceptance Criteria
 
-- [ ] A Python lab prints output with the network disconnected
-- [ ] Pyodide is loaded only when the first Python lab opens, and later labs reuse the downloaded files
-- [ ] A failing `assert` test is reported with its message
-- [ ] The `.deb` includes Pyodide and stays under 80 MB
+- [x] A Python lab prints output with the network disconnected
+- [x] Pyodide is loaded only when the first Python lab opens, and later labs reuse the downloaded files
+- [x] A failing `assert` test is reported with its message
+- [x] The `.deb` includes Pyodide and stays under 80 MB
 
 ## Implementation Notes
 
