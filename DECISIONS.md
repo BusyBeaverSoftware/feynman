@@ -438,3 +438,9 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **Escape uses CodeMirror's tab-focus mode** (`EditorView.setTabFocusMode`), through our own `Escape` binding: CodeMirror's built-in one lasts only 2 s and is skipped when Escape collapses a selection. Ours lasts until a key other than Tab is pressed or the editor loses focus.
 - `@lezer/highlight` is a direct dependency, for highlight colours from the theme tokens (DEC-50).
 - Only `Mod-Enter` is removed from CodeMirror's default keymap. `Ctrl+[` and `Ctrl+]` indent inside the editor, so the reader's previous/next lesson shortcuts do not fire from there.
+
+## #160 Pyodide Python runtime (2026-12-10)
+
+- **Lab timeouts exclude runtime start-up** (DEC-51; the issue calls it DEC-50, which #156 had already taken).
+- Every Python run boots a fresh Worker; booting one ahead of time is part 3 of #36.
+- `make lab-security` waits 180 s for the self-test's report instead of 60 s, because each Python case boots Pyodide.
