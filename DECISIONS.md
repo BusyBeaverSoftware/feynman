@@ -444,3 +444,9 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **Lab timeouts exclude runtime start-up** (DEC-51; the issue calls it DEC-50, which #156 had already taken).
 - Every Python run boots a fresh Worker; booting one ahead of time is part 3 of #36.
 - `make lab-security` waits 180 s for the self-test's report instead of 60 s, because each Python case boots Pyodide.
+### #163 code_lab core (2026-12-10)
+
+- **PLACEHOLDER: a starter or reference file is at most 20,000 characters** (`MAX_FILE_CHARS`). The spec gives no limit; this matches the simulation lab's cap on `moduleSource`.
+- **PLACEHOLDER: the style rubric's two criteria are worth 1 point each.** The grader call needs a rubric, but only its `overallFeedback` is used.
+- **The 1..5 files and 2..10 tests are checked in `validateCodeLab`, not the Zod schema**, because the structured-output allow-list only takes `minItems` 0 or 1.
+- **No .deb rebuild or version bump.** The plugin is not registered, so nothing a user sees changed.
