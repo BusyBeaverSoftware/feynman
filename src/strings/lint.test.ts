@@ -2,7 +2,7 @@
 // No UI string literal in src/screens/ (ISSUE-011): the no-restricted-syntax rule in eslint.config.js,
 // run with the project's own config against snippets that stand in for a screen.
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const eslint = new ESLint();
 
@@ -22,6 +22,11 @@ export function Probe() {
 `;
 
 describe("the UI string lint rule", () => {
+  // The first lint builds the type-checked program from cold, which under load can outlast a test's timeout.
+  beforeAll(async () => {
+    await uiStringErrors(screen("return null;"));
+  }, 180_000);
+
   it.each([
     ["JSX text", `return <p>Hello</p>;`],
     ["a string child", `return <p>{"Hello"}</p>;`],
