@@ -445,3 +445,8 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **PLACEHOLDER: the style rubric's two criteria are worth 1 point each.** The grader call needs a rubric, but only its `overallFeedback` is used.
 - **The 1..5 files and 2..10 tests are checked in `validateCodeLab`, not the Zod schema**, because the structured-output allow-list only takes `minItems` 0 or 1.
 - **No .deb rebuild or version bump.** The plugin is not registered, so nothing a user sees changed.
+
+### #164 code_lab View (2026-12-10)
+
+- **The reference solution is shown once any attempt's `rawScore` is at least 0.999, or after 3 graded attempts** (spec: "never shown until after a passing attempt or 3 failed attempts"). It uses `rawScore`, not `score`, so the hint penalty cannot hide it from a learner who passed every test. A retaken assessment card starts with an empty history.
+- **No .deb rebuild or version bump.** The plugin is not registered, so nothing a user sees changed.
