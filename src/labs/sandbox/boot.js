@@ -195,6 +195,7 @@ function start(command, { runtime, files, setup }) {
         send({ t: "run-done", runId, exitOk: false, error: "timeout", durationMs: durationMs() });
       });
     }, command.timeoutMs);
+    worker.onerror = null; // from here on an error is the lab code's, not a failure to start
     // Lab code can post from the Worker too, so only these messages and fields pass, always under this run's id.
     worker.onmessage = ({ data }) => {
       if (data?.t === "stdout" || data?.t === "stderr") {

@@ -304,10 +304,11 @@ describe("boot.js Python", () => {
     expect(sent()).toEqual([]);
   });
 
-  it("ignores a `boot-failed` that lab code posts", () => {
+  it("takes no start-up failure once the code is running, from lab code or from a Worker error", () => {
     const { worker, sent } = running();
     worker(0).emit({ t: "booted" });
     worker(0).emit({ t: "boot-failed", error: "forged" });
+    worker(0).onerror?.({ message: "thrown by the lab" });
     expect(sent()).toEqual([]);
   });
 });
