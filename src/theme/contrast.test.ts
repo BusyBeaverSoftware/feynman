@@ -59,6 +59,7 @@ const BODY_TEXT: readonly Pair[] = [
   ["incorrect", "incorrect-bg"],
   ["incorrect", "bg"], // alerts
   ["incorrect", "surface"],
+  ["partial", "surface"], // strings in the code editor
 ];
 
 /** Large text (headings): 3:1. */
