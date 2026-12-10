@@ -430,8 +430,9 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
     const saved = activities.get(activity.key);
     if (!saved) return <UnknownActivity prompt={activity.prompt} explanation={activity.explanation} />;
     const { row, attempts, draft } = saved;
-    // A retaken card starts in answering mode.
-    const last = take === undefined || take.take === 0 ? attempts.at(-1) : undefined;
+    // A retaken card starts in answering mode, with none of the earlier attempts.
+    const retaken = take !== undefined && take.take > 0;
+    const last = retaken ? undefined : attempts.at(-1);
     // The backend saved the validated activity; the card parses it again with the plugin's schema.
     const content = row.contentJson as ActivityContentBase<string>;
     return (
@@ -439,12 +440,13 @@ function Reader({ courseId, lessonId }: { courseId: string; lessonId: string | u
         activityId={row.id}
         content={content}
         priorAttemptCount={attempts.length + (take?.attemptsThisSession ?? 0)}
+        // resultJson is the GradeResult this app wrote.
+        priorRawScores={retaken ? [] : attempts.map((a) => (a.resultJson as GradeResult).rawScore)}
         lastAttempt={
-          // resultJson is the GradeResult this app wrote.
           last && { response: last.responseJson, result: last.resultJson as GradeResult, hintsUsed: last.hintsUsed }
         }
         // A retaken card starts fresh, as it does for `last`.
-        draft={take === undefined || take.take === 0 ? draft?.responseJson : undefined}
+        draft={retaken ? undefined : draft?.responseJson}
         onSaveDraft={async (response) => {
           await saveDraft(row.id, response);
         }}

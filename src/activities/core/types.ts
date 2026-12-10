@@ -104,6 +104,10 @@ export interface ActivityViewProps<C, R> {
   onChange(next: R): void; // must only be called with a response that passes responseSchema
   /** Opens the backend's file dialog for this activity; `null` when cancelled. Set by ActivityCard when the screen supplies it. */
   pickFile?: () => Promise<{ mediaId: string; name: string } | null>;
+  /** Runs lab code. Set by ActivityCard from its grade context. */
+  labs?: LabRuntimeHost;
+  /** The `rawScore` of every graded attempt so far, oldest first. Set by ActivityCard. */
+  history?: { gradedRawScores: number[] };
 }
 
 /** Props of a plugin's own self-grading area, shown by ActivityCard after Disagree. */
@@ -140,6 +144,8 @@ export interface ActivityPlugin<C extends ActivityContentBase<string>, R> {
   /** Checks that need to run the content's code. Called only on content that `validate` accepts. */
   runtimeValidate?(content: C, env: RuntimeValidationEnv): Promise<ValidationIssue[]>;
   initialResponse(content: C): R;
+  /** The response Try again starts from, given the one just graded; without it, `initialResponse`. */
+  retryResponse?(content: C, last: R): R;
   canSubmit(content: C, response: R): boolean;
   grade(content: C, response: R, hintsUsed: number, ctx: GradeContext): Promise<GradeResult>;
   View: ComponentType<ActivityViewProps<C, R>>;

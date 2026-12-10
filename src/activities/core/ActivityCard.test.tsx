@@ -5,7 +5,7 @@ import { stubLabHost } from "../../labs/testing";
 import { definePlugin, type AnyActivityPlugin } from "../registry";
 import { ActivityCard } from "./ActivityCard";
 import { fixtureContent, fixturePlugin } from "./testFixturePlugin";
-import type { GradeContext, GradeResult, Outcome, SelfGradeSupport } from "./types";
+import type { ActivityViewProps, GradeContext, GradeResult, Outcome, SelfGradeSupport } from "./types";
 
 type Props = ComponentProps<typeof ActivityCard>;
 
@@ -688,5 +688,62 @@ describe("ActivityCard drafts", () => {
 
     expect(answerBox()).toHaveValue("Lyon");
     expect(answerBox()).toBeDisabled();
+  });
+});
+
+describe("ActivityCard and what it gives a View", () => {
+  /** The fixture's View, also keeping the props it was last given. */
+  function spyView() {
+    const seen: { props?: ActivityViewProps<unknown, unknown> } = {};
+    const View = (props: ActivityViewProps<unknown, unknown>) => {
+      seen.props = props;
+      return <plugin.View {...(props as ComponentProps<typeof plugin.View>)} />;
+    };
+    return { seen, spied: { ...plugin, View } };
+  }
+
+  it("passes the grade context's lab host as labs", () => {
+    const { seen, spied } = spyView();
+    renderCard({ resolvePlugin: () => spied });
+
+    expect(seen.props?.labs).toBe(stubLabHost);
+  });
+
+  it("starts the history from priorRawScores and adds each new grade's rawScore", async () => {
+    const { seen, spied } = spyView();
+    renderCard({ resolvePlugin: () => spied, priorAttemptCount: 2, priorRawScores: [0.5, 0] });
+    expect(seen.props?.history).toEqual({ gradedRawScores: [0.5, 0] });
+
+    fireEvent.click(button("Hint (2 left)")); // lowers the score, not the rawScore
+    type("Paris");
+    await click("Check");
+    expect(seen.props?.history).toEqual({ gradedRawScores: [0.5, 0, 1] });
+
+    fireEvent.click(button("Try again"));
+    type("Lyon");
+    await click("Check");
+    expect(seen.props?.history).toEqual({ gradedRawScores: [0.5, 0, 1, 0] });
+  });
+
+  it("has an empty history without priorRawScores, and adds nothing for a failed grade", async () => {
+    const { seen, spied } = spyView();
+    renderCard({ resolvePlugin: () => ({ ...spied, grade: () => Promise.reject(new Error("offline")) }) });
+    type("Paris");
+    await click("Check");
+
+    expect(seen.props?.history).toEqual({ gradedRawScores: [] });
+  });
+
+  it("keeps what retryResponse returns on Try again", async () => {
+    const retryResponse = vi.fn((_content: unknown, last: unknown) => last);
+    renderCard({ resolvePlugin: () => ({ ...plugin, retryResponse }) });
+    type("Lyon");
+    await click("Check");
+
+    fireEvent.click(button("Try again"));
+
+    expect(answerBox()).toHaveValue("Lyon");
+    expect(answerBox()).toBeEnabled();
+    expect(retryResponse).toHaveBeenCalledWith(fixtureContent, { text: "Lyon" });
   });
 });
