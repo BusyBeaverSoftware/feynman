@@ -269,9 +269,10 @@ Labs run entirely in the app, offline, with no Docker and no native process exec
 
 ```ts
 type HostToSandbox =
+  | { t: 'runtime'; runtime: LabRuntime; source?: string; assets?: Record<string, ArrayBuffer> }
   | { t: 'load'; runtime: 'python' | 'javascript' | 'typescript' | 'sql' | 'simulation'; files: Record<string, string>; setup?: string }
   | { t: 'run'; runId: string; entry: string; stdin?: string; timeoutMs: number }
-  | { t: 'test'; runId: string; tests: LabTest[]; timeoutMs: number }
+  | { t: 'test'; runId: string; tests: LabTest[]; timeoutMs: number; entry?: string }
   | { t: 'sim-set'; params: Record<string, number> } | { t: 'sim-step'; ticks: number } | { t: 'sim-check'; checks: SimCheck[] };
 type SandboxToHost =
   | { t: 'ready' } | { t: 'stdout' | 'stderr'; runId: string; chunk: string }
@@ -280,7 +281,7 @@ type SandboxToHost =
   | { t: 'sim-frame'; state: unknown } | { t: 'sim-check-done'; results: { checkId: string; passed: boolean }[] };
 ```
 
-Runtimes: Python 3 via Pyodide (bundled into `runtimes/pyodide/`, about 12 MB, loaded on first Python lab), JavaScript in a Worker inside the sandbox, TypeScript transpiled with `sucrase` then run as JavaScript, SQL via `sql.js`. Each run executes in a fresh Worker; the host kills the Worker on `timeoutMs` (default 5000 ms per run, 10000 ms per test batch) and reports a timeout. Rejected: local Docker (needs a daemon), a remote sandbox service (cost, code leaves the machine), native processes (unsandboxed AI-generated code).
+Runtimes: Python 3 via Pyodide (bundled into `runtimes/pyodide/`, about 12 MB, loaded on first Python lab), JavaScript in a Worker inside the sandbox, TypeScript transpiled with `sucrase` then run as JavaScript, SQL via `sql.js`. The host fetches a runtime's files from `runtimes/<runtime>/` when the first lab of that runtime opens, caches them for the session, and posts them once per sandbox frame. Each run executes in a fresh Worker; the host kills the Worker on `timeoutMs` (default 5000 ms per run, 10000 ms per test batch) and reports a timeout. Rejected: local Docker (needs a daemon), a remote sandbox service (cost, code leaves the machine), native processes (unsandboxed AI-generated code).
 
 ### Secrets, settings and cost metering
 
