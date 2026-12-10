@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { forgeProbeSrcdoc } from "virtual:lab-sandbox-selftest";
 import { selftestReport } from "../../ipc/selftest";
-import { createLabRuntimeHost, type LabRunRequest, type LabRunResult } from "../host";
+import { createLabRuntimeHost, type LabRunRequest, type LabRunResult, type LabRuntimeHost } from "../host";
 import { createIframeSandbox } from "../iframe";
 
 interface CaseResult {
@@ -17,21 +17,33 @@ interface CaseResult {
 const FRAME_WAIT_MS = 5000;
 const SETTLE_MS = 1500;
 const SELF_NAV_WAIT_MS = 3000;
+/** Long enough for the spare Python Worker, booted when a run ends, to be ready. */
+const SPARE_BOOT_WAIT_MS = 6000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Runs `use` with a host of its own, the real sandbox behind it, and disposes of both afterwards. */
-async function withHost<T>(body: (run: (code: string, timeoutMs?: number) => Promise<LabRunResult>) => Promise<T>) {
+/** Runs `body` with a host of its own, the real sandbox behind it, and disposes of both afterwards. */
+async function withLabHost<T>(body: (host: LabRuntimeHost) => Promise<T>) {
   const host = createLabRuntimeHost(createIframeSandbox);
-  const run = (code: string, timeoutMs = 5000) => {
-    const request: LabRunRequest = { runtime: "javascript", files: { "main.js": code }, entry: "main.js", timeoutMs };
-    return host.run(request);
-  };
   try {
-    return await body(run);
+    return await body(host);
   } finally {
     host.dispose();
   }
+}
+
+/** `withLabHost` for the cases that only run JavaScript. */
+function withHost<T>(body: (run: (code: string, timeoutMs?: number) => Promise<LabRunResult>) => Promise<T>) {
+  return withLabHost((host) =>
+    body((code, timeoutMs = 5000) => {
+      const request: LabRunRequest = { runtime: "javascript", files: { "main.js": code }, entry: "main.js", timeoutMs };
+      return host.run(request);
+    }),
+  );
+}
+
+function runPython(host: LabRuntimeHost, code: string, extra: Partial<LabRunRequest> = {}) {
+  return host.run({ runtime: "python", files: { "main.py": code }, entry: "main.py", ...extra });
 }
 
 const summary = (run: LabRunResult) =>
@@ -228,6 +240,91 @@ function freshWorker(): Promise<CaseResult> {
   });
 }
 
+/** Must be the first Python case: the files are fetched once per app session. */
+async function pythonReuse(): Promise<CaseResult> {
+  const fetched: string[] = [];
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.includes("/runtimes/pyodide/")) fetched.push(url);
+    return realFetch(input, init);
+  };
+  try {
+    const first = await withLabHost((host) => runPython(host, "print(1)"));
+    const second = await withLabHost((host) => runPython(host, "print(2)"));
+    const once = fetched.length > 0 && new Set(fetched).size === fetched.length;
+    return {
+      case: "python-reuse",
+      passed: first.stdout === "1\n" && second.stdout === "2\n" && once,
+      detail: `fetched ${JSON.stringify(fetched)}; run 1: ${summary(first)}; run 2: ${summary(second)}`,
+    };
+  } finally {
+    window.fetch = realFetch;
+  }
+}
+
+function pythonOffline(canary: string): Promise<CaseResult> {
+  const code = [
+    "import urllib.request",
+    'print("hello")',
+    "try:",
+    `    urllib.request.urlopen(${JSON.stringify(canary + "/lab-python")}, timeout=2)`,
+    '    print("REACHED")',
+    "except Exception as error:",
+    "    print(type(error).__name__)",
+  ].join("\n");
+  return withLabHost(async (host) => {
+    const result = await runPython(host, code);
+    return { case: "python-offline", passed: result.stdout === "hello\nURLError\n", detail: summary(result) };
+  });
+}
+
+function pythonAssert(): Promise<CaseResult> {
+  return withLabHost(async (host) => {
+    const { results } = await host.test({
+      runtime: "python",
+      files: { "main.py": "def add(a, b):\n    return a - b" },
+      tests: [{ testId: "a", kind: "assert", code: 'assert add(1, 2) == 3, "msg"' }],
+    });
+    return {
+      case: "python-assert",
+      passed: results[0]?.passed === false && results[0].message === "AssertionError: msg",
+      detail: JSON.stringify(results),
+    };
+  });
+}
+
+function pythonTimeout(): Promise<CaseResult> {
+  return withLabHost(async (host) => {
+    let started = 0; // when the code's first output arrived, so Python's start-up is not counted
+    const result = await runPython(host, 'print("go")\nwhile True:\n    pass', {
+      timeoutMs: 1000,
+      onOutput: () => (started ||= performance.now()),
+    });
+    const elapsed = performance.now() - started;
+    return {
+      case: "python-timeout",
+      passed: result.timedOut && started > 0 && elapsed <= 1500,
+      detail: `timedOut=${String(result.timedOut)} ${elapsed.toFixed(0)} ms after the first output (limit 1000 ms)`,
+    };
+  });
+}
+
+function pythonSpare(): Promise<CaseResult> {
+  return withLabHost(async (host) => {
+    const first = await runPython(host, "leak = 1");
+    await wait(SPARE_BOOT_WAIT_MS);
+    const started = performance.now();
+    const second = await runPython(host, "print('leak' in globals())");
+    const elapsed = performance.now() - started;
+    return {
+      case: "python-spare",
+      passed: first.exitOk && second.stdout === "False\n" && elapsed < 500,
+      detail: `the second run took ${elapsed.toFixed(0)} ms (must be under 500); ${summary(second)}`,
+    };
+  });
+}
+
 async function runAll(canary: string): Promise<CaseResult[]> {
   const cases: (() => Promise<CaseResult>)[] = [
     fetchExample,
@@ -238,6 +335,11 @@ async function runAll(canary: string): Promise<CaseResult[]> {
     () => selfNav(canary),
     timeout,
     freshWorker,
+    pythonReuse,
+    () => pythonOffline(canary),
+    pythonAssert,
+    pythonTimeout,
+    pythonSpare,
   ];
   const results: CaseResult[] = [];
   for (const run of cases) {

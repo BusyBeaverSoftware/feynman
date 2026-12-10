@@ -9,7 +9,7 @@
 #   LAB_SECURITY_NO_BUILD=1 scripts/lab-security.sh   # reuse the last debug build
 #
 # Prints one `PASS <criterion>` or `FAIL <criterion>: <why>` line per criterion. Exit 0 only when all pass and the
-# report arrived within 60 s. Needs kwin_wayland, python3 and a Tauri build toolchain.
+# report arrived within 120 s. Needs kwin_wayland, python3 and a Tauri build toolchain.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -102,14 +102,14 @@ echo "$app" > "$out/app.pid"
 trap 'kill "$app" 2>/dev/null; wait "$app" 2>/dev/null' EXIT
 
 # The report is one `FEYNMAN-SELFTEST <json>` line on stdout; the app exits right after printing it.
-for _ in $(seq 1 120); do
+for _ in $(seq 1 240); do
   grep -qs '^FEYNMAN-SELFTEST ' "$out/app.out" && break
   kill -0 "$app" 2>/dev/null || break
   sleep 0.5
 done
 sleep 0.5 # a late request would still be on its way to the canary
 if ! grep -q '^FEYNMAN-SELFTEST ' "$out/app.out"; then
-  echo "FAIL report: no FEYNMAN-SELFTEST line within 60 s (see app.out and app.err)"
+  echo "FAIL report: no FEYNMAN-SELFTEST line within 120 s (see app.out and app.err)"
   exit 1
 fi
 sed -n 's/^FEYNMAN-SELFTEST //p' "$out/app.out" | head -1 > "$out/report.json"
@@ -184,7 +184,21 @@ verdict("a run over timeoutMs is killed and reported as a timeout within 500 ms 
 c = case("fresh-worker")
 verdict("each run starts in a fresh Worker", c["passed"], c["detail"])
 
-extra = sorted(set(cases) - {"fetch-example", "fetch-canary", "control", "ipc-from-worker", "forge-probe", "self-nav", "timeout", "fresh-worker"})
+# 6. Python (Pyodide), under the same sandbox.
+c = case("python-offline")
+verdict("a Python lab prints output and cannot reach the canary",
+        c["passed"] and not hits("/lab-python"), c["detail"] + "; canary saw " + repr(hits("/lab-python")))
+c = case("python-assert")
+verdict("a failing Python assert is reported with its message", c["passed"], c["detail"])
+c = case("python-reuse")
+verdict("Python's runtime files are fetched once and reused", c["passed"], c["detail"])
+c = case("python-timeout")
+verdict("a Python run over timeoutMs is killed and reported as a timeout", c["passed"], c["detail"], c["detail"])
+c = case("python-spare")
+verdict("a second Python run starts in a fresh, pre-booted Worker", c["passed"], c["detail"], c["detail"])
+
+extra = sorted(set(cases) - {"fetch-example", "fetch-canary", "control", "ipc-from-worker", "forge-probe", "self-nav", "timeout", "fresh-worker",
+                             "python-offline", "python-assert", "python-reuse", "python-timeout", "python-spare"})
 verdict("the self-test ran only the expected cases", not extra, "unexpected cases: " + repr(extra))
 
 print("LAB-SECURITY: " + ("pass" if fails == 0 else "fail (" + str(fails) + ")"))
