@@ -1,0 +1,55 @@
+// Prototype of the proposed SQL lab stdout format, run against sql.js in Node. Usage: node format_proto.cjs <dist dir>
+const path = require("path");
+const initSqlJs = require(path.join(process.argv[2], "sql-wasm.js"));
+
+function cell(v) {
+  if (v === null) return "NULL";
+  if (v instanceof Uint8Array) return "X'" + Array.from(v, (b) => b.toString(16).padStart(2, "0").toUpperCase()).join("") + "'";
+  return String(v);
+}
+
+function runSql(SQL, setup, sql) {
+  let out = "", err = "";
+  const db = new SQL.Database();
+  try {
+    try { db.exec(setup); } catch (e) { err += "Error in sqlSetup: " + e.message + "\n"; return { out, err, ok: false }; }
+    let first = true;
+    for (const stmt of db.iterateStatements(sql)) {
+      try {
+        const cols = stmt.getColumnNames();
+        if (cols.length === 0) { while (stmt.step()); continue; }
+        out += (first ? "" : "\n") + cols.join("|") + "\n";
+        first = false;
+        while (stmt.step()) out += stmt.get().map(cell).join("|") + "\n";
+      } finally { stmt.free(); }
+    }
+    return { out, err, ok: true };
+  } catch (e) {
+    err += "Error: " + e.message + "\n";
+    return { out, err, ok: false };
+  } finally { db.close(); }
+}
+
+initSqlJs().then((SQL) => {
+  const setup = "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT NOT NULL, score REAL, b BLOB);" +
+    "INSERT INTO t VALUES (1,'Ada',9.5,NULL),(2,'Grace',NULL,x'00ff'),(3,'Linus',7,NULL);";
+  const cases = {
+    select: "SELECT id, name, score FROM t ORDER BY id;",
+    zeroRows: "SELECT id, name FROM t WHERE 0;",
+    multi: "INSERT INTO t(name) VALUES ('Bob');\nSELECT count(*) AS n FROM t;\n-- trailing comment\nSELECT name FROM t WHERE id = 4;  \n  -- end",
+    blobAndReal: "SELECT b, score, 1.0, 2.50, 1e300*10, 0.1+0.2, 'a|b' FROM t WHERE id = 2;",
+    syntaxErrorAfterOutput: "SELECT 1 AS one; SELEC 2; SELECT 3;",
+    missingTable: "SELECT * FROM nope;",
+    constraint: "INSERT INTO t(id) VALUES (9);",
+    emptyEntry: "  -- only a comment\n",
+    pragma: "PRAGMA table_info(t);",
+    badSetup: null,
+  };
+  for (const [name, sql] of Object.entries(cases)) {
+    const r = name === "badSetup" ? runSql(SQL, "CREATE TABLE x(", "SELECT 1;") : runSql(SQL, setup, sql);
+    console.log("### " + name + " ok=" + r.ok + "\n--stdout--\n" + r.out + "--stderr--\n" + r.err);
+  }
+  // fresh database each run: mutate, then rerun
+  runSql(SQL, setup, "DELETE FROM t;");
+  console.log("### freshAfterDelete\n" + runSql(SQL, setup, "SELECT count(*) AS n FROM t;").out);
+});
