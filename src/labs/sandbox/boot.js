@@ -3,7 +3,7 @@
 // Stack » Lab runtimes and sandboxing). The script's exact bytes are hashed into the CSP at build time, and it must
 // never contain a closing script tag. It runs no lab code itself: every run or test gets a fresh Worker built from the
 // runtime's source, and so does every simulation load.
-/* global javascriptWorker, simulationWorker */
+/* global javascriptWorker, pythonWorker, simulationWorker */
 
 /** @typedef {import("../protocol").HostToSandbox} HostToSandbox */
 /** @typedef {import("../protocol").SandboxToHost} SandboxToHost */
@@ -13,7 +13,10 @@
 /** @typedef {Extract<HostToSandbox, { t: "sim-set" | "sim-step" | "sim-check" }>} SimCommand */
 
 /** @type {Partial<Record<Load["runtime"], () => void>>} */
-const runtimes = { javascript: javascriptWorker, typescript: javascriptWorker };
+const runtimes = { javascript: javascriptWorker, typescript: javascriptWorker, python: pythonWorker };
+
+/** How long Python may take to start. It must equal `RUNTIME_START_ALLOWANCE_MS.python` in host.ts; a test checks. */
+const PYTHON_START_TIMEOUT_MS = 15000;
 
 /**
  * The runtime bundles the host has sent this frame.
@@ -41,10 +44,25 @@ function send(msg, transfer) {
 /**
  * A fresh Worker running `source`, and the Blob URL to revoke when it ends.
  * @param {() => void} source
+ * @param {WorkerOptions} [options]
  */
-function spawn(source) {
+function spawn(source, options) {
   const url = URL.createObjectURL(new Blob([`(${source.toString()})();`], { type: "text/javascript" }));
-  return { url, worker: new Worker(url) };
+  return { url, worker: new Worker(url, options) };
+}
+
+/**
+ * Answers a command that never reached lab code.
+ * @param {Command} command
+ * @param {string} message
+ */
+function fail(command, message) {
+  const { runId } = command;
+  if (command.t === "run") send({ t: "run-done", runId, exitOk: false, error: message, durationMs: 0 });
+  else {
+    const results = command.tests.map(({ testId }) => ({ testId, passed: false, message }));
+    send({ t: "test-done", runId, results });
+  }
 }
 
 /** @param {Load} load */
@@ -85,42 +103,73 @@ function start(command, { runtime, files, setup }) {
   const { runId } = command;
   const source = Object.hasOwn(runtimes, runtime) ? runtimes[runtime] : undefined;
   if (!source) {
-    const message = `runtime "${runtime}" is not available`;
-    if (command.t === "run") send({ t: "run-done", runId, exitOk: false, error: message, durationMs: 0 });
-    else {
-      const results = command.tests.map(({ testId }) => ({ testId, passed: false, message }));
-      send({ t: "test-done", runId, results });
-    }
+    fail(command, `runtime "${runtime}" is not available`);
+    return;
+  }
+  const isPython = runtime === "python";
+  const bundle = bundles.get(runtime);
+  if (isPython && !bundle) {
+    fail(command, `runtime "${runtime}" is not loaded`);
     return;
   }
 
-  const { url, worker } = spawn(source);
-  const startedAt = performance.now();
-  const durationMs = () => performance.now() - startedAt;
-  const timer = setTimeout(() => {
-    stopRun();
-    send({ t: "run-done", runId, exitOk: false, error: "timeout", durationMs: durationMs() });
-  }, command.timeoutMs);
+  // Pyodide needs a module Worker.
+  const { url, worker } = spawn(source, isPython ? { type: "module" } : undefined);
+  let timer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
   stopRun = () => {
     clearTimeout(timer);
     worker.onmessage = null;
+    worker.onerror = null;
     worker.terminate();
     URL.revokeObjectURL(url);
     stopRun = () => {};
   };
-  // Lab code can post from the Worker too, so only these messages and fields pass, always under this run's id.
-  worker.onmessage = ({ data }) => {
-    if (data?.t === "stdout" || data?.t === "stderr") {
-      send({ t: data.t, runId, chunk: data.chunk });
-    } else if (data?.t === "run-done") {
+  /** Hands the code to the Worker. `timeoutMs` and `durationMs` count from here. */
+  const execute = () => {
+    clearTimeout(timer);
+    const startedAt = performance.now();
+    const durationMs = () => performance.now() - startedAt;
+    timer = setTimeout(() => {
       stopRun();
-      send({ t: "run-done", runId, exitOk: data.exitOk, error: data.error, durationMs: durationMs() });
-    } else if (data?.t === "test-done") {
-      stopRun();
-      send({ t: "test-done", runId, results: data.results });
-    }
+      send({ t: "run-done", runId, exitOk: false, error: "timeout", durationMs: durationMs() });
+    }, command.timeoutMs);
+    worker.onerror = null; // from here on an error is the lab code's, not a failure to start
+    // Lab code can post from the Worker too, so only these messages and fields pass, always under this run's id.
+    worker.onmessage = ({ data }) => {
+      if (data?.t === "stdout" || data?.t === "stderr") {
+        send({ t: data.t, runId, chunk: data.chunk });
+      } else if (data?.t === "run-done") {
+        stopRun();
+        send({ t: "run-done", runId, exitOk: data.exitOk, error: data.error, durationMs: durationMs() });
+      } else if (data?.t === "test-done") {
+        stopRun();
+        send({ t: "test-done", runId, results: data.results });
+      }
+    };
+    worker.postMessage({ command, files, setup });
   };
-  worker.postMessage({ command, files, setup });
+
+  if (!isPython) {
+    execute();
+    return;
+  }
+  // Python boots from its files first, under a time limit of its own.
+  /** @param {string} [reason] */
+  const startFailed = (reason) => {
+    stopRun();
+    fail(command, `the Python runtime did not start${reason ? `: ${reason}` : ""}`);
+  };
+  timer = setTimeout(() => {
+    startFailed();
+  }, PYTHON_START_TIMEOUT_MS);
+  worker.onmessage = ({ data }) => {
+    if (data?.t === "booted") execute();
+    else if (data?.t === "boot-failed") startFailed(String(data.error));
+  };
+  worker.onerror = (event) => {
+    startFailed(event.message);
+  };
+  worker.postMessage({ t: "boot", assets: bundle?.assets });
 }
 
 addEventListener("message", (event) => {

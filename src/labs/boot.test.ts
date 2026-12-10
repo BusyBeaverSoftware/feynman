@@ -1,7 +1,8 @@
 // @vitest-environment node
 // boot.js's handling of the host's messages: the whole inline script, with a fake Worker and parent window.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readSandboxScript } from "../../scripts/vite-plugin-lab-sandbox";
+import { RUNTIME_START_ALLOWANCE_MS } from "./host";
 import type { HostToSandbox } from "./protocol";
 
 class FakeBitmap {
@@ -14,8 +15,16 @@ function boot() {
     readonly received: unknown[] = [];
     terminated = false;
     onmessage: ((event: { data: unknown }) => void) | null = null;
-    constructor() {
+    onerror: ((event: { message: string }) => void) | null = null;
+    constructor(
+      _url: string,
+      readonly options?: WorkerOptions,
+    ) {
       workers.push(this);
+    }
+    /** What the Worker posts to the frame. */
+    emit(data: unknown): void {
+      this.onmessage?.({ data });
     }
     postMessage(msg: unknown): void {
       this.received.push(msg);
@@ -30,7 +39,7 @@ function boot() {
     listener = added;
   };
   const url = { createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() };
-  // The added `return` hands the test the script's stored bundles, which nothing reads yet.
+  // The added `return` hands the test the script's stored bundles.
   const body = `${readSandboxScript()}\nreturn bundles;`;
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- evaluating the sandbox script is the point
   const script = new Function("parent", "addEventListener", "Worker", "URL", "ImageBitmap", body) as (
@@ -41,6 +50,12 @@ function boot() {
 
   return {
     workers,
+    worker: (index: number): FakeWorker => {
+      const found = workers[index];
+      if (!found) throw new Error(`no Worker ${String(index)}`);
+      return found;
+    },
+    sent: () => parent.postMessage.mock.calls.map(([msg]) => msg),
     parent,
     url,
     bundles,
@@ -117,6 +132,130 @@ describe("boot.js simulations", () => {
     const { workers, send } = boot();
     send(step);
     expect(workers).toEqual([]);
+  });
+});
+
+describe("boot.js Python", () => {
+  const assets = { "pyodide.asm.wasm": new ArrayBuffer(1) };
+  const runtime: HostToSandbox = { t: "runtime", runtime: "python", assets };
+  const load: HostToSandbox = { t: "load", runtime: "python", files: { "main.py": "print(1)" } };
+  const test: HostToSandbox = {
+    t: "test",
+    runId: "r",
+    tests: [{ testId: "a", kind: "assert", code: "assert True" }],
+    timeoutMs: 1000,
+  };
+  const bootMessage = { t: "boot", assets };
+  const command = { command: run, files: { "main.py": "print(1)" }, setup: undefined };
+  const allowance = RUNTIME_START_ALLOWANCE_MS.python ?? 0;
+  const notStarted = "the Python runtime did not start";
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A sandbox that has been sent the runtime, a load and a command. */
+  function running(msg: HostToSandbox = run) {
+    const sandbox = boot();
+    sandbox.send(runtime);
+    sandbox.send(load);
+    sandbox.send(msg);
+    return sandbox;
+  }
+
+  it("says the runtime is not loaded when it has no files, without starting a Worker", () => {
+    const { workers, send, sent } = boot();
+    send(load);
+    send(run);
+    expect(workers).toEqual([]);
+    expect(sent()).toEqual([
+      { t: "run-done", runId: "r", exitOk: false, error: 'runtime "python" is not loaded', durationMs: 0 },
+    ]);
+  });
+
+  it("boots a module Worker from the files, and hands over the code only once it has booted", () => {
+    const { workers, worker, sent } = running();
+    expect(workers).toHaveLength(1);
+    expect(worker(0).options).toEqual({ type: "module" });
+    expect(worker(0).received).toEqual([bootMessage]);
+    // Nothing the Worker says before `booted` is passed on.
+    worker(0).emit({ t: "stdout", chunk: "early" });
+    expect(sent()).toEqual([]);
+
+    worker(0).emit({ t: "booted" });
+    expect(worker(0).received).toEqual([bootMessage, command]);
+  });
+
+  it("starts JavaScript in a classic Worker, with no handshake", () => {
+    const { worker, send } = boot();
+    send(javascriptLoad);
+    send(run);
+    expect(worker(0).options).toBeUndefined();
+    expect(worker(0).received).toEqual([{ command: run, files: {}, setup: undefined }]);
+  });
+
+  it("boots a fresh Worker for every run", () => {
+    const { workers, worker, send } = running();
+    worker(0).emit({ t: "booted" });
+    worker(0).emit({ t: "run-done", exitOk: true });
+    expect(worker(0).terminated).toBe(true);
+    expect(workers).toHaveLength(1);
+
+    send(run);
+    expect(workers).toHaveLength(2);
+    expect(worker(1).received).toEqual([bootMessage]);
+  });
+
+  it("counts timeoutMs and durationMs from `booted`, not from when the Worker started", () => {
+    const { worker, sent } = running();
+    vi.advanceTimersByTime(3000);
+    worker(0).emit({ t: "booted" });
+    vi.advanceTimersByTime(999);
+    expect(sent()).toEqual([]);
+    vi.advanceTimersByTime(1);
+
+    expect(sent()).toEqual([{ t: "run-done", runId: "r", exitOk: false, error: "timeout", durationMs: 1000 }]);
+    expect(worker(0).terminated).toBe(true);
+  });
+
+  it("gives Python as long to start as the host allows for it, and does not call that a timeout", () => {
+    const { worker, sent } = running();
+    vi.advanceTimersByTime(allowance - 1);
+    expect(sent()).toEqual([]);
+    vi.advanceTimersByTime(1);
+
+    expect(sent()).toEqual([{ t: "run-done", runId: "r", exitOk: false, error: notStarted, durationMs: 0 }]);
+    expect(worker(0).terminated).toBe(true);
+  });
+
+  it("reports why Python did not start, from `boot-failed` or from a Worker error", () => {
+    const failed = { t: "run-done", runId: "r", exitOk: false, error: `${notStarted}: no wasm`, durationMs: 0 };
+    const posted = running();
+    posted.worker(0).emit({ t: "boot-failed", error: "no wasm" });
+    expect(posted.sent()).toEqual([failed]);
+
+    const threw = running();
+    threw.worker(0).onerror?.({ message: "no wasm" });
+    expect(threw.sent()).toEqual([failed]);
+  });
+
+  it("fails every test when Python does not start", () => {
+    const { sent } = running(test);
+    vi.advanceTimersByTime(allowance);
+    expect(sent()).toEqual([
+      { t: "test-done", runId: "r", results: [{ testId: "a", passed: false, message: notStarted }] },
+    ]);
+  });
+
+  it("takes no start-up failure once the code is running", () => {
+    const { worker, sent } = running();
+    worker(0).emit({ t: "booted" });
+    worker(0).emit({ t: "boot-failed", error: "forged" });
+    worker(0).onerror?.({ message: "thrown by the lab" });
+    expect(sent()).toEqual([]);
   });
 });
 
