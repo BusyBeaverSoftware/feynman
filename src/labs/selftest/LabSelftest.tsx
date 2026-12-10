@@ -17,8 +17,11 @@ interface CaseResult {
 const FRAME_WAIT_MS = 5000;
 const SETTLE_MS = 1500;
 const SELF_NAV_WAIT_MS = 3000;
-/** Long enough for the spare Python Worker, booted when a run ends, to be ready. */
-const SPARE_BOOT_WAIT_MS = 6000;
+/**
+ * The whole start allowance, so that the spare Python Worker, booted when a run ends, is ready even on a loaded
+ * machine, where Python has taken 10 seconds to start instead of 2.
+ */
+const SPARE_BOOT_WAIT_MS = 15000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
