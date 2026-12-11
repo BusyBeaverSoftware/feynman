@@ -246,6 +246,26 @@
             "properties": {
               "kind": {
                 "type": "string",
+                "const": "illustration"
+              },
+              "svg": {
+                "type": "string"
+              },
+              "alt": {
+                "type": "string"
+              },
+              "caption": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "svg", "alt", "caption"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
                 "const": "activity"
               },
               "activity": {

@@ -5,6 +5,7 @@ import type { ActivityContentBase, DepthLevel } from "../activities/core/types";
 import { ACTIVITY_PLUGINS } from "../activities/registry";
 import { countWords, DEPTH_LEVELS } from "../depth/levels";
 import { chartSchema } from "./chart";
+import { svgIssues } from "./svg";
 
 const MAX_SUMMARY_WORDS = 100;
 const MAX_PLAN_SUMMARY_WORDS = 80;
@@ -48,14 +49,30 @@ function activitySchema(depth: DepthLevel): z.ZodType<ActivityContentBase<string
  * depth 2, so the request schema leaves activities open and the app checks them after decoding (DECISIONS.md:
  * "Activities are sent as JSON strings").
  */
-export const ENCODED_CHART_DESCRIPTION =
-  "The chart: a JSON object with the chart fields listed in the instructions, encoded as a string.";
-
 export const ENCODED_ACTIVITY_DESCRIPTION =
   "One activity: a JSON object of one of the listed activity types, with exactly that type's fields, encoded as a string.";
 
-/** The blocks a lesson may have; `activity` is the schema of one activity, `chart` of a chart's data. */
-function blockSchema<A extends z.ZodTypeAny, C extends z.ZodTypeAny>(activity: A, chart: C) {
+/** A chart is sent the same way, which keeps the request schema small. */
+export const ENCODED_CHART_DESCRIPTION =
+  "The chart: a JSON object with the chart fields listed in the instructions, encoded as a string.";
+
+export const SVG_DESCRIPTION =
+  "One self-contained SVG document, following the rules for drawn illustrations in the instructions.";
+
+/** An illustration's SVG, checked by `svgIssues`. */
+const drawingSchema = z.string().superRefine((svg, ctx) => {
+  for (const { message } of svgIssues(svg)) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+});
+
+/**
+ * The blocks a lesson may have; `activity` is the schema of one activity, `chart` of a chart's data and `drawing` of
+ * an illustration's SVG.
+ */
+function blockSchema<A extends z.ZodTypeAny, C extends z.ZodTypeAny, D extends z.ZodTypeAny>(
+  activity: A,
+  chart: C,
+  drawing: D,
+) {
   return z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("text"), markdown: z.string(), narrate: z.boolean() }),
     z.object({ kind: z.literal("diagram"), mermaid: z.string(), caption: z.string() }),
@@ -73,6 +90,7 @@ function blockSchema<A extends z.ZodTypeAny, C extends z.ZodTypeAny>(activity: A
       answer: z.string(),
     }),
     z.object({ kind: z.literal("chart"), chart, caption: z.string() }),
+    z.object({ kind: z.literal("illustration"), svg: drawing, alt: z.string(), caption: z.string() }),
     z.object({ kind: z.literal("activity"), activity }),
     z.object({
       kind: z.literal("assessment"),
@@ -88,7 +106,7 @@ export function lessonSchemaForDepth(depth: DepthLevel) {
     title: z.string(),
     summary: summarySchema(MAX_SUMMARY_WORDS),
     objectives: z.array(objectiveSchema),
-    blocks: z.array(blockSchema(activitySchema(depth), chartSchema)),
+    blocks: z.array(blockSchema(activitySchema(depth), chartSchema, drawingSchema)),
   });
 }
 
@@ -102,7 +120,11 @@ export function lessonRequestSchema() {
     summary: summarySchema(MAX_SUMMARY_WORDS),
     objectives: z.array(objectiveSchema),
     blocks: z.array(
-      blockSchema(z.string().describe(ENCODED_ACTIVITY_DESCRIPTION), z.string().describe(ENCODED_CHART_DESCRIPTION)),
+      blockSchema(
+        z.string().describe(ENCODED_ACTIVITY_DESCRIPTION),
+        z.string().describe(ENCODED_CHART_DESCRIPTION),
+        z.string().describe(SVG_DESCRIPTION),
+      ),
     ),
   });
 }
