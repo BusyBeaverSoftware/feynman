@@ -281,7 +281,19 @@ type SandboxToHost =
   | { t: 'sim-frame'; state: unknown } | { t: 'sim-check-done'; results: { checkId: string; passed: boolean }[] };
 ```
 
-Runtimes: Python 3 via Pyodide (bundled into `runtimes/pyodide/`, about 12 MB, loaded on first Python lab), JavaScript in a Worker inside the sandbox, TypeScript transpiled with `sucrase` then run as JavaScript, SQL via `sql.js`. The host fetches a runtime's files from `runtimes/<runtime>/` when the first lab of that runtime opens, caches them for the session, and posts them once per sandbox frame. Each run executes in a fresh Worker; the host kills the Worker on `timeoutMs` (default 5000 ms per run, 10000 ms per test batch) and reports a timeout. Rejected: local Docker (needs a daemon), a remote sandbox service (cost, code leaves the machine), native processes (unsandboxed AI-generated code).
+Runtimes: Python 3 via Pyodide (bundled into `runtimes/pyodide/`, about 13.5 MB, loaded on first Python lab), JavaScript in a Worker inside the sandbox, TypeScript transpiled with `sucrase` then run as JavaScript, SQL via `sql.js`. The host fetches a runtime's files from `runtimes/<dir>/` (`pyodide` for Python) when the first lab of that runtime opens, caches them for the session, and posts them once per sandbox frame. Each run executes in a fresh Worker; the host kills the Worker on `timeoutMs` (default 5000 ms per run, 10000 ms per test batch) and reports a timeout. `timeoutMs` counts only the lab's code: Python's start-up in its fresh Worker is limited separately to 15 s, and a Python Worker that does not start in that time is reported as `the Python runtime did not start`, not as a timeout (DEC-51). Nothing is installed at run time: Python has its standard library only.
+
+Python labs behave as follows:
+
+- The lab's files are in `/home/pyodide/lab/`, the working directory and first on `sys.path`.
+- `stdin` is the text given with the run or test, so `input()` raises `EOFError` when it runs out.
+- A run executes the entry file as `__main__`. `sys.exit()` with no code or 0 is success. An uncaught exception prints a traceback of the lab's own frames to stderr, and `error` is `<ExceptionType>: <message>`.
+- A `stdout` test runs the entry as `__main__` and compares the output, ignoring trailing whitespace.
+- An `assert` test runs the entry under its module name (`main` for `main.py`), so an `if __name__ == "__main__":` block does not run, then runs the test's code in that namespace. A failure is reported as `<ExceptionType>: <message>`, or the type alone when there is no message; calling `sys.exit()` fails it.
+- Each test starts from freshly written files, fresh globals and no previously imported lab modules.
+- `entry` names the file under test; without it, the lab must have exactly one `.py` file.
+
+Rejected: local Docker (needs a daemon), a remote sandbox service (cost, code leaves the machine), native processes (unsandboxed AI-generated code).
 
 ### Secrets, settings and cost metering
 
@@ -763,6 +775,7 @@ Worth having, designed for but not in v1; each fits the base contract without ch
 | DEC-48 | A `remedial` lesson takes the next `lesson_index` in its module and the rows after it shift up by one; the plan is addressed by rank among `planned` rows (`plan_position`); dismissals and remedial requests get their own tables | A fractional or negative `lesson_index` for remedial rows; a separate list of remedial lessons; dismissals in `settings` | agent-decided | Scope & Budget » Assessments, mastery and adaptive suggestions; Platform & Stack » Local data store |
 | DEC-49 | A `remedial` lesson is read and validated with the depth-3 schema and its own limits (`REMEDIAL_LEVEL`: 600–1,200 words, 3–5 inline activities, no assessment, lab or video) in every course; the backend names it with `profile: "remedial"` on `gen://validate`; depth 4 has `adaptive` on, as the text says | A new depth value for remedial lessons; the course's own depth limits; adaptive for depth 5 only | agent-decided | Scope & Budget » Depth levels; Assessments, mastery and adaptive suggestions |
 | DEC-50 | `@lezer/highlight` is a direct dependency, so the code editor's highlight colours come from the theme tokens | CodeMirror's default highlight style (light-theme colours only, unreadable in dark); a second packaged theme | agent-decided | Platform & Stack » Process architecture and repository layout |
+| DEC-51 | Lab timeouts exclude runtime start-up, which has its own 15 s limit | Counting start-up in `timeoutMs` (a slow machine would time out correct code); a larger per-run budget for Python (also lets an endless loop run longer) | agent-decided | Platform & Stack » Lab runtimes and sandboxing |
 
 ## Risks
 

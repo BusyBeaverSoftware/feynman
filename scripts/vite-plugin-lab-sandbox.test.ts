@@ -54,8 +54,9 @@ describe("the sandbox sources", () => {
   });
 
   it("are joined in order, with boot.js last, into the inline script", () => {
-    expect(SANDBOX_SCRIPTS).toEqual(["javascript-worker.js", "simulation-worker.js", "boot.js"]);
-    expect(boot).toBe(`${read("javascript-worker.js")}\n${read("simulation-worker.js")}\n${read("boot.js")}`);
+    const names = ["javascript-worker.js", "python-worker.js", "simulation-worker.js", "boot.js"];
+    expect(SANDBOX_SCRIPTS).toEqual(names);
+    expect(boot).toBe(names.map(read).join("\n"));
   });
 
   it("are what `virtual:lab-sandbox` serves", () => {
