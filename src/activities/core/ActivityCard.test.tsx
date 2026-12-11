@@ -5,7 +5,7 @@ import { stubLabHost } from "../../labs/testing";
 import { definePlugin, type AnyActivityPlugin } from "../registry";
 import { ActivityCard } from "./ActivityCard";
 import { fixtureContent, fixturePlugin } from "./testFixturePlugin";
-import type { GradeContext, GradeResult, Outcome, SelfGradeSupport } from "./types";
+import type { ActivityViewProps, GradeContext, GradeResult, Outcome, SelfGradeSupport } from "./types";
 
 type Props = ComponentProps<typeof ActivityCard>;
 
@@ -688,5 +688,62 @@ describe("ActivityCard drafts", () => {
 
     expect(answerBox()).toHaveValue("Lyon");
     expect(answerBox()).toBeDisabled();
+  });
+});
+
+describe("ActivityCard lab props", () => {
+  /** The fixture plugin with a View that records what the card passes it. */
+  function spyingPlugin(overrides: Partial<AnyActivityPlugin> = {}) {
+    const seen: ActivityViewProps<unknown, unknown>[] = [];
+    const View: AnyActivityPlugin["View"] = (props) => {
+      seen.push(props);
+      return <plugin.View {...props} />;
+    };
+    const spying: AnyActivityPlugin = { ...plugin, ...overrides, View };
+    return { resolvePlugin: () => spying, latest: () => seen.at(-1) };
+  }
+
+  it("passes the grade context's lab host to the View", () => {
+    const { resolvePlugin, latest } = spyingPlugin();
+    renderCard({ resolvePlugin });
+
+    expect(latest()?.labs).toBe(gradeContext.labs);
+  });
+
+  it("starts the history from the prior scores and adds each new rawScore", async () => {
+    const { resolvePlugin, latest } = spyingPlugin();
+    renderCard({ resolvePlugin, priorRawScores: [0.5, 0.2] });
+    expect(latest()?.history).toEqual({ gradedRawScores: [0.5, 0.2] });
+
+    fireEvent.click(button("Hint (2 left)")); // lowers score, not rawScore
+    type("Paris");
+    await click("Check");
+    expect(latest()?.history).toEqual({ gradedRawScores: [0.5, 0.2, 1] });
+
+    fireEvent.click(button("Try again"));
+    type("Lyon");
+    await click("Check");
+    expect(latest()?.history).toEqual({ gradedRawScores: [0.5, 0.2, 1, 0] });
+  });
+
+  it("starts the history empty without prior scores", () => {
+    const { resolvePlugin, latest } = spyingPlugin();
+    renderCard({ resolvePlugin });
+
+    expect(latest()?.history).toEqual({ gradedRawScores: [] });
+  });
+
+  it("starts the next attempt from retryResponse when the plugin has one", async () => {
+    const retryResponse = vi.fn((_content: unknown, last: unknown) => last);
+    const { resolvePlugin } = spyingPlugin({ retryResponse });
+    renderCard({ resolvePlugin });
+    type("Lyon");
+    await click("Check");
+
+    fireEvent.click(button("Try again"));
+
+    expect(retryResponse).toHaveBeenCalledWith(fixtureContent, { text: "Lyon" });
+    expect(answerBox()).toHaveValue("Lyon");
+    expect(answerBox()).toBeEnabled();
   });
 });

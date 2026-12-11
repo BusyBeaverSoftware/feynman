@@ -13,6 +13,8 @@ interface ActivityCardProps {
   activityId: string;
   content: ActivityContentBase<string>; // as stored; validated by the plugin's contentSchema
   priorAttemptCount: number; // 0 for a fresh activity
+  /** The `rawScore` of each saved attempt, oldest first. */
+  priorRawScores?: number[];
   /** The latest saved attempt: the card opens graded with it, unless its response no longer parses. */
   lastAttempt?: { response: unknown; result: GradeResult; hintsUsed: number };
   gradeContext: GradeContext;
@@ -74,6 +76,7 @@ function PluginCard(props: PluginCardProps) {
   // A restored card shows the last of the prior attempts; otherwise this is the next one.
   const [attemptNumber, setAttemptNumber] = useState(props.priorAttemptCount + (restored && !restoredDraft ? 0 : 1));
   const [busy, setBusy] = useState(false);
+  const [gradedRawScores, setGradedRawScores] = useState(() => props.priorRawScores ?? []);
   const [result, setResult] = useState<GradeResult | undefined>(restoredDraft ? undefined : restored?.result);
   // Hints can still be revealed after grading; a self-grade is penalised only for those used before it.
   const [gradedHints, setGradedHints] = useState(restoredDraft ? 0 : (restored?.hintsUsed ?? 0));
@@ -106,6 +109,7 @@ function PluginCard(props: PluginCardProps) {
       setBusy(false);
     }
     setResult(graded);
+    setGradedRawScores((previous) => [...previous, graded.rawScore]);
     setGradedHints(hintsRevealed);
     await props.onAttempt(
       {
@@ -153,7 +157,7 @@ function PluginCard(props: PluginCardProps) {
   }
 
   function tryAgain() {
-    setResponse(plugin.initialResponse(content));
+    setResponse(plugin.retryResponse?.(content, response) ?? plugin.initialResponse(content));
     setConfidence(undefined);
     setResult(undefined);
     setDraftStatus(undefined);
@@ -206,6 +210,8 @@ function PluginCard(props: PluginCardProps) {
         busy={busy}
         result={result}
         pickFile={props.pickFile}
+        labs={props.gradeContext.labs}
+        history={{ gradedRawScores }}
         onChange={(next) => {
           setResponse(next);
           setDraftStatus(undefined); // the saved draft no longer matches what is shown
