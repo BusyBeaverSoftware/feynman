@@ -927,14 +927,14 @@ mod tests {
                 PLAN_D4,
                 D4,
                 include_str!("../../../schemas/course-plan.d4.json"),
-                include_str!("../../../schemas/lesson.d4.json"),
+                include_str!("../../../schemas/lesson.request.json"),
             ),
             (
                 5,
                 PLAN_D5,
                 D5,
                 include_str!("../../../schemas/course-plan.d5.json"),
-                include_str!("../../../schemas/lesson.d5.json"),
+                include_str!("../../../schemas/lesson.request.json"),
             ),
         ] {
             let (plan, lesson) = (fixture(plan), fixture(lesson));
@@ -1425,7 +1425,7 @@ mod tests {
         );
         assert_eq!(
             requests[0].schema,
-            Some(fixture(include_str!("../../../schemas/lesson.d3.json")))
+            Some(fixture(include_str!("../../../schemas/lesson.request.json")))
         );
         assert_eq!(requests[0].system, crate::ai::prompts::remedial_system());
         assert!(

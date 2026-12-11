@@ -11,6 +11,7 @@ import {
   listGeneratedSchemas,
   SCHEMAS_DIR,
   toStructuredOutputSchema,
+  zodToStructuredOutputSchema,
   writeSchemas,
 } from "./gen-schemas";
 import { findDisallowedKeywords } from "./schema-allowlist";
@@ -46,6 +47,7 @@ describe("checked-in schemas", () => {
         "lesson.d3.json",
         "lesson.d4.json",
         "lesson.d5.json",
+        "lesson.request.json",
         "course-plan.d4.json",
         "course-plan.d5.json",
         "generation-manifest.json",
@@ -114,8 +116,27 @@ describe("checked-in schemas", () => {
         schemaVersion: plugin.schemaVersion,
         minDepth: plugin.minDepth,
         generationGuide: plugin.generationGuide,
+        contentSchema: zodToStructuredOutputSchema(plugin.contentSchema),
       })),
     });
+  });
+
+  it("include an allow-listed lesson request schema with every activity as a string", () => {
+    const schema = readSchema("lesson.request.json");
+    expect(findDisallowedKeywords(schema)).toEqual([]);
+    // The API rejects the union of activity types as too large a grammar, so the request has none.
+    expect(activityTypes(schema)).toEqual([]);
+    interface Node {
+      type?: string;
+      const?: string;
+      items?: Node;
+      properties?: Record<string, Node>;
+      anyOf?: Node[];
+    }
+    const blocks = (schema as Node).properties?.blocks?.items?.anyOf ?? [];
+    const block = (kind: string) => blocks.find((node) => node.properties?.kind?.const === kind)?.properties;
+    expect(block("activity")?.activity?.type).toBe("string");
+    expect(block("assessment")?.activities?.items?.type).toBe("string");
   });
 });
 
@@ -136,6 +157,7 @@ describe("schema generator", () => {
     "lesson.d3.json",
     "lesson.d4.json",
     "lesson.d5.json",
+    "lesson.request.json",
     "course-plan.d4.json",
     "course-plan.d5.json",
     "ai-grade-response.json",

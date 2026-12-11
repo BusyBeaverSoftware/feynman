@@ -141,77 +141,1299 @@
       "displayName": "Multiple choice",
       "schemaVersion": 1,
       "minDepth": 2,
-      "generationGuide": "Use mcq to check that the learner can recognise a correct idea or tell it apart from a likely mistake.\n- Ask one clear question. The prompt must make sense before the options are read.\n- Write 2 to 6 options with unique keys and different texts. Make every distractor plausible: base it on a real misconception, and keep options alike in length and style.\n- Give every option a rationale that says why it is right or wrong.\n- multipleCorrect false: exactly one correct option. multipleCorrect true: at least one correct and at least one wrong.\n- Never write \"all of the above\" or \"none of the above\".\n- For true/false, use two options, \"True\" and \"False\".\n- Set shuffle to true unless the options have a natural order (numbers, steps, True/False)."
+      "generationGuide": "Use mcq to check that the learner can recognise a correct idea or tell it apart from a likely mistake.\n- Ask one clear question. The prompt must make sense before the options are read.\n- Write 2 to 6 options with unique keys and different texts. Make every distractor plausible: base it on a real misconception, and keep options alike in length and style.\n- Give every option a rationale that says why it is right or wrong.\n- multipleCorrect false: exactly one correct option. multipleCorrect true: at least one correct and at least one wrong.\n- Never write \"all of the above\" or \"none of the above\".\n- For true/false, use two options, \"True\" and \"False\".\n- Set shuffle to true unless the options have a natural order (numbers, steps, True/False).",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mcq"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "correct": {
+                  "type": "boolean"
+                },
+                "rationale": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "text", "correct", "rationale"],
+              "additionalProperties": false
+            },
+            "description": "(constraints: minItems 2, maxItems 6)"
+          },
+          "multipleCorrect": {
+            "type": "boolean"
+          },
+          "shuffle": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "options",
+          "multipleCorrect",
+          "shuffle"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "short_answer",
       "displayName": "Short answer",
       "schemaVersion": 1,
       "minDepth": 2,
-      "generationGuide": "Use short_answer to check that the learner can recall or work out a short, definite answer without seeing choices.\n- Ask a question with one right answer: a term, a name, a short phrase or a number. Say what form you expect.\n- answerKind \"text\": list 1 to 10 accepted answers, including common synonyms and spellings. match is { caseSensitive, ignorePunctuation }; set caseSensitive false and ignorePunctuation true unless case or punctuation carries meaning.\n- answerKind \"number\": accepted holds exactly one plain number such as \"9.81\", with no unit or thousands separators. match is { tolerance, relative, unit? }. relative true makes tolerance a fraction of the value (0.01 is 1%). Put any unit in match.unit and name it in the prompt. allowAiEquivalence must be false.\n- maxLength is 1 to 200 characters and must fit every accepted answer.\n- Set allowAiEquivalence to true only for text answers that can be phrased correctly in ways you cannot list."
+      "generationGuide": "Use short_answer to check that the learner can recall or work out a short, definite answer without seeing choices.\n- Ask a question with one right answer: a term, a name, a short phrase or a number. Say what form you expect.\n- answerKind \"text\": list 1 to 10 accepted answers, including common synonyms and spellings. match is { caseSensitive, ignorePunctuation }; set caseSensitive false and ignorePunctuation true unless case or punctuation carries meaning.\n- answerKind \"number\": accepted holds exactly one plain number such as \"9.81\", with no unit or thousands separators. match is { tolerance, relative, unit? }. relative true makes tolerance a fraction of the value (0.01 is 1%). Put any unit in match.unit and name it in the prompt. allowAiEquivalence must be false.\n- maxLength is 1 to 200 characters and must fit every accepted answer.\n- Set allowAiEquivalence to true only for text answers that can be phrased correctly in ways you cannot list.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "short_answer"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "answerKind": {
+            "type": "string",
+            "enum": ["text", "number"]
+          },
+          "accepted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "(constraints: maxItems 10)"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "caseSensitive": {
+                    "type": "boolean"
+                  },
+                  "ignorePunctuation": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["caseSensitive", "ignorePunctuation"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "tolerance": {
+                    "type": "number",
+                    "description": "(constraints: minimum 0)"
+                  },
+                  "relative": {
+                    "type": "boolean"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "required": ["tolerance", "relative"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "maxLength": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 200)"
+          },
+          "allowAiEquivalence": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "answerKind",
+          "accepted",
+          "match",
+          "maxLength",
+          "allowAiEquivalence"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "flashcards",
       "displayName": "Flashcards",
       "schemaVersion": 1,
       "minDepth": 2,
-      "generationGuide": "Use flashcards for facts the learner should recall from memory: terms, definitions, symbols, dates, formulas.\n- Write 3 to 30 cards with unique keys.\n- One idea per card. The front asks for one thing and has one clear answer; the back gives it briefly.\n- Neither side may be empty. Do not give the answer away on the front.\n- Add a mnemonic only when it really helps recall.\n- The prompt says what the deck covers.\n- Always set hints to an empty array: flashcards have no hints."
+      "generationGuide": "Use flashcards for facts the learner should recall from memory: terms, definitions, symbols, dates, formulas.\n- Write 3 to 30 cards with unique keys.\n- One idea per card. The front asks for one thing and has one clear answer; the back gives it briefly.\n- Neither side may be empty. Do not give the answer away on the front.\n- Add a mnemonic only when it really helps recall.\n- The prompt says what the deck covers.\n- Always set hints to an empty array: flashcards have no hints.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "flashcards"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 0)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "front": {
+                  "type": "string"
+                },
+                "back": {
+                  "type": "string"
+                },
+                "mnemonic": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "front", "back"],
+              "additionalProperties": false
+            },
+            "description": "(constraints: minItems 3, maxItems 30)"
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "cards"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "fill_blank",
       "displayName": "Fill in the blank",
       "schemaVersion": 1,
       "minDepth": 2,
-      "generationGuide": "Use fill_blank to check that the learner can recall key terms or values in context.\n- template: one or more full sentences in plain text, ending in punctuation, with 1 to 8 blanks written {{key}}. Each sentence becomes a review card, so it must make sense on its own.\n- Write exactly one blank per token, with the same key. Never use a key twice.\n- Blank out the idea being tested, not filler words, and leave enough context that only one answer fits.\n- accepted: every correct spelling and synonym; the first is shown as the answer. Keep answers short, one to three words.\n- caseSensitive: true only when case changes the meaning (code, symbols, units).\n- choices: omit for a typed answer. For a dropdown, list every accepted answer, spelled exactly, plus plausible wrong ones.\n- Do not give an answer away in the prompt or elsewhere in the template."
+      "generationGuide": "Use fill_blank to check that the learner can recall key terms or values in context.\n- template: one or more full sentences in plain text, ending in punctuation, with 1 to 8 blanks written {{key}}. Each sentence becomes a review card, so it must make sense on its own.\n- Write exactly one blank per token, with the same key. Never use a key twice.\n- Blank out the idea being tested, not filler words, and leave enough context that only one answer fits.\n- accepted: every correct spelling and synonym; the first is shown as the answer. Keep answers short, one to three words.\n- caseSensitive: true only when case changes the meaning (code, symbols, units).\n- choices: omit for a typed answer. For a dropdown, list every accepted answer, spelled exactly, plus plausible wrong ones.\n- Do not give an answer away in the prompt or elsewhere in the template.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "fill_blank"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "template": {
+            "type": "string"
+          },
+          "blanks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "accepted": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "caseSensitive": {
+                  "type": "boolean"
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["key", "accepted", "caseSensitive"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "description": "(constraints: maxItems 8)"
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "template",
+          "blanks"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "categorize",
       "displayName": "Categorize",
       "schemaVersion": 1,
       "minDepth": 3,
-      "generationGuide": "Use categorize to check that the learner can tell which group or concept each example belongs to.\n- Write 2 to 5 categories with unique keys and short, distinct labels. They must not overlap.\n- Write 4 to 16 items with unique keys and different texts. Each belongs in exactly one category: set its categoryKey to that category's key.\n- Every category needs at least one item.\n- Each item becomes a review card showing its text alone, with the category label as the answer, so it must make sense on its own.\n- Mix the items: their order must not give the categories away.\n- Prefer new examples that make the learner apply the distinction over ones quoted from the lesson.\n- Do not name an item's category in its text."
+      "generationGuide": "Use categorize to check that the learner can tell which group or concept each example belongs to.\n- Write 2 to 5 categories with unique keys and short, distinct labels. They must not overlap.\n- Write 4 to 16 items with unique keys and different texts. Each belongs in exactly one category: set its categoryKey to that category's key.\n- Every category needs at least one item.\n- Each item becomes a review card showing its text alone, with the category label as the answer, so it must make sense on its own.\n- Mix the items: their order must not give the categories away.\n- Prefer new examples that make the learner apply the distinction over ones quoted from the lesson.\n- Do not name an item's category in its text.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "categorize"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "label"],
+              "additionalProperties": false
+            },
+            "description": "(constraints: minItems 2, maxItems 5)"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "categoryKey": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "text", "categoryKey"],
+              "additionalProperties": false
+            },
+            "description": "(constraints: minItems 4, maxItems 16)"
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "categories",
+          "items"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "matching",
       "displayName": "Matching",
       "schemaVersion": 1,
       "minDepth": 2,
-      "generationGuide": "Use matching to check that the learner can connect related items: terms and definitions, causes and effects, symbols and meanings.\n- Write 3 to 8 left items. Keep all left items of one kind and all right items of one kind.\n- Write as many right items as left items, plus up to 3 plausible distractors.\n- pairs holds [leftKey, rightKey] arrays: exactly one pair per left item, and no right item in two pairs.\n- Keys are unique within their list. Texts are short and different from one another.\n- Each left item must have only one defensible match.\n- Items are shown in the order written, so mix up the right list: its order must not mirror the left list."
+      "generationGuide": "Use matching to check that the learner can connect related items: terms and definitions, causes and effects, symbols and meanings.\n- Write 3 to 8 left items. Keep all left items of one kind and all right items of one kind.\n- Write as many right items as left items, plus up to 3 plausible distractors.\n- pairs holds [leftKey, rightKey] arrays: exactly one pair per left item, and no right item in two pairs.\n- Keys are unique within their list. Texts are short and different from one another.\n- Each left item must have only one defensible match.\n- Items are shown in the order written, so mix up the right list: its order must not mirror the left list.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "matching"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "left": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "text"],
+              "additionalProperties": false
+            },
+            "description": "(constraints: minItems 3, maxItems 8)"
+          },
+          "right": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "text"],
+              "additionalProperties": false
+            }
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "(constraints: minItems 2, maxItems 2)"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "left",
+          "right",
+          "pairs"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "ordering",
       "displayName": "Ordering",
       "schemaVersion": 1,
       "minDepth": 2,
-      "generationGuide": "Use ordering to check that the learner knows a sequence: steps of a process, events in time, stages, or lines of code (a Parsons problem).\n- List 3 to 10 items in the CORRECT order. The app shuffles them for display.\n- Give every item a unique key. Do not let the key or the text give away the position: no \"1.\", \"Step 2\" or \"finally\".\n- Make the prompt say what the order is by, such as \"from first to last\" or \"from smallest to largest\".\n- Only one order may be right. Do not include items that could swap places without being wrong.\n- No two items may have the same text, even with different indentation. Merge lines such as repeated closing braces into a neighbouring item.\n- Keep each item short: one step or one line.\n- Set monospace to true for code lines, keeping their indentation; otherwise false."
+      "generationGuide": "Use ordering to check that the learner knows a sequence: steps of a process, events in time, stages, or lines of code (a Parsons problem).\n- List 3 to 10 items in the CORRECT order. The app shuffles them for display.\n- Give every item a unique key. Do not let the key or the text give away the position: no \"1.\", \"Step 2\" or \"finally\".\n- Make the prompt say what the order is by, such as \"from first to last\" or \"from smallest to largest\".\n- Only one order may be right. Do not include items that could swap places without being wrong.\n- No two items may have the same text, even with different indentation. Merge lines such as repeated closing braces into a neighbouring item.\n- Keep each item short: one step or one line.\n- Set monospace to true for code lines, keeping their indentation; otherwise false.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "ordering"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "text"],
+              "additionalProperties": false
+            },
+            "description": "(constraints: minItems 3, maxItems 10)"
+          },
+          "monospace": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "items",
+          "monospace"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "teach_back",
       "displayName": "Teach-back",
       "schemaVersion": 1,
       "minDepth": 3,
-      "generationGuide": "Use teach_back for a core concept worth explaining in plain words: the learner explains it to a newcomer, which exposes gaps in understanding.\n- concept names what to explain. The prompt asks the learner to explain it and names the audience, without giving away the ideas to cover.\n- audience is concrete, such as \"a curious 12-year-old\" or \"a colleague from another field\".\n- mustCover lists 2 to 5 different key ideas a complete explanation includes, each a short claim that can be checked, such as \"heavier objects do not fall faster\".\n- forbiddenJargon lists 0 to 8 different technical terms the lesson used, which the learner must avoid or define. Do not list words the explanation cannot do without in plain language.\n- wordRange is [min, max] words with min smaller than max, such as [80, 250]."
+      "generationGuide": "Use teach_back for a core concept worth explaining in plain words: the learner explains it to a newcomer, which exposes gaps in understanding.\n- concept names what to explain. The prompt asks the learner to explain it and names the audience, without giving away the ideas to cover.\n- audience is concrete, such as \"a curious 12-year-old\" or \"a colleague from another field\".\n- mustCover lists 2 to 5 different key ideas a complete explanation includes, each a short claim that can be checked, such as \"heavier objects do not fall faster\".\n- forbiddenJargon lists 0 to 8 different technical terms the lesson used, which the learner must avoid or define. Do not list words the explanation cannot do without in plain language.\n- wordRange is [min, max] words with min smaller than max, such as [80, 250].",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "teach_back"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "concept": {
+            "type": "string",
+            "description": "(constraints: minLength 1)"
+          },
+          "audience": {
+            "type": "string",
+            "description": "(constraints: minLength 1)"
+          },
+          "mustCover": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "(constraints: minLength 1)"
+            },
+            "minItems": 1,
+            "description": "(constraints: maxItems 5)"
+          },
+          "forbiddenJargon": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "(constraints: minLength 1)"
+            },
+            "description": "(constraints: maxItems 8)"
+          },
+          "wordRange": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "description": "(constraints: minimum 1)"
+            },
+            "description": "(constraints: minItems 2, maxItems 2)"
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "concept",
+          "audience",
+          "mustCover",
+          "forbiddenJargon",
+          "wordRange"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "free_response",
       "displayName": "Free response",
       "schemaVersion": 1,
       "minDepth": 3,
-      "generationGuide": "Use free_response to test understanding in the learner's own words: a short written answer of a few sentences to a few paragraphs.\n- The prompt asks one clear question that has no single exact answer.\n- modelAnswer is a strong answer the learner compares theirs with.\n- rubric lists 2 to 6 criteria with different keys. Each is one checkable claim about a good answer. points are whole numbers that add up to the activity's points. Mark required: true for the one or two ideas an answer cannot do without; at least one is required.\n- wordRange is [min, max] words with min smaller than max, such as [50, 200]; the answer's length is only advised, never enforced.\n- grading is \"ai\" for most activities. Use \"self\" for private reflection or when the answer is easy to check against the model answer; the learner then marks each criterion."
+      "generationGuide": "Use free_response to test understanding in the learner's own words: a short written answer of a few sentences to a few paragraphs.\n- The prompt asks one clear question that has no single exact answer.\n- modelAnswer is a strong answer the learner compares theirs with.\n- rubric lists 2 to 6 criteria with different keys. Each is one checkable claim about a good answer. points are whole numbers that add up to the activity's points. Mark required: true for the one or two ideas an answer cannot do without; at least one is required.\n- wordRange is [min, max] words with min smaller than max, such as [50, 200]; the answer's length is only advised, never enforced.\n- grading is \"ai\" for most activities. Use \"self\" for private reflection or when the answer is easy to check against the model answer; the learner then marks each criterion.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "free_response"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 1, maximum 20)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 3600)"
+          },
+          "modelAnswer": {
+            "type": "string"
+          },
+          "rubric": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                },
+                "criterion": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "integer",
+                  "description": "(constraints: minimum 1)"
+                },
+                "required": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key", "criterion", "points", "required"],
+              "additionalProperties": false
+            }
+          },
+          "wordRange": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "description": "(constraints: minimum 1)"
+            },
+            "description": "(constraints: minItems 2, maxItems 2)"
+          },
+          "grading": {
+            "type": "string",
+            "enum": ["ai", "self"]
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "modelAnswer",
+          "rubric",
+          "wordRange",
+          "grading"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "simulation_lab",
       "displayName": "Simulation lab",
       "schemaVersion": 1,
       "minDepth": 3,
-      "generationGuide": "Use simulation_lab when the learner should discover how a dynamic system behaves by changing its parameters.\n- moduleSource: plain JavaScript (no import or export) defining function init(params), function step(state, params, dt) and function draw(ctx, state, w, h). init and step return a state object, never null or a primitive. Use no network, DOM, timers, self, postMessage or globalThis.\n- draw repaints the whole canvas (w 640, h 400) with 2D context calls only.\n- params: 1 to 6 sliders. key is a JavaScript name; min < max, step > 0, initial within range.\n- dt: seconds of model time per tick, 0.001 to 1; the app runs 30 ticks per second. Keep the model stable over the whole slider range.\n- tasks: 1 to 5, weights summing to 1. check is one JavaScript expression over (state, params, t), t in seconds, e.g. \"state.y < 0.01 && t > 2\". It runs after every tick and must never throw. A task should need the learner to change a slider.\n- observationPrompt (optional): ask what the learner saw and why.\n- points 5 to 50. Explain in intro what the picture shows."
+      "generationGuide": "Use simulation_lab when the learner should discover how a dynamic system behaves by changing its parameters.\n- moduleSource: plain JavaScript (no import or export) defining function init(params), function step(state, params, dt) and function draw(ctx, state, w, h). init and step return a state object, never null or a primitive. Use no network, DOM, timers, self, postMessage or globalThis.\n- draw repaints the whole canvas (w 640, h 400) with 2D context calls only.\n- params: 1 to 6 sliders. key is a JavaScript name; min < max, step > 0, initial within range.\n- dt: seconds of model time per tick, 0.001 to 1; the app runs 30 ticks per second. Keep the model stable over the whole slider range.\n- tasks: 1 to 5, weights summing to 1. check is one JavaScript expression over (state, params, t), t in seconds, e.g. \"state.y < 0.01 && t > 2\". It runs after every tick and must never throw. A task should need the learner to change a slider.\n- observationPrompt (optional): ask what the learner saw and why.\n- points 5 to 50. Explain in intro what the picture shows.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "simulation_lab"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 5, maximum 50)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 14400)"
+          },
+          "intro": {
+            "type": "string"
+          },
+          "moduleSource": {
+            "type": "string"
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "step": {
+                  "type": "number"
+                },
+                "initial": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "label", "min", "max", "step", "initial"],
+              "additionalProperties": false
+            }
+          },
+          "dt": {
+            "type": "number"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "number"
+                },
+                "check": {
+                  "type": "string"
+                }
+              },
+              "required": ["key", "prompt", "weight", "check"],
+              "additionalProperties": false
+            }
+          },
+          "observationPrompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "intro",
+          "moduleSource",
+          "params",
+          "dt",
+          "tasks"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "type": "project",
       "displayName": "Project",
       "schemaVersion": 1,
       "minDepth": 5,
-      "generationGuide": "Use project as the capstone of a course: one per course, and only where the lesson asks for it.\n- brief describes a task that needs the whole course, in Markdown.\n- deliverables lists 1 to 4 things the learner hands in, each with a different key, a description and a kind: \"text\" (written), \"code\" or \"file\".\n- rubric lists 3 to 8 criteria with different keys. Each is one checkable claim about good work. points are whole numbers that add up to the activity's points.\n- milestones lists 2 to 5 short steps the learner can tick off while working; they are not graded.\n- points is 5 to 50; estimatedSeconds is 10 to 14400."
+      "generationGuide": "Use project as the capstone of a course: one per course, and only where the lesson asks for it.\n- brief describes a task that needs the whole course, in Markdown.\n- deliverables lists 1 to 4 things the learner hands in, each with a different key, a description and a kind: \"text\" (written), \"code\" or \"file\".\n- rubric lists 3 to 8 criteria with different keys. Each is one checkable claim about good work. points are whole numbers that add up to the activity's points.\n- milestones lists 2 to 5 short steps the learner can tick off while working; they are not graded.\n- points is 5 to 50; estimatedSeconds is 10 to 14400.",
+      "contentSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "project"
+          },
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "objectiveKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "difficulty": {
+            "type": "number",
+            "enum": [1, 2, 3, 4, 5]
+          },
+          "bloom": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "(constraints: minimum 5, maximum 50)"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(constraints: maxItems 3)"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "estimatedSeconds": {
+            "type": "integer",
+            "description": "(constraints: minimum 10, maximum 14400)"
+          },
+          "brief": {
+            "type": "string"
+          },
+          "deliverables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["text", "code", "file"]
+                }
+              },
+              "required": ["key", "description", "kind"],
+              "additionalProperties": false
+            }
+          },
+          "rubric": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+                },
+                "criterion": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "integer",
+                  "description": "(constraints: minimum 1)"
+                }
+              },
+              "required": ["key", "criterion", "points"],
+              "additionalProperties": false
+            }
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "key",
+          "prompt",
+          "objectiveKeys",
+          "difficulty",
+          "bloom",
+          "points",
+          "hints",
+          "explanation",
+          "estimatedSeconds",
+          "brief",
+          "deliverables",
+          "rubric",
+          "milestones"
+        ],
+        "additionalProperties": false
+      }
     }
   ]
 }
