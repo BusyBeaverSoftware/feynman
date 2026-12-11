@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ActivityContentBase, DepthLevel } from "../activities/core/types";
 import { ACTIVITY_PLUGINS } from "../activities/registry";
 import { countWords, DEPTH_LEVELS } from "../depth/levels";
+import { animationStepsSchema, requestStepsSchema } from "./animation";
 import { chartSchema } from "./chart";
 import { svgIssues } from "./svg";
 
@@ -56,8 +57,7 @@ export const ENCODED_ACTIVITY_DESCRIPTION =
 export const ENCODED_CHART_DESCRIPTION =
   "The chart: a JSON object with the chart fields listed in the instructions, encoded as a string.";
 
-export const SVG_DESCRIPTION =
-  "One self-contained SVG document, following the rules for drawn illustrations in the instructions.";
+export const SVG_DESCRIPTION = "A self-contained SVG document, drawn by the rules in the instructions.";
 
 /** An illustration's SVG, checked by `svgIssues`. */
 const drawingSchema = z.string().superRefine((svg, ctx) => {
@@ -65,13 +65,14 @@ const drawingSchema = z.string().superRefine((svg, ctx) => {
 });
 
 /**
- * The blocks a lesson may have; `activity` is the schema of one activity, `chart` of a chart's data and `drawing` of
- * an illustration's SVG.
+ * The blocks a lesson may have; `activity` is the schema of one activity, `chart` of a chart's data, `drawing` of an
+ * illustration's SVG and `steps` of an animation's steps.
  */
-function blockSchema<A extends z.ZodTypeAny, C extends z.ZodTypeAny, D extends z.ZodTypeAny>(
+function blockSchema<A extends z.ZodTypeAny, C extends z.ZodTypeAny, D extends z.ZodTypeAny, S extends z.ZodTypeAny>(
   activity: A,
   chart: C,
   drawing: D,
+  steps: S,
 ) {
   return z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("text"), markdown: z.string(), narrate: z.boolean() }),
@@ -91,6 +92,7 @@ function blockSchema<A extends z.ZodTypeAny, C extends z.ZodTypeAny, D extends z
     }),
     z.object({ kind: z.literal("chart"), chart, caption: z.string() }),
     z.object({ kind: z.literal("illustration"), svg: drawing, alt: z.string(), caption: z.string() }),
+    z.object({ kind: z.literal("animation"), steps, alt: z.string(), caption: z.string() }),
     z.object({ kind: z.literal("activity"), activity }),
     z.object({
       kind: z.literal("assessment"),
@@ -106,7 +108,7 @@ export function lessonSchemaForDepth(depth: DepthLevel) {
     title: z.string(),
     summary: summarySchema(MAX_SUMMARY_WORDS),
     objectives: z.array(objectiveSchema),
-    blocks: z.array(blockSchema(activitySchema(depth), chartSchema, drawingSchema)),
+    blocks: z.array(blockSchema(activitySchema(depth), chartSchema, drawingSchema, animationStepsSchema)),
   });
 }
 
@@ -124,6 +126,7 @@ export function lessonRequestSchema() {
         z.string().describe(ENCODED_ACTIVITY_DESCRIPTION),
         z.string().describe(ENCODED_CHART_DESCRIPTION),
         z.string().describe(SVG_DESCRIPTION),
+        requestStepsSchema,
       ),
     ),
   });

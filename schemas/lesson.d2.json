@@ -266,6 +266,39 @@
             "properties": {
               "kind": {
                 "type": "string",
+                "const": "animation"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "svg": {
+                      "type": "string"
+                    },
+                    "narration": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["svg", "narration"],
+                  "additionalProperties": false
+                }
+              },
+              "alt": {
+                "type": "string"
+              },
+              "caption": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "steps", "alt", "caption"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
                 "const": "activity"
               },
               "activity": {

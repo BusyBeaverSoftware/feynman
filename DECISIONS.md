@@ -467,3 +467,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **A fixed arrow marker in the prompt.** In the first live check the model's own markers scaled with the stroke and pointed the wrong way; with the given marker, arrows came out right.
 - **Request schema** grew to 3,618 bytes, still under the 4,000-byte tripwire; the live lessons (depth 2 on the eye, depth 3 on levers) were accepted and drew 1 and 2 illustrations.
 
+## Animations (2026-12-10)
+
+- **Stepped SVG with SMIL, not a video or a JS animation runtime.** Steps give the learner control (Previous/Next) and work as stills; SMIL adds motion inside each step with no script, so the drawing still goes through an `<img>`. Checked live in WebKitGTK 4.1, the Linux webview: SMIL inside an `<img>` data URL runs (a snapshot at 0.9 s showed the piston and crank mid-move, at 4 s at their end positions). It replaces the earlier idea of interactive lab-sandbox animations, which would need generated code.
+- **Never autoplays**; reduced motion removes the SMIL and keeps the steps.
+- **The prompt must ask for motion.** With "a step may move", both live lessons drew still steps only; with "in every step, animate what changes", the engine and heart lessons had 4–13 SMIL elements per step.
+- **Request schema is 3,974 bytes**, 26 under the 4,000-byte tripwire (the SVG description was shortened to fit). The live requests at this size were accepted. The next block kind will need a live probe and a reasoned raise of the tripwire, or another field moved into a JSON string.
+

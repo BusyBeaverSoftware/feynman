@@ -187,6 +187,15 @@ export const en = {
     spendRow: (provider: string, month: string, all: string) => `${provider}: ${month} this month, ${all} all time`,
   },
 
+  animation: {
+    play: "Play",
+    pause: "Pause",
+    replay: "Replay",
+    previous: "Previous",
+    next: "Next",
+    stepOf: (step: number, total: number) => `Step ${String(step)} of ${String(total)}`,
+  },
+
   chart: {
     legend: "Series",
     showNumbers: "Show the numbers",

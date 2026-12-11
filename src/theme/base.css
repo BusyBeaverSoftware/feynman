@@ -286,6 +286,24 @@ legend {
   object-fit: contain;
 }
 
+.animation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+
+.animation-position {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.animation-narration {
+  margin: var(--space-2) 0;
+  min-height: 3em;
+}
+
 /* ---- Charts (src/lesson/ChartBlock.tsx) ---- */
 
 .chart {
