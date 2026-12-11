@@ -15,7 +15,13 @@ const RESOLVED_SELFTEST_ID = `\0${SELFTEST_ID}`;
 export const FORGE_PROBE_SCRIPT = "forge-probe.boot.js";
 
 /** The files that make up the sandbox's inline script, in order. */
-export const SANDBOX_SCRIPTS = ["javascript-worker.js", "python-worker.js", "simulation-worker.js", "boot.js"];
+export const SANDBOX_SCRIPTS = [
+  "javascript-worker.js",
+  "python-worker.js",
+  "simulation-worker.js",
+  "sql-worker.js",
+  "boot.js",
+];
 
 const sandboxFile = (name: string) => path.join(SANDBOX_DIR, name);
 const readSandboxFile = (name: string) => readFileSync(sandboxFile(name), "utf8");

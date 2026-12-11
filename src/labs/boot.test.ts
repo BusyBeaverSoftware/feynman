@@ -38,7 +38,14 @@ function boot() {
   const addEventListener = (_type: string, added: typeof listener) => {
     listener = added;
   };
-  const url = { createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() };
+  const blobs: Blob[] = [];
+  const url = {
+    createObjectURL: (blob: Blob) => {
+      blobs.push(blob);
+      return "blob:x";
+    },
+    revokeObjectURL: vi.fn(),
+  };
   // The added `return` hands the test the script's stored bundles.
   const body = `${readSandboxScript()}\nreturn bundles;`;
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- evaluating the sandbox script is the point
@@ -58,6 +65,7 @@ function boot() {
     sent: () => parent.postMessage.mock.calls.map(([msg]) => msg),
     parent,
     url,
+    blobs,
     bundles,
     send: (data: HostToSandbox, source: unknown = parent) => {
       listener({ source, data });
@@ -256,6 +264,44 @@ describe("boot.js Python", () => {
     worker(0).emit({ t: "boot-failed", error: "forged" });
     worker(0).onerror?.({ message: "thrown by the lab" });
     expect(sent()).toEqual([]);
+  });
+});
+
+describe("boot.js SQL", () => {
+  const library = "var initSqlJs = 1;";
+  const assets = {
+    "sql-wasm-browser.js": new TextEncoder().encode(library).buffer,
+    "sql-wasm-browser.wasm": new ArrayBuffer(1),
+  };
+  const load: HostToSandbox = { t: "load", runtime: "sql", files: { "main.sql": "SELECT 1" }, setup: "SELECT 2" };
+  const command = { command: run, files: { "main.sql": "SELECT 1" }, setup: "SELECT 2", assets };
+
+  it("says the runtime is not loaded when it has no files, without starting a Worker", () => {
+    const { workers, send, sent } = boot();
+    send(load);
+    send(run);
+    expect(workers).toEqual([]);
+    expect(sent()).toEqual([
+      { t: "run-done", runId: "r", exitOk: false, error: 'runtime "sql" is not loaded', durationMs: 0 },
+    ]);
+  });
+
+  it("starts a classic Worker for every run, with sql.js ahead of its source and the files in its message", async () => {
+    const { workers, worker, blobs, send } = boot();
+    send({ t: "runtime", runtime: "sql", assets });
+    send(load);
+    send(run);
+    worker(0).emit({ t: "run-done", exitOk: true });
+    send(run);
+
+    expect(workers).toHaveLength(2);
+    expect(blobs).toHaveLength(2);
+    for (const blob of blobs)
+      await expect(blob.text()).resolves.toMatch(/^var initSqlJs = 1;\n;\n\(function sqlWorker/);
+    for (const index of [0, 1]) {
+      expect(worker(index).options).toBeUndefined();
+      expect(worker(index).received).toEqual([command]);
+    }
   });
 });
 
