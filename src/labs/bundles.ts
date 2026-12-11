@@ -1,7 +1,7 @@
 // The files a lab runtime needs inside the sandbox, which cannot fetch anything itself: the host fetches them here and
 // posts them into the frame (spec: Platform & Stack » Lab runtimes and sandboxing).
 import type { LabRuntime } from "./protocol";
-import { PYODIDE_FILES } from "./runtime-files";
+import { PYODIDE_FILES, SQLJS_FILES } from "./runtime-files";
 
 export interface RuntimeBundle {
   source?: string;
@@ -17,6 +17,7 @@ export interface BundleEntry {
 /** A runtime with no entry here needs no files. */
 export const BUNDLE_REGISTRY: Partial<Record<LabRuntime, BundleEntry>> = {
   python: { dir: "pyodide", files: PYODIDE_FILES.map(({ name }) => name) },
+  sql: { dir: "sql", files: SQLJS_FILES.map(({ name }) => name) },
 };
 
 const cache = new Map<LabRuntime, Promise<RuntimeBundle>>();
