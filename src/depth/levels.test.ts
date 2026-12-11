@@ -28,6 +28,7 @@ describe("DEPTH_LEVELS", () => {
     "teach_back",
     "free_response",
     "simulation_lab",
+    "code_lab",
   ];
 
   const plan = (
@@ -142,6 +143,53 @@ describe("checkLesson", () => {
       "/blocks/0/activity/type",
       "/blocks/2/activities/0/type",
     ]);
+  });
+
+  describe("labs", () => {
+    const lessonOfDepth3 = lessonSchemaForDepth(3).parse(d3);
+    /** The depth-3 fixture with its first inline activities turned into these types, so every count stays in bounds. */
+    const withTypes = (...types: string[]): Lesson => {
+      const queue = [...types];
+      const blocks = lessonOfDepth3.blocks.map((block): Block => {
+        const type = block.kind === "activity" ? queue.shift() : undefined;
+        return block.kind === "activity" && type ? { ...block, activity: { ...block.activity, type } } : block;
+      });
+      expect(queue).toEqual([]);
+      return { ...lessonOfDepth3, blocks };
+    };
+    const tooMany = { path: "/blocks", message: "Depth 3 needs 0 to 1 labs, not 2." };
+
+    it("rejects code_lab at depth 2", () => {
+      const [block] = ofKind("activity");
+      if (block?.kind !== "activity") throw new Error("the fixture has no activity");
+      const lab: Block = { kind: "activity", activity: { ...block.activity, type: "code_lab" } };
+
+      expect(checkLesson(withBlocks([lab, block]), 2).errors).toEqual([
+        { path: "/blocks", message: "Depth 2 needs 0 labs, not 1." },
+        { path: "/blocks/0/activity/type", message: 'Depth 2 does not allow "code_lab" activities.' },
+      ]);
+    });
+
+    it.each(["code_lab", "simulation_lab"])("accepts one %s at depth 3", (type) => {
+      expect(checkLesson(withTypes(type), 3).errors).toEqual([]);
+    });
+
+    it("rejects a code_lab and a simulation_lab in one depth-3 lesson", () => {
+      expect(checkLesson(withTypes("code_lab", "simulation_lab"), 3).errors).toEqual([tooMany]);
+    });
+
+    it("counts a lab in an assessment", () => {
+      const lesson = withTypes("code_lab");
+      const blocks = lesson.blocks.map((block): Block => {
+        if (block.kind !== "assessment") return block;
+        const activities = block.activities.map((activity, i) =>
+          i === 0 ? { ...activity, type: "simulation_lab" } : activity,
+        );
+        return { ...block, activities };
+      });
+
+      expect(checkLesson({ ...lesson, blocks }, 3).errors).toEqual([tooMany]);
+    });
   });
 
   it("warns about a 300-word lesson without raising an error", () => {

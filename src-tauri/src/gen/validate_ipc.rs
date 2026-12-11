@@ -16,8 +16,9 @@ use crate::ai::BoxFuture;
 use crate::db::new_id;
 
 const EVENT: &str = "gen://validate";
-/// PLACEHOLDER: how long the webview has to answer (DECISIONS.md, #6).
-const TIMEOUT: Duration = Duration::from_secs(30);
+/// PLACEHOLDER: how long the webview has to answer, long enough for a code lab's pre-save check
+/// to run its code (DECISIONS.md, #37).
+const TIMEOUT: Duration = Duration::from_secs(120);
 
 /// The payload of `gen://validate`.
 #[derive(Debug, Clone, Serialize)]

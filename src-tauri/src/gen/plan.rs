@@ -343,7 +343,7 @@ mod tests {
         plan["objectives"][2]["key"] = json!("Not A Key");
         plan["modules"][0]["lessons"][0]["objectiveKeys"] = json!(["tidal-force", "unknown"]);
         plan["modules"][0]["lessons"][1] = json!({
-            "title": "t", "objectiveKeys": [], "plannedActivityTypes": ["mcq", "code_lab"], "estimatedMinutes": 0
+            "title": "t", "objectiveKeys": [], "plannedActivityTypes": ["mcq", "project"], "estimatedMinutes": 0
         });
         plan["modules"][0]["lessons"][2]["objectiveKeys"] = json!([]);
         plan["finalAssessment"] = json!({ "objectiveKeys": ["missing"], "itemCount": 16 });

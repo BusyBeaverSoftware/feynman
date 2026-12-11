@@ -66,6 +66,7 @@
                       "teach_back",
                       "free_response",
                       "simulation_lab",
+                      "code_lab",
                       "project"
                     ]
                   }
