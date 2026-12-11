@@ -40,10 +40,7 @@ function boot() {
   };
   const blobs: Blob[] = [];
   const url = {
-    createObjectURL: (blob: Blob) => {
-      blobs.push(blob);
-      return "blob:x";
-    },
+    createObjectURL: (blob: Blob) => `blob:${String(blobs.push(blob) - 1)}`,
     revokeObjectURL: vi.fn(),
   };
   // The added `return` hands the test the script's stored bundles.
@@ -206,15 +203,128 @@ describe("boot.js Python", () => {
   });
 
   it("boots a fresh Worker for every run", () => {
-    const { workers, worker, send } = running();
+    const { worker, send } = running();
     worker(0).emit({ t: "booted" });
     worker(0).emit({ t: "run-done", exitOk: true });
     expect(worker(0).terminated).toBe(true);
-    expect(workers).toHaveLength(1);
 
     send(run);
+    worker(1).emit({ t: "booted" });
+    expect(worker(1).received).toEqual([bootMessage, command]);
+    expect(worker(0).received).toEqual([bootMessage, command]);
+  });
+
+  it("boots one spare when the runtime arrives", () => {
+    const { workers, worker, send, sent } = boot();
+    send(runtime);
+    send(runtime);
+    expect(workers).toHaveLength(1);
+    expect(worker(0).options).toEqual({ type: "module" });
+    expect(worker(0).received).toEqual([bootMessage]);
+
+    worker(0).emit({ t: "booted" });
+    expect(worker(0).received).toEqual([bootMessage]); // no code until a run asks for it
+    expect(sent()).toEqual([]);
+  });
+
+  it("hands a booted spare the code at once, and counts timeoutMs from then", () => {
+    const { workers, worker, send, sent } = boot();
+    send(runtime);
+    worker(0).emit({ t: "booted" });
+    vi.advanceTimersByTime(allowance * 2); // an idle spare has no time limit
+    send(load);
+    send(run);
+    expect(workers).toHaveLength(1);
+    expect(worker(0).received).toEqual([bootMessage, command]);
+
+    vi.advanceTimersByTime(1000);
+    expect(sent()).toEqual([{ t: "run-done", runId: "r", exitOk: false, error: "timeout", durationMs: 1000 }]);
+  });
+
+  it.each<[string, HostToSandbox, (worker: { emit(data: unknown): void }) => void]>([
+    [
+      "a run",
+      run,
+      (worker) => {
+        worker.emit({ t: "run-done", exitOk: true });
+      },
+    ],
+    [
+      "a test",
+      test,
+      (worker) => {
+        worker.emit({ t: "test-done", results: [] });
+      },
+    ],
+    ["a timeout", run, () => vi.advanceTimersByTime(1000)],
+  ])("runs in the spare, and boots the next one only when %s ends it", (_name, msg, end) => {
+    const { workers, worker } = running(msg);
+    worker(0).emit({ t: "booted" });
+    expect(workers).toHaveLength(1);
+
+    end(worker(0));
     expect(workers).toHaveLength(2);
+    expect(worker(0).terminated).toBe(true);
+    expect(worker(1).terminated).toBe(false);
     expect(worker(1).received).toEqual([bootMessage]);
+  });
+
+  it.each([
+    ["javascript", javascriptLoad],
+    ["a simulation", simulationLoad],
+  ])("terminates the spare on a load of %s, and boots cold after switching back", (_name, other) => {
+    const { workers, worker, send, url } = boot();
+    send(runtime);
+    send(other);
+    expect(worker(0).terminated).toBe(true);
+    expect(worker(0).onmessage).toBeNull();
+    expect(url.revokeObjectURL).toHaveBeenCalledWith("blob:0");
+
+    const before = workers.length;
+    send(load);
+    expect(workers).toHaveLength(before); // a Python load boots no spare
+    send(run);
+    expect(workers).toHaveLength(before + 1);
+    expect(worker(before).received).toEqual([bootMessage]);
+  });
+
+  it("gives a spare that is still booting only what is left of its start-up time", () => {
+    const { workers, worker, send, sent } = boot();
+    send(runtime);
+    vi.advanceTimersByTime(10000);
+    send(load);
+    send(run);
+    expect(workers).toHaveLength(1);
+    vi.advanceTimersByTime(allowance - 10000 - 1);
+    expect(sent()).toEqual([]);
+    vi.advanceTimersByTime(1);
+
+    expect(sent()).toEqual([{ t: "run-done", runId: "r", exitOk: false, error: notStarted, durationMs: 0 }]);
+    expect(worker(0).terminated).toBe(true);
+  });
+
+  it.each<[string, (worker: ReturnType<ReturnType<typeof boot>["worker"]>) => void]>([
+    [
+      "posts `boot-failed`",
+      (worker) => {
+        worker.emit({ t: "boot-failed", error: "no wasm" });
+      },
+    ],
+    ["throws", (worker) => worker.onerror?.({ message: "no wasm" })],
+  ])("discards a spare that %s before a run, and boots a fresh Worker for it", (_name, break_) => {
+    const { workers, worker, send, sent, url } = boot();
+    send(runtime);
+    break_(worker(0));
+    expect(worker(0).terminated).toBe(true);
+    expect(url.revokeObjectURL).toHaveBeenCalledWith("blob:0");
+    expect(workers).toHaveLength(1);
+    expect(sent()).toEqual([]);
+
+    send(load);
+    send(run);
+    expect(workers).toHaveLength(2);
+    worker(1).emit({ t: "booted" });
+    expect(worker(1).received).toEqual([bootMessage, command]);
   });
 
   it("counts timeoutMs and durationMs from `booted`, not from when the Worker started", () => {
@@ -309,10 +419,9 @@ describe("boot.js runtime bundles", () => {
   const bundle: HostToSandbox = { t: "runtime", runtime: "python", source: "code", assets: { a: new ArrayBuffer(1) } };
 
   it("stores a bundle from the parent under its runtime", () => {
-    const { bundles, workers, send } = boot();
+    const { bundles, send } = boot();
     send(bundle);
     expect([...bundles]).toEqual([["python", bundle]]);
-    expect(workers).toEqual([]);
   });
 
   it("ignores a bundle from any other source", () => {
