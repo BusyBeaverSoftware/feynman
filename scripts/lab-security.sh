@@ -184,7 +184,11 @@ verdict("a run over timeoutMs is killed and reported as a timeout within 500 ms 
 c = case("fresh-worker")
 verdict("each run starts in a fresh Worker", c["passed"], c["detail"])
 
-# 6. The Python runtime, from the files the app ships.
+# 6. The SQL runtime: sql.js's wasm compiles under the sandbox's CSP.
+c = case("sql-select")
+verdict("a SQL lab prints its rows, and each run starts from a freshly seeded database", c["passed"], c["detail"])
+
+# 7. The Python runtime, from the files the app ships.
 c = case("python-reuse")
 verdict("two Python labs run, and the runtime's files are fetched only once", c["passed"], c["detail"])
 c = case("python-offline")
@@ -196,7 +200,7 @@ c = case("python-timeout")
 verdict("a Python run over timeoutMs, counted from when its code starts, is reported as a timeout", c["passed"], c["detail"])
 
 extra = sorted(set(cases) - {"fetch-example", "fetch-canary", "control", "ipc-from-worker", "forge-probe", "self-nav", "timeout", "fresh-worker",
-                             "python-reuse", "python-offline", "python-assert", "python-timeout"})
+                             "sql-select", "python-reuse", "python-offline", "python-assert", "python-timeout"})
 verdict("the self-test ran only the expected cases", not extra, "unexpected cases: " + repr(extra))
 
 print("LAB-SECURITY: " + ("pass" if fails == 0 else "fail (" + str(fails) + ")"))
