@@ -228,6 +228,13 @@ export const en = {
       dark: "Dark",
     },
     save: "Save",
+    imageModelOff: "Off (no generated images)",
+    modelNotListed: (id: string) => `${id} (not offered for your key)`,
+    modelsNeedKey: {
+      anthropic: "Save the Anthropic API key to pick from the models it can use.",
+      imagegen: "Save the image API key to pick from the models it can use.",
+    },
+    modelsFailed: (cause: string) => reason("Could not list the models", cause),
     enterNumber: (label: string) => `Could not save ${label}: enter a number`,
     fieldSaveFailed: (label: string, cause: string) => reason(`Could not save ${label}`, cause),
     loadFailed: (cause: string) => reason("Could not load the settings", cause),

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { monthToDateSpend } from "../ipc/cost";
+import { listModels, type ModelOption, type ModelProvider } from "../ipc/models";
 import { deleteSecret, hasSecret, setSecret, type SecretName } from "../ipc/secrets";
 import { getSettings, updateSetting, type AppSettings, type Theme } from "../ipc/settings";
 import { en } from "../strings/en";
@@ -16,10 +17,21 @@ type SettingKey = keyof AppSettings;
 
 interface Field {
   key: SettingKey;
-  control: "text" | "number" | "checkbox" | "select";
+  control: "text" | "number" | "checkbox" | "select" | "model";
   /** For a select: each value with its label. */
   options?: readonly (readonly [string, string])[];
+  /** For a model: whose models the picker offers. */
+  provider?: ModelProvider;
 }
+
+/** A provider's models: still loading, its key is not stored (null), a failure, or the list. */
+type ModelList =
+  | { state: "loading" }
+  | { state: "no-key" }
+  | { state: "failed"; cause: string }
+  | { state: "ready"; models: ModelOption[] };
+
+type ModelLists = Record<ModelProvider, ModelList>;
 
 type SectionId = keyof typeof t.sections;
 
@@ -28,9 +40,9 @@ const SECTIONS: readonly { id: SectionId; fields: readonly Field[] }[] = [
   {
     id: "models",
     fields: [
-      { key: "models.planner", control: "text" },
-      { key: "models.writer", control: "text" },
-      { key: "models.grader", control: "text" },
+      { key: "models.planner", control: "model", provider: "anthropic" },
+      { key: "models.writer", control: "model", provider: "anthropic" },
+      { key: "models.grader", control: "model", provider: "anthropic" },
     ],
   },
   {
@@ -44,7 +56,7 @@ const SECTIONS: readonly { id: SectionId; fields: readonly Field[] }[] = [
     id: "media",
     fields: [
       { key: "media.videoEnabled", control: "checkbox" },
-      { key: "media.imageModel", control: "text" },
+      { key: "media.imageModel", control: "model", provider: "imagegen" },
     ],
   },
   {
@@ -67,7 +79,7 @@ const SECTIONS: readonly { id: SectionId; fields: readonly Field[] }[] = [
 ];
 
 /** One key: whether it is stored, and a way to replace or remove it. Its value is never read back. */
-function SecretRow({ name, label }: { name: SecretName; label: string }) {
+function SecretRow({ name, label, onChanged }: { name: SecretName; label: string; onChanged: () => void }) {
   // null until the keyring has answered, so "Not set" never flashes up for a stored key.
   const [isSet, setIsSet] = useState<boolean | null>(null);
   const [value, setValue] = useState("");
@@ -86,6 +98,7 @@ function SecretRow({ name, label }: { name: SecretName; label: string }) {
       await action();
       setValue("");
       setIsSet(await hasSecret(name));
+      onChanged();
     } catch (reason) {
       setError(failure(String(reason)));
     }
@@ -164,9 +177,10 @@ function SettingsSection(props: {
   id: SectionId;
   fields: readonly Field[];
   settings: AppSettings;
+  models: ModelLists;
   children?: ReactNode;
 }) {
-  const { id, fields, settings, children } = props;
+  const { id, fields, settings, models, children } = props;
   const [saved, setSaved] = useState(() => toDraft(fields, settings));
   const [draft, setDraft] = useState(saved);
   const [error, setError] = useState<string | null>(null);
@@ -204,7 +218,27 @@ function SettingsSection(props: {
     setDraft((previous) => ({ ...previous, [key]: value }));
   }
 
-  function control({ key, control, options }: Field) {
+  function control({ key, control, options, provider }: Field) {
+    if (control === "model" && provider !== undefined) {
+      const list = models[provider];
+      if (list.state === "ready" && list.models.length > 0) {
+        return modelSelect(key, provider, list.models);
+      }
+      return (
+        <>
+          <input
+            id={key}
+            type="text"
+            value={String(draft[key])}
+            onChange={(event) => {
+              set(key, event.target.value);
+            }}
+          />
+          {list.state === "no-key" && <small> {t.modelsNeedKey[provider]}</small>}
+          {list.state === "failed" && <small> {t.modelsFailed(list.cause)}</small>}
+        </>
+      );
+    }
     if (control === "checkbox") {
       return (
         <input
@@ -247,6 +281,29 @@ function SettingsSection(props: {
     );
   }
 
+  /** A picker of the key's models; the stored value stays a choice even if the API no longer lists it. */
+  function modelSelect(key: SettingKey, provider: ModelProvider, listed: ModelOption[]) {
+    const value = String(draft[key]);
+    const choices: [string, string][] = listed.map((model) => [model.id, model.label]);
+    if (value !== "" && !listed.some((model) => model.id === value)) choices.unshift([value, t.modelNotListed(value)]);
+    if (provider === "imagegen") choices.unshift(["", t.imageModelOff]);
+    return (
+      <select
+        id={key}
+        value={value}
+        onChange={(event) => {
+          set(key, event.target.value);
+        }}
+      >
+        {choices.map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId}>{t.sections[id]}</h2>
@@ -265,9 +322,41 @@ function SettingsSection(props: {
   );
 }
 
+/** Each provider's models, fetched again whenever a key is saved or removed. */
+function useModelLists(keysChanged: number): ModelLists {
+  const [lists, setLists] = useState<ModelLists>({ anthropic: { state: "loading" }, imagegen: { state: "loading" } });
+
+  useEffect(() => {
+    let current = true;
+    for (const provider of ["anthropic", "imagegen"] as const) {
+      listModels(provider).then(
+        (models) => {
+          if (current) {
+            setLists((previous) => ({
+              ...previous,
+              [provider]: models === null ? { state: "no-key" } : { state: "ready", models },
+            }));
+          }
+        },
+        (reason: unknown) => {
+          if (current)
+            setLists((previous) => ({ ...previous, [provider]: { state: "failed", cause: String(reason) } }));
+        },
+      );
+    }
+    return () => {
+      current = false;
+    };
+  }, [keysChanged]);
+
+  return lists;
+}
+
 export function Settings() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [keysChanged, setKeysChanged] = useState(0);
+  const models = useModelLists(keysChanged);
 
   useEffect(() => {
     getSettings().then(setSettings, (reason: unknown) => {
@@ -281,13 +370,19 @@ export function Settings() {
       <section aria-labelledby="api-keys">
         <h2 id="api-keys">{t.apiKeysHeading}</h2>
         {SECRETS.map((secret) => (
-          <SecretRow key={secret.name} {...secret} />
+          <SecretRow
+            key={secret.name}
+            {...secret}
+            onChanged={() => {
+              setKeysChanged((count) => count + 1);
+            }}
+          />
         ))}
       </section>
       {error !== null && <p role="alert">{error}</p>}
       {settings !== null &&
         SECTIONS.map((section) => (
-          <SettingsSection key={section.id} {...section} settings={settings}>
+          <SettingsSection key={section.id} {...section} settings={settings} models={models}>
             {section.id === "cost" && <MonthSpend />}
           </SettingsSection>
         ))}

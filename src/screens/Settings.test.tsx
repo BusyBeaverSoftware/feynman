@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { monthToDateSpend } from "../ipc/cost";
+import { listModels } from "../ipc/models";
 import { deleteSecret, hasSecret, setSecret, type SecretName } from "../ipc/secrets";
 import { getSettings, updateSetting, type AppSettings } from "../ipc/settings";
 import { setThemePreference } from "../theme/theme";
 import { Settings } from "./Settings";
 
 vi.mock("../ipc/cost");
+vi.mock("../ipc/models");
 vi.mock("../ipc/secrets");
 vi.mock("../ipc/settings");
 
@@ -53,6 +55,7 @@ describe("Settings", () => {
     vi.mocked(getSettings).mockResolvedValue(DEFAULTS);
     vi.mocked(updateSetting).mockResolvedValue();
     vi.mocked(monthToDateSpend).mockResolvedValue(0);
+    vi.mocked(listModels).mockResolvedValue(null);
   });
 
   describe("spend", () => {
@@ -166,6 +169,107 @@ describe("Settings", () => {
       expect(alerts).toHaveLength(3);
       expect(alerts[0]).toHaveTextContent("keyring: unavailable");
       expect(screen.queryByLabelText("Anthropic API key", { selector: "input" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("model pickers", () => {
+    const CLAUDE = [
+      { id: "claude-fable-5-2", label: "Claude Fable 5.2" },
+      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
+      { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
+    ];
+    const IMAGES = [
+      { id: "gpt-image-2.6-flare", label: "gpt-image-2.6-flare" },
+      { id: "gpt-image-2", label: "gpt-image-2" },
+    ];
+
+    function withModels() {
+      vi.mocked(listModels).mockImplementation((provider) =>
+        Promise.resolve(provider === "anthropic" ? CLAUDE : IMAGES),
+      );
+    }
+
+    function optionLabels(select: HTMLElement) {
+      return within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+    }
+
+    it("offers the key's Claude models by name, with the stored one chosen", async () => {
+      withModels();
+      render(<Settings />);
+      const models = await form("Models");
+
+      const writer = await models.findByRole("combobox", { name: "Writer model" });
+      expect(writer).toHaveValue("claude-sonnet-5-5");
+      expect(optionLabels(writer)).toEqual(["Claude Fable 5.2", "Claude Sonnet 5.5", "Claude Haiku 5.5"]);
+    });
+
+    it("keeps a stored model the key no longer offers as a choice", async () => {
+      withModels();
+      render(<Settings />);
+      const models = await form("Models");
+
+      const planner = await models.findByRole("combobox", { name: "Planner model" });
+      expect(planner).toHaveValue("claude-opus-5-5");
+      expect(optionLabels(planner)[0]).toBe("claude-opus-5-5 (not offered for your key)");
+    });
+
+    it("saves the id of the picked model", async () => {
+      withModels();
+      render(<Settings />);
+      const models = await form("Models");
+
+      type(await models.findByRole("combobox", { name: "Planner model" }), "claude-fable-5-2");
+      fireEvent.click(models.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(updateSetting).toHaveBeenCalledWith("models.planner", "claude-fable-5-2");
+      });
+      expect(updateSetting).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers the image models with Off first, and saves a pick", async () => {
+      withModels();
+      render(<Settings />);
+      const media = await form("Media");
+
+      const image = await media.findByRole("combobox", { name: "Image model" });
+      expect(image).toHaveValue("");
+      expect(optionLabels(image)).toEqual(["Off (no generated images)", "gpt-image-2.6-flare", "gpt-image-2"]);
+      type(image, "gpt-image-2");
+      fireEvent.click(media.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(updateSetting).toHaveBeenCalledWith("media.imageModel", "gpt-image-2");
+      });
+    });
+
+    it("falls back to typing the id, and says why, without a key or when listing fails", async () => {
+      vi.mocked(listModels).mockImplementation((provider) =>
+        provider === "anthropic" ? Promise.reject(new Error("HTTP 401")) : Promise.resolve(null),
+      );
+      render(<Settings />);
+
+      const models = await form("Models");
+      expect(await models.findAllByText("Could not list the models: Error: HTTP 401")).toHaveLength(3);
+      expect(models.getByRole("textbox", { name: "Writer model" })).toHaveValue("claude-sonnet-5-5");
+      const media = await form("Media");
+      expect(await media.findByText("Save the image API key to pick from the models it can use.")).toBeInTheDocument();
+      expect(media.getByRole("textbox", { name: "Image model" })).toHaveValue("");
+    });
+
+    it("lists the models again once a key is saved", async () => {
+      render(<Settings />);
+      const models = await form("Models");
+      expect(models.getByRole("textbox", { name: "Writer model" })).toBeInTheDocument();
+      withModels();
+
+      const anthropic = await form("Anthropic API key");
+      type(anthropic.getByLabelText("Anthropic API key"), "sk-ant-test");
+      fireEvent.click(anthropic.getByRole("button", { name: "Save" }));
+
+      expect(await models.findByRole("combobox", { name: "Writer model" })).toHaveValue("claude-sonnet-5-5");
     });
   });
 
