@@ -446,12 +446,13 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **The 1..5 files and 2..10 tests are checked in `validateCodeLab`, not the Zod schema**, because the structured-output allow-list only takes `minItems` 0 or 1.
 - **No .deb rebuild or version bump.** The plugin is not registered, so nothing a user sees changed.
 
+### #164 code_lab View (2026-12-10)
+
+- **The reference solution is shown once an attempt has `rawScore` ≥ 0.999, or after 3 graded attempts** (spec: "never shown until after a passing attempt or 3 failed attempts"). `rawScore`, not `score`, so the hint penalty cannot hide it after a passing answer. A retaken card starts with no history, so it is hidden again.
+- **No .deb rebuild or version bump.** The View cannot be reached until #37 registers the plugin.
+
 ## #160 Pyodide Python runtime (2026-12-10)
 
 - **Lab timeouts exclude runtime start-up** (DEC-51; the issue calls it DEC-50, which #156 had already taken).
 - Every Python run boots a fresh Worker; booting one ahead of time is part 3 of #36.
 - `make lab-security` waits 180 s for the self-test's report instead of 60 s, because each Python case boots Pyodide.
-### #164 code_lab View (2026-12-10)
-
-- **The reference solution is shown once an attempt has `rawScore` ≥ 0.999, or after 3 graded attempts** (spec: "never shown until after a passing attempt or 3 failed attempts"). `rawScore`, not `score`, so the hint penalty cannot hide it after a passing answer. A retaken card starts with no history, so it is hidden again.
-- **No .deb rebuild or version bump.** The View cannot be reached until #37 registers the plugin.
