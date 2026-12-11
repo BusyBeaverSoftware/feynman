@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ViteDevServer } from "vite";
 import { describe, expect, it, vi } from "vitest";
-import { PYODIDE_FILES, type RuntimeDirectory } from "../src/labs/runtime-files";
+import { PYODIDE_FILES, SQLJS_FILES, type RuntimeDirectory } from "../src/labs/runtime-files";
 import { labRuntimes, readRuntimeFile } from "./vite-plugin-runtimes";
 
 const EXPECTED = [
@@ -39,10 +39,10 @@ function mounted(directories?: RuntimeDirectory[]) {
   return mounts;
 }
 
-function get(url: string) {
+function get(url: string, dir = "pyodide") {
   const res = { statusCode: 200, setHeader: vi.fn(), end: vi.fn<(body?: Buffer) => void>() };
   const req: unknown = { url };
-  mounted().get("/runtimes/pyodide/")?.(req as IncomingMessage, res as unknown as ServerResponse);
+  mounted().get(`/runtimes/${dir}/`)?.(req as IncomingMessage, res as unknown as ServerResponse);
   return res;
 }
 
@@ -50,13 +50,26 @@ const wasm = PYODIDE_FILES.filter(({ name }) => name === "pyodide.asm.wasm");
 
 describe("labRuntimes", () => {
   it("emits the six Python runtime files under runtimes/pyodide/ at build time", () => {
-    const assets = emitted();
+    const assets = emitted().filter((asset) => asset.fileName.startsWith("runtimes/pyodide/"));
 
     expect(assets.map((asset) => asset.fileName).sort()).toEqual(EXPECTED.map((name) => `runtimes/pyodide/${name}`));
     for (const file of PYODIDE_FILES) {
       const asset = assets.find((found) => found.fileName === `runtimes/pyodide/${file.name}`);
       expect(asset?.type).toBe("asset");
       expect(asset?.source.equals(readRuntimeFile(file))).toBe(true);
+    }
+  });
+
+  it("emits sql.js's two files from its package under runtimes/sql/", () => {
+    const assets = emitted().filter((asset) => asset.fileName.startsWith("runtimes/sql/"));
+
+    expect(assets.map((asset) => asset.fileName)).toEqual([
+      "runtimes/sql/sql-wasm-browser.js",
+      "runtimes/sql/sql-wasm-browser.wasm",
+    ]);
+    for (const asset of assets) {
+      const from = asset.fileName.replace("runtimes/sql/", "node_modules/sql.js/dist/");
+      expect(asset.source.equals(readFileSync(from))).toBe(true);
     }
   });
 
@@ -83,6 +96,12 @@ describe("labRuntimes", () => {
     expect(res.statusCode).toBe(200);
     expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "application/wasm");
     expect(wasm.map((file) => res.end.mock.calls[0]?.[0]?.equals(readRuntimeFile(file)))).toEqual([true]);
+  });
+
+  it.each(SQLJS_FILES)("serves $name in dev", (file) => {
+    const res = get(`/${file.name}`, "sql");
+    expect(res.statusCode).toBe(200);
+    expect(res.end.mock.calls[0]?.[0]?.equals(readRuntimeFile(file))).toBe(true);
   });
 
   it.each(["/package.json", "/../package.json", "/", "/pyodide.js"])("answers 404 for %s", (url) => {

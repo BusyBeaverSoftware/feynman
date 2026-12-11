@@ -4,7 +4,7 @@
 // never contain a closing script tag. It runs no lab code itself: every run or test gets a fresh Worker built from the
 // runtime's source, and so does every simulation load. Python is slow to start, so its next Worker is booted ahead of
 // time.
-/* global javascriptWorker, pythonWorker, simulationWorker */
+/* global javascriptWorker, pythonWorker, simulationWorker, sqlWorker */
 
 /** @typedef {import("../protocol").HostToSandbox} HostToSandbox */
 /** @typedef {import("../protocol").SandboxToHost} SandboxToHost */
@@ -25,7 +25,12 @@
  */
 
 /** @type {Partial<Record<Load["runtime"], () => void>>} */
-const runtimes = { javascript: javascriptWorker, typescript: javascriptWorker, python: pythonWorker };
+const runtimes = {
+  javascript: javascriptWorker,
+  typescript: javascriptWorker,
+  python: pythonWorker,
+  sql: sqlWorker,
+};
 
 /** How long Python may take to start. It must equal `RUNTIME_START_ALLOWANCE_MS.python` in host.ts; a test checks. */
 const PYTHON_START_TIMEOUT_MS = 15000;
@@ -59,12 +64,14 @@ function send(msg, transfer) {
 }
 
 /**
- * A fresh Worker running `source`, and the Blob URL to revoke when it ends.
+ * A fresh Worker running `source`, and the Blob URL to revoke when it ends. `prefix` is a script to run ahead of it.
  * @param {() => void} source
  * @param {WorkerOptions} [options]
+ * @param {string} [prefix]
  */
-function spawn(source, options) {
-  const url = URL.createObjectURL(new Blob([`(${source.toString()})();`], { type: "text/javascript" }));
+function spawn(source, options, prefix = "") {
+  const parts = [prefix, "\n;\n", `(${source.toString()})();`];
+  const url = URL.createObjectURL(new Blob(parts, { type: "text/javascript" }));
   return { url, worker: new Worker(url, options) };
 }
 
@@ -176,8 +183,9 @@ function start(command, { runtime, files, setup }) {
     return;
   }
   const isPython = runtime === "python";
+  const isSql = runtime === "sql";
   const bundle = bundles.get(runtime);
-  if (isPython && !bundle) {
+  if ((isPython || isSql) && !bundle) {
     fail(command, `runtime "${runtime}" is not loaded`);
     return;
   }
@@ -187,7 +195,9 @@ function start(command, { runtime, files, setup }) {
     python = spare ?? bootPython(bundle);
     spare = undefined;
   }
-  const { url, worker } = python ?? spawn(source);
+  // sql.js is a classic script, put in front of the SQL Worker's own.
+  const { url, worker } =
+    python ?? spawn(source, undefined, isSql ? new TextDecoder().decode(bundle?.assets?.["sql-wasm-browser.js"]) : "");
   let timer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
   stopRun = () => {
     clearTimeout(timer);
@@ -222,7 +232,8 @@ function start(command, { runtime, files, setup }) {
         finish({ t: "test-done", runId, results: data.results });
       }
     };
-    worker.postMessage({ command, files, setup });
+    // Posted without a transfer list: the frame keeps its copy of the files for the next run.
+    worker.postMessage({ command, files, setup, ...(isSql && { assets: bundle?.assets }) });
   };
 
   if (!python || python.state === "booted") {
