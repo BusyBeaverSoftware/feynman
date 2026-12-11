@@ -8,6 +8,7 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { aiGradeResponseSchema } from "../src/activities/core/aiGrade";
 import { ACTIVITY_PLUGINS, type AnyActivityPlugin } from "../src/activities/registry";
 import { DEPTH_LEVELS } from "../src/depth/levels";
+import { chartSchema } from "../src/lesson/chart";
 import { imagePickResponseSchema } from "../src/lesson/media";
 import { coursePlanSchemaForDepth, lessonRequestSchema, lessonSchemaForDepth } from "../src/lesson/schema";
 import { isAllowedKeyword, isRecord } from "./schema-allowlist";
@@ -81,6 +82,8 @@ function generationManifest(plugins: readonly AnyActivityPlugin[]) {
       // The lesson prompts state each type's fields: the lesson request schema leaves activities open.
       contentSchema: zodToStructuredOutputSchema(contentSchema),
     })),
+    // The fields of the visual blocks the lesson request has as JSON strings, stated in the lesson prompts.
+    visualSchemas: { chart: zodToStructuredOutputSchema(chartSchema) },
   };
 }
 

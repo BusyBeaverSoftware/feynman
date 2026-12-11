@@ -453,3 +453,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **`serde_json` keeps key order.** Found in the live check of this fix: sorted keys put `activity`, `caption` and `answer` before `kind`, so no lesson could contain an activity, diagram or worked example.
 - **The size guard is 4,000 compact bytes** (`the_request_schema_has_activities_as_strings_and_fits_the_api`): accepted at about 3,200, rejected at 5,418. It is a tripwire, not the API's real limit.
 
+## Charts in lessons (2026-12-10)
+
+- **Hand-drawn SVG, no chart library.** Bar, line and scatter cover the lesson cases (comparisons, change over time, relationships); a library such as Recharts or Chart.js would add a dependency and canvas output that jsdom cannot test. Pie and area were left out: pies compare poorly, and area adds nothing a line does not at 1–4 series.
+- **The chart is a JSON string in the request**, like an activity, which keeps `lesson.request.json` at about 3.3 KB, under the 4,000-byte tripwire; its fields are stated in the prompt from the manifest.
+- **Series colours** are the first four slots of the dataviz default categorical palette, light and dark. The check passes CVD separation in both themes; in light, slots 2–4 are under 3:1 on the white surface, so every chart has a legend or end labels and a table of its numbers.
+- **Live check**: a depth-2 lesson on world population produced a line and a bar chart, a depth-3 lesson on running speed two bar charts and a line; both passed the app's validation unchanged.
+

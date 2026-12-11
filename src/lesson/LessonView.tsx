@@ -4,6 +4,7 @@ import type { Media } from "../ipc/types";
 import { useShortcut } from "../keyboard/useShortcut";
 import { AssessmentBlock, type RenderActivity } from "./AssessmentBlock";
 import { CalloutBlock } from "./CalloutBlock";
+import { ChartBlock } from "./ChartBlock";
 import { DiagramBlock } from "./DiagramBlock";
 import { ImageBlock } from "./ImageBlock";
 import type { Block, Lesson } from "./schema";
@@ -55,6 +56,8 @@ function renderBlock(
       );
     case "diagram":
       return <DiagramBlock mermaid={block.mermaid} caption={block.caption} />;
+    case "chart":
+      return <ChartBlock chart={block.chart} caption={block.caption} />;
     case "image":
       return <ImageBlock block={block} media={media.get(index)} onRetry={onRetryMedia} />;
     case "video":

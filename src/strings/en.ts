@@ -187,6 +187,12 @@ export const en = {
     spendRow: (provider: string, month: string, all: string) => `${provider}: ${month} this month, ${all} all time`,
   },
 
+  chart: {
+    legend: "Series",
+    showNumbers: "Show the numbers",
+    source: (source: string) => `Source: ${source}`,
+  },
+
   settings: {
     title: "Settings",
     apiKeysHeading: "API keys",
