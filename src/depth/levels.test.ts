@@ -210,7 +210,8 @@ describe("checkLesson", () => {
     expect(checkLesson(withBlocks([...ofKind("activity"), words(400)]), 2).errors).toEqual([
       {
         path: "/blocks",
-        message: "Depth 2 needs at least 2 visuals (diagram, illustration, chart, image or video blocks), not 0.",
+        message:
+          "Depth 2 needs at least 2 visuals (diagram, illustration, animation, chart, image or video blocks), not 0.",
       },
     ]);
   });

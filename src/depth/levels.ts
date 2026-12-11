@@ -156,7 +156,7 @@ export const REMEDIAL_LEVEL: DepthLevelSpec = {
 const WORD_TOLERANCE = 0.15;
 
 /** The block kinds that count as visuals. */
-const VISUAL_KINDS: ReadonlySet<string> = new Set(["diagram", "image", "video", "chart", "illustration"]);
+const VISUAL_KINDS: ReadonlySet<string> = new Set(["diagram", "image", "video", "chart", "illustration", "animation"]);
 
 export function countWords(text: string): number {
   return text.match(/\S+/g)?.length ?? 0;
@@ -225,7 +225,7 @@ export function checkLesson(
   if (visuals < level.visuals[0]) {
     errors.push(
       at(
-        `Depth ${String(depth)} needs at least ${String(level.visuals[0])} visuals (diagram, illustration, chart, image or video blocks), not ${String(visuals)}.`,
+        `Depth ${String(depth)} needs at least ${String(level.visuals[0])} visuals (diagram, illustration, animation, chart, image or video blocks), not ${String(visuals)}.`,
       ),
     );
   }

@@ -262,7 +262,7 @@ mod tests {
         for line in [
             "depth-2 lesson: Explainer.",
             "worked examples): 250 to 500.",
-            "(blocks of kind \"diagram\", \"illustration\", \"chart\", \"image\" or \"video\"): 2 to 4.",
+            "(blocks of kind \"diagram\", \"illustration\", \"animation\", \"chart\", \"image\" or \"video\"): 2 to 4.",
             "(blocks of kind \"activity\"): 2 to 3.",
             "inside \"assessment\" blocks): none.",
             "Worked examples: exactly 1.",
@@ -275,7 +275,7 @@ mod tests {
         for line in [
             "depth-3 lesson: Lesson.",
             "worked examples): 700 to 1400.",
-            "(blocks of kind \"diagram\", \"illustration\", \"chart\", \"image\" or \"video\"): 4 to 8.",
+            "(blocks of kind \"diagram\", \"illustration\", \"animation\", \"chart\", \"image\" or \"video\"): 4 to 8.",
             "(blocks of kind \"activity\"): 3 to 6.",
             "inside \"assessment\" blocks): 5 to 8.",
             "Worked examples: 1 to 3.",
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(prompt.as_bytes(), remedial_system().as_bytes());
         for line in [
             "350 to 700.",
-            "(blocks of kind \"diagram\", \"illustration\", \"chart\" or \"image\"): 2 to 4.",
+            "(blocks of kind \"diagram\", \"illustration\", \"animation\", \"chart\" or \"image\"): 2 to 4.",
             "(blocks of kind \"activity\"): 3 to 5.",
             "Assessment blocks: none.",
             "\n### mcq\n",
@@ -357,7 +357,7 @@ mod tests {
             for line in [
                 &format!("depth-{depth} course"),
                 "worked examples): 450 to 1000.",
-                "(blocks of kind \"diagram\", \"illustration\", \"chart\", \"image\" or \"video\"): 3 to 6.",
+                "(blocks of kind \"diagram\", \"illustration\", \"animation\", \"chart\", \"image\" or \"video\"): 3 to 6.",
                 "(blocks of kind \"activity\"): 2 to 5.",
                 "inside \"assessment\" blocks): 3 to 5.",
                 "Reuse their keys from the plan exactly",

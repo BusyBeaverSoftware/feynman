@@ -3,6 +3,7 @@ import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import type { Media } from "../ipc/types";
 import { useShortcut } from "../keyboard/useShortcut";
 import { AssessmentBlock, type RenderActivity } from "./AssessmentBlock";
+import { AnimationBlock } from "./AnimationBlock";
 import { CalloutBlock } from "./CalloutBlock";
 import { ChartBlock } from "./ChartBlock";
 import { IllustrationBlock } from "./IllustrationBlock";
@@ -61,6 +62,8 @@ function renderBlock(
       return <ChartBlock chart={block.chart} caption={block.caption} />;
     case "illustration":
       return <IllustrationBlock svg={block.svg} alt={block.alt} caption={block.caption} />;
+    case "animation":
+      return <AnimationBlock steps={block.steps} alt={block.alt} caption={block.caption} />;
     case "image":
       return <ImageBlock block={block} media={media.get(index)} onRetry={onRetryMedia} />;
     case "video":

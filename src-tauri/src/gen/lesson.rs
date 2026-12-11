@@ -638,6 +638,10 @@ mod tests {
         );
         assert_eq!(by_kind("chart")["properties"]["chart"]["type"], "string");
         assert_eq!(by_kind("illustration")["properties"]["svg"]["type"], "string");
+        assert_eq!(
+            by_kind("animation")["properties"]["steps"]["items"]["properties"]["svg"]["type"],
+            "string"
+        );
         // The API rejected a lesson schema of 5,418 compact bytes as "The compiled grammar is too
         // large" and accepted this one at about 3,200 (2026-12-10). Growing past 4,000 needs a live check.
         assert!(schema.to_string().len() < 4_000, "{} bytes", schema.to_string().len());
