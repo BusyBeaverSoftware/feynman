@@ -2,7 +2,8 @@
 // The end of the lab sandbox's only script, inlined into lab.html after the runtimes' Worker sources (spec: Platform &
 // Stack » Lab runtimes and sandboxing). The script's exact bytes are hashed into the CSP at build time, and it must
 // never contain a closing script tag. It runs no lab code itself: every run or test gets a fresh Worker built from the
-// runtime's source, and so does every simulation load.
+// runtime's source, and so does every simulation load. Python is slow to start, so its next Worker is booted ahead of
+// time.
 /* global javascriptWorker, pythonWorker, simulationWorker */
 
 /** @typedef {import("../protocol").HostToSandbox} HostToSandbox */
@@ -11,6 +12,17 @@
 /** @typedef {Extract<HostToSandbox, { t: "runtime" }>} Runtime */
 /** @typedef {Extract<HostToSandbox, { t: "run" | "test" }>} Command */
 /** @typedef {Extract<HostToSandbox, { t: "sim-set" | "sim-step" | "sim-check" }>} SimCommand */
+/**
+ * A Python Worker that has been told to boot. `onSettled` is called when `state` leaves "booting", and again if the
+ * Worker fails after that, until its handlers are replaced.
+ * @typedef {object} PythonBoot
+ * @property {Worker} worker
+ * @property {string} url
+ * @property {number} spawnedAt
+ * @property {"booting" | "booted" | "failed"} state
+ * @property {string} [error]
+ * @property {() => void} onSettled
+ */
 
 /** @type {Partial<Record<Load["runtime"], () => void>>} */
 const runtimes = { javascript: javascriptWorker, typescript: javascriptWorker, python: pythonWorker };
@@ -31,6 +43,11 @@ let stopRun = () => {};
 let simulation = /** @type {Worker | undefined} */ (undefined);
 /** Ends the simulation, if there is one. */
 let stopSimulation = () => {};
+/**
+ * A Python Worker for the next run or test to take. It has never run lab code.
+ * @type {PythonBoot | undefined}
+ */
+let spare;
 
 /**
  * @param {SandboxToHost} msg
@@ -49,6 +66,58 @@ function send(msg, transfer) {
 function spawn(source, options) {
   const url = URL.createObjectURL(new Blob([`(${source.toString()})();`], { type: "text/javascript" }));
   return { url, worker: new Worker(url, options) };
+}
+
+/**
+ * A fresh Python Worker, booting from the bundle's files.
+ * @param {Runtime} bundle
+ * @returns {PythonBoot}
+ */
+function bootPython(bundle) {
+  // Pyodide needs a module Worker.
+  const { url, worker } = spawn(pythonWorker, { type: "module" });
+  /** @type {PythonBoot} */
+  const python = { worker, url, spawnedAt: performance.now(), state: "booting", onSettled: () => {} };
+  /**
+   * @param {"booted" | "failed"} state
+   * @param {string} [error]
+   */
+  const settle = (state, error) => {
+    python.state = state;
+    python.error = error;
+    python.onSettled();
+  };
+  worker.onmessage = ({ data }) => {
+    if (data?.t === "booted") settle("booted");
+    else if (data?.t === "boot-failed") settle("failed", String(data.error));
+  };
+  worker.onerror = (event) => {
+    settle("failed", event.message);
+  };
+  worker.postMessage({ t: "boot", assets: bundle.assets });
+  return python;
+}
+
+/** Boots a spare, unless there is one already or the host has not sent Python's files. */
+function spawnSpare() {
+  const bundle = bundles.get("python");
+  if (spare || !bundle) return;
+  const python = bootPython(bundle);
+  python.onSettled = () => {
+    if (python.state === "failed") dropSpare();
+  };
+  spare = python;
+}
+
+/** Ends the spare, if there is one. */
+function dropSpare() {
+  if (!spare) return;
+  const { worker, url } = spare;
+  spare = undefined;
+  worker.onmessage = null;
+  worker.onerror = null;
+  worker.terminate();
+  URL.revokeObjectURL(url);
 }
 
 /**
@@ -113,8 +182,12 @@ function start(command, { runtime, files, setup }) {
     return;
   }
 
-  // Pyodide needs a module Worker.
-  const { url, worker } = spawn(source, isPython ? { type: "module" } : undefined);
+  let python = /** @type {PythonBoot | undefined} */ (undefined);
+  if (isPython && bundle) {
+    python = spare ?? bootPython(bundle);
+    spare = undefined;
+  }
+  const { url, worker } = python ?? spawn(source);
   let timer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
   stopRun = () => {
     clearTimeout(timer);
@@ -124,14 +197,19 @@ function start(command, { runtime, files, setup }) {
     URL.revokeObjectURL(url);
     stopRun = () => {};
   };
+  /** Ends a run that got as far as the lab's code, and gets Python ready for the next one. @param {SandboxToHost} msg */
+  const finish = (msg) => {
+    stopRun();
+    send(msg);
+    if (isPython) spawnSpare();
+  };
   /** Hands the code to the Worker. `timeoutMs` and `durationMs` count from here. */
   const execute = () => {
     clearTimeout(timer);
     const startedAt = performance.now();
     const durationMs = () => performance.now() - startedAt;
     timer = setTimeout(() => {
-      stopRun();
-      send({ t: "run-done", runId, exitOk: false, error: "timeout", durationMs: durationMs() });
+      finish({ t: "run-done", runId, exitOk: false, error: "timeout", durationMs: durationMs() });
     }, command.timeoutMs);
     worker.onerror = null; // from here on an error is the lab code's, not a failure to start
     // Lab code can post from the Worker too, so only these messages and fields pass, always under this run's id.
@@ -139,37 +217,35 @@ function start(command, { runtime, files, setup }) {
       if (data?.t === "stdout" || data?.t === "stderr") {
         send({ t: data.t, runId, chunk: data.chunk });
       } else if (data?.t === "run-done") {
-        stopRun();
-        send({ t: "run-done", runId, exitOk: data.exitOk, error: data.error, durationMs: durationMs() });
+        finish({ t: "run-done", runId, exitOk: data.exitOk, error: data.error, durationMs: durationMs() });
       } else if (data?.t === "test-done") {
-        stopRun();
-        send({ t: "test-done", runId, results: data.results });
+        finish({ t: "test-done", runId, results: data.results });
       }
     };
     worker.postMessage({ command, files, setup });
   };
 
-  if (!isPython) {
+  if (!python || python.state === "booted") {
     execute();
     return;
   }
-  // Python boots from its files first, under a time limit of its own.
+  // Python boots from its files first, under a time limit of its own, which a spare has been using since its spawn.
   /** @param {string} [reason] */
   const startFailed = (reason) => {
     stopRun();
     fail(command, `the Python runtime did not start${reason ? `: ${reason}` : ""}`);
   };
-  timer = setTimeout(() => {
-    startFailed();
-  }, PYTHON_START_TIMEOUT_MS);
-  worker.onmessage = ({ data }) => {
-    if (data?.t === "booted") execute();
-    else if (data?.t === "boot-failed") startFailed(String(data.error));
+  const timeLeft = PYTHON_START_TIMEOUT_MS - (performance.now() - python.spawnedAt);
+  timer = setTimeout(
+    () => {
+      startFailed();
+    },
+    Math.max(0, timeLeft),
+  );
+  python.onSettled = () => {
+    if (python.state === "booted") execute();
+    else startFailed(python.error);
   };
-  worker.onerror = (event) => {
-    startFailed(event.message);
-  };
-  worker.postMessage({ t: "boot", assets: bundle?.assets });
 }
 
 addEventListener("message", (event) => {
@@ -177,8 +253,10 @@ addEventListener("message", (event) => {
   const msg = /** @type {HostToSandbox} */ (event.data);
   if (msg.t === "runtime") {
     bundles.set(msg.runtime, msg);
+    if (msg.runtime === "python") spawnSpare();
   } else if (msg.t === "load") {
     loaded = msg;
+    if (msg.runtime !== "python") dropSpare();
     if (msg.runtime === "simulation") startSimulation(msg);
     else stopSimulation();
   } else if (msg.t === "run" || msg.t === "test") {
