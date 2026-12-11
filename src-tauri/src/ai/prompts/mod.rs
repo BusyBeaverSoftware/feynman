@@ -13,6 +13,7 @@ const LESSON: &str = include_str!("lesson.md");
 const QUICK: &str = include_str!("quick.md");
 const REMEDIAL: &str = include_str!("remedial.md");
 const VIDEO_PICK: &str = include_str!("video_pick.md");
+const VISUALS: &str = include_str!("visuals.md");
 const MANIFEST: &str = include_str!("../../../../schemas/generation-manifest.json");
 
 /// The parts of `schemas/generation-manifest.json` the prompts state and the plan check reads.
@@ -21,6 +22,13 @@ const MANIFEST: &str = include_str!("../../../../schemas/generation-manifest.jso
 struct Manifest {
     depth_levels: BTreeMap<String, Level>,
     activities: Vec<Activity>,
+    visual_schemas: VisualSchemas,
+}
+
+/// The fields of the visual blocks a lesson request has as JSON strings.
+#[derive(Deserialize)]
+struct VisualSchemas {
+    chart: serde_json::Value,
 }
 
 #[derive(Deserialize)]
@@ -189,6 +197,10 @@ fn fill_lesson(template: &str, depth: u8) -> String {
         .replace("{{assessment_items}}", &range(level.assessment_items))
         .replace("{{worked_examples}}", &range(level.worked_examples))
         .replace("{{max_videos}}", &videos)
+        .replace(
+            "{{visual_blocks}}",
+            &VISUALS.replace("{{chart_schema}}", &manifest.visual_schemas.chart.to_string()),
+        )
         // Last: the guides contain `{{…}}` of their own, which must stay as written.
         .replace("{{activity_types}}", &types)
 }
@@ -239,6 +251,8 @@ mod tests {
                 prompt.contains(ENCODED_ACTIVITIES),
                 "depth {depth} says how to encode activities"
             );
+            let chart = format!("```json\n{}\n```", manifest.visual_schemas.chart);
+            assert!(prompt.contains(&chart), "depth {depth} states the chart fields");
         }
     }
 
@@ -248,7 +262,7 @@ mod tests {
         for line in [
             "depth-2 lesson: Explainer.",
             "worked examples): 250 to 500.",
-            "(blocks of kind \"diagram\", \"image\" or \"video\"): 2 to 4.",
+            "(blocks of kind \"diagram\", \"image\", \"video\" or \"chart\"): 2 to 4.",
             "(blocks of kind \"activity\"): 2 to 3.",
             "inside \"assessment\" blocks): none.",
             "Worked examples: exactly 1.",
@@ -261,7 +275,7 @@ mod tests {
         for line in [
             "depth-3 lesson: Lesson.",
             "worked examples): 700 to 1400.",
-            "(blocks of kind \"diagram\", \"image\" or \"video\"): 4 to 8.",
+            "(blocks of kind \"diagram\", \"image\", \"video\" or \"chart\"): 4 to 8.",
             "(blocks of kind \"activity\"): 3 to 6.",
             "inside \"assessment\" blocks): 5 to 8.",
             "Worked examples: 1 to 3.",
@@ -278,7 +292,7 @@ mod tests {
         assert_eq!(prompt.as_bytes(), remedial_system().as_bytes());
         for line in [
             "350 to 700.",
-            "(blocks of kind \"diagram\" or \"image\"): 2 to 4.",
+            "(blocks of kind \"diagram\", \"image\" or \"chart\"): 2 to 4.",
             "(blocks of kind \"activity\"): 3 to 5.",
             "Assessment blocks: none.",
             "\n### mcq\n",
@@ -343,7 +357,7 @@ mod tests {
             for line in [
                 &format!("depth-{depth} course"),
                 "worked examples): 450 to 1000.",
-                "(blocks of kind \"diagram\", \"image\" or \"video\"): 3 to 6.",
+                "(blocks of kind \"diagram\", \"image\", \"video\" or \"chart\"): 3 to 6.",
                 "(blocks of kind \"activity\"): 2 to 5.",
                 "inside \"assessment\" blocks): 3 to 5.",
                 "Reuse their keys from the plan exactly",

@@ -184,7 +184,7 @@ impl Checker<'_> {
     async fn response(&self, response: &MessageResult) -> Result<Checked, GenError> {
         match response_json(response) {
             Ok(mut lesson) => {
-                decode_activities(&mut lesson);
+                decode_encoded(&mut lesson);
                 let check = self.lesson(&lesson).await?;
                 Ok(Checked {
                     lesson: Some(lesson),
@@ -202,10 +202,10 @@ impl Checker<'_> {
     }
 }
 
-/// Turns each activity the request schema had as a JSON string back into its object, in place. A
+/// Turns each activity and chart the request schema had as a JSON string back into its object, in place. A
 /// string that is not a JSON object is left as it is, so the schema check reports it at its path and
 /// the repair or the drop of invalid blocks deals with it like any other invalid activity.
-fn decode_activities(lesson: &mut Value) {
+fn decode_encoded(lesson: &mut Value) {
     let decode = |slot: &mut Value| {
         if let Some(text) = slot.as_str() {
             if let Ok(object @ Value::Object(_)) = serde_json::from_str::<Value>(text) {
@@ -218,6 +218,7 @@ fn decode_activities(lesson: &mut Value) {
     for block in blocks.into_iter().flatten() {
         match block.get("kind").and_then(Value::as_str) {
             Some("activity") => block.get_mut("activity").into_iter().for_each(decode),
+            Some("chart") => block.get_mut("chart").into_iter().for_each(decode),
             Some("assessment") => block
                 .get_mut("activities")
                 .and_then(Value::as_array_mut)
@@ -635,6 +636,7 @@ mod tests {
             by_kind("assessment")["properties"]["activities"]["items"]["type"],
             "string"
         );
+        assert_eq!(by_kind("chart")["properties"]["chart"]["type"], "string");
         // The API rejected a lesson schema of 5,418 compact bytes as "The compiled grammar is too
         // large" and accepted this one at about 3,200 (2026-12-10). Growing past 4,000 needs a live check.
         assert!(schema.to_string().len() < 4_000, "{} bytes", schema.to_string().len());
@@ -696,6 +698,14 @@ mod tests {
     }
 
     #[test]
+    fn a_chart_encoded_as_a_string_is_decoded() {
+        let chart = json!({"type": "bar", "title": "t", "series": []});
+        let mut lesson = json!({"blocks": [{"kind": "chart", "chart": chart.to_string(), "caption": "c"}]});
+        decode_encoded(&mut lesson);
+        assert_eq!(lesson["blocks"][0]["chart"], chart);
+    }
+
+    #[test]
     fn decoding_leaves_answers_that_are_not_lessons_alone() {
         for mut value in [
             json!("text"),
@@ -704,7 +714,7 @@ mod tests {
             json!({"blocks": [{"kind": "activity"}]}),
         ] {
             let before = value.clone();
-            decode_activities(&mut value);
+            decode_encoded(&mut value);
             assert_eq!(value, before);
         }
     }

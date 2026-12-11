@@ -1440,5 +1440,59 @@
         "additionalProperties": false
       }
     }
-  ]
+  ],
+  "visualSchemas": {
+    "chart": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["bar", "line", "scatter"]
+        },
+        "title": {
+          "type": "string"
+        },
+        "xLabel": {
+          "type": "string"
+        },
+        "yLabel": {
+          "type": "string"
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "string"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["x", "y"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["name", "points"],
+            "additionalProperties": false
+          }
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": ["type", "title", "xLabel", "yLabel", "series", "source"],
+      "additionalProperties": false
+    }
+  }
 }
