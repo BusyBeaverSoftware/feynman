@@ -23,4 +23,11 @@ export const PYODIDE_FILES: RuntimeFile[] = [
   { name: "lab_runner.py", from: "src/labs/sandbox/lab_runner.py" },
 ];
 
-export const RUNTIME_DIRECTORIES: RuntimeDirectory[] = [{ dir: "pyodide", files: PYODIDE_FILES }];
+const fromSqlJs = (name: string): RuntimeFile => ({ name, from: `node_modules/sql.js/dist/${name}` });
+
+export const SQLJS_FILES: RuntimeFile[] = [fromSqlJs("sql-wasm-browser.js"), fromSqlJs("sql-wasm-browser.wasm")];
+
+export const RUNTIME_DIRECTORIES: RuntimeDirectory[] = [
+  { dir: "pyodide", files: PYODIDE_FILES },
+  { dir: "sql", files: SQLJS_FILES },
+];
