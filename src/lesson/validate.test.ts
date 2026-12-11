@@ -66,7 +66,10 @@ describe("validateLesson", () => {
     const { errors, warnings } = validateLesson(tooMany, 2);
     expect(errors).toEqual([
       { path: "/blocks", message: "Depth 2 needs 2 to 3 inline activities, not 5." },
-      { path: "/blocks", message: "Depth 2 needs at least 2 visuals (diagram, image, video or chart blocks), not 0." },
+      {
+        path: "/blocks",
+        message: "Depth 2 needs at least 2 visuals (diagram, illustration, chart, image or video blocks), not 0.",
+      },
     ]);
     expect(warnings).toHaveLength(2); // too few words and no worked example
   });
@@ -76,6 +79,14 @@ describe("validateLesson", () => {
     const { errors, warnings } = validateLesson(raw, 3);
     expect(errors.map((issue) => issue.path)).toEqual(["/blocks/0/markdown", "/blocks/1/activity/options"]);
     expect(warnings).toEqual([]);
+  });
+
+  it("reports an illustration's SVG problems at its svg field", () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><script/></svg>';
+    const { errors } = validateLesson(lesson({ kind: "illustration", svg, alt: "a", caption: "c" }), 3);
+    expect(errors).toEqual([
+      { path: "/blocks/0/svg", message: "<script> is not allowed; draw with shapes, paths and text." },
+    ]);
   });
 
   it("reports a value that is not a lesson at all", () => {

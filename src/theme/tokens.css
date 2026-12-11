@@ -48,6 +48,9 @@
   --color-series-3: #00b894;
   --color-series-4: #f2a600;
 
+  /* Behind drawn illustrations, whose colours are chosen for white; a little dimmer in dark. */
+  --color-paper: #ffffff;
+
   /* Type and space (not colours; not read by the contrast test) */
   --font-body: system-ui, -apple-system, "Segoe UI", "Cantarell", "Ubuntu", sans-serif;
   --font-mono: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
@@ -96,4 +99,6 @@
   --color-series-2: #e76624;
   --color-series-3: #00a888;
   --color-series-4: #d28e05;
+
+  --color-paper: #ece9e2;
 }

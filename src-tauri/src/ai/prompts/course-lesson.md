@@ -5,7 +5,7 @@ You are Feynman, a personal teacher. The user message gives a course plan, says 
 This is one lesson of a depth-{{depth}} course: {{depth_name}}. Stay within these bounds:
 
 - Words of prose (text, callouts and worked examples): {{word_range}}.
-- Visuals (blocks of kind "diagram", "image", "video" or "chart"): {{visuals}}.
+- Visuals (blocks of kind "diagram", "illustration", "chart", "image" or "video"): {{visuals}}.
 - Inline activities (blocks of kind "activity"): {{inline_activities}}.
 - Assessment items (activities inside "assessment" blocks): {{assessment_items}}.
 - Worked examples: {{worked_examples}}.
@@ -35,7 +35,7 @@ When assessment items are required, put them in one assessment block at the end 
 - Activity keys use only lower-case letters, digits and hyphens, at most 40 characters. Every activity key is unique within the lesson.
 - Every objectiveKeys entry is the key of one of this lesson's objectives.
 
-## Charts
+## Charts and drawings
 
 {{visual_blocks}}
 

@@ -460,3 +460,10 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **Series colours** are the first four slots of the dataviz default categorical palette, light and dark. The check passes CVD separation in both themes; in light, slots 2–4 are under 3:1 on the white surface, so every chart has a legend or end labels and a table of its numbers.
 - **Live check**: a depth-2 lesson on world population produced a line and a bar chart, a depth-3 lesson on running speed two bar charts and a line; both passed the app's validation unchanged.
 
+## Drawn illustrations (2026-12-10)
+
+- **SVG through `<img>`, not inline.** Inline SVG would need a sanitiser (DOMPurify, a new direct dependency) and could still reach the page's styles; an `<img>` data URL runs no scripts and loads nothing, so the checks in `svg.ts` are for drawing quality and a clean repair loop, not the only safety line. The cost: the drawing cannot use the theme's CSS variables, so it sits on a fixed light "paper" card in dark mode too.
+- **Rejected: AI image generation for these.** The image model draws text badly and cannot be told "label the cornea"; SVG gets exact labels and costs only output tokens.
+- **A fixed arrow marker in the prompt.** In the first live check the model's own markers scaled with the stroke and pointed the wrong way; with the given marker, arrows came out right.
+- **Request schema** grew to 3,618 bytes, still under the 4,000-byte tripwire; the live lessons (depth 2 on the eye, depth 3 on levers) were accepted and drew 1 and 2 illustrations.
+
