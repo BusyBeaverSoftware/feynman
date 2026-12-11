@@ -324,6 +324,7 @@ mod tests {
     const D3: &str = include_str!("../../../src/lesson/fixtures/lesson.d3.json");
     const D4: &str = include_str!("../../../src/lesson/fixtures/lesson.d4.json");
     const D5: &str = include_str!("../../../src/lesson/fixtures/lesson.d5.json");
+    const CODE_LAB: &str = include_str!("../../../src/activities/code_lab/fixtures/code_lab.json");
     const REFUSAL: &str = include_str!("../../tests/fixtures/sse/refusal.sse");
     const QUERY: &str = "Why do screens mix red, green and blue?";
     const MODEL: &str = "test-model";
@@ -725,6 +726,33 @@ mod tests {
         assert!(client.requests()[1]
             .user
             .contains("wrong at /blocks/4/activity/options"));
+    }
+
+    #[tokio::test]
+    async fn a_lab_whose_reference_solution_still_fails_after_the_repair_is_dropped() {
+        let mut lesson = fixture(D3);
+        let blocks = lesson["blocks"].as_array_mut().expect("blocks");
+        let index = blocks
+            .iter()
+            .position(|block| block["kind"] == "activity")
+            .expect("the depth-3 fixture has an activity");
+        blocks[index]["activity"] = fixture(CODE_LAB);
+        let client = RecordedClient::new([answer(&lesson), answer(&lesson)]);
+        let path = format!("/blocks/{index}/activity/referenceSolution");
+        let failing = errors(&[path.as_str()]);
+        let validator = StubValidator::new([failing.clone(), failing, passing()]);
+
+        let (saved, _, log) = expect_ready(generate(&client, &validator, 3).await.expect("generated"));
+
+        assert_eq!(client.requests().len(), 2, "one repair call");
+        assert!(client.requests()[1].user.contains(&format!("wrong at {path}")));
+        let mut expected = lesson;
+        expected["blocks"].as_array_mut().expect("blocks").remove(index);
+        assert_eq!(saved, expected);
+        assert_eq!(
+            messages(&log),
+            [("warn", "repair call"), ("warn", "dropped an invalid block")]
+        );
     }
 
     fn remedial_request() -> AiRequest {
