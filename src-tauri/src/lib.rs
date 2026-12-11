@@ -5,6 +5,7 @@ pub mod cost;
 pub mod db;
 pub mod gen;
 pub mod media;
+pub mod models;
 pub mod nav_guard;
 pub mod secrets;
 #[cfg(debug_assertions)]
@@ -89,6 +90,7 @@ pub fn run() {
             secrets::delete_secret,
             settings::get_settings,
             settings::update_setting,
+            models::list_models,
             cost::estimate_cost,
             cost::month_to_date_spend,
             db::commands::list_recent_courses,
