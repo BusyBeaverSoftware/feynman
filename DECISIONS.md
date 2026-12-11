@@ -451,6 +451,12 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **The reference solution is shown once an attempt has `rawScore` ≥ 0.999, or after 3 graded attempts** (spec: "never shown until after a passing attempt or 3 failed attempts"). `rawScore`, not `score`, so the hint penalty cannot hide it after a passing answer. A retaken card starts with no history, so it is hidden again.
 - **No .deb rebuild or version bump.** The View cannot be reached until #37 registers the plugin.
 
+### #37 registration and depth limits (2026-12-11)
+
+- **PLACEHOLDER: the webview has 120 s to answer `gen://validate`** (was 30 s, #6). The spec gives no figure. A Python lab's pre-save check is two test batches of up to 10 s each, plus up to 15 s start-up for each, and a lesson holds at most one lab.
+- **`checkLesson` enforces `labs`**, counting `code_lab` and `simulation_lab` activities, inline and in assessments. Like the other count errors it is reported at `/blocks`, so it gets the repair call and, if still over, the lesson is kept and the error logged.
+- **The code-lab guide also states the one-lab limit**, because no prompt template does, and without it the model would only learn of it from the repair call.
+
 ## #160 Pyodide Python runtime (2026-12-10)
 
 - **Lab timeouts exclude runtime start-up** (DEC-51; the issue calls it DEC-50, which #156 had already taken).
