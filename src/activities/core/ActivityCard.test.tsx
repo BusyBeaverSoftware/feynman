@@ -726,6 +726,29 @@ describe("ActivityCard lab props", () => {
     expect(latest()?.history).toEqual({ gradedRawScores: [0.5, 0.2, 1, 0] });
   });
 
+  it("replaces the last score in the history with a self-grade", async () => {
+    const graded: GradeResult = {
+      rawScore: 0,
+      score: 0,
+      outcome: "incorrect",
+      feedback: "The grader says no.",
+      grader: "ai",
+      reviewSeeds: [],
+    };
+    const { resolvePlugin, latest } = spyingPlugin({ grade: () => Promise.resolve(graded) });
+    renderCard({ resolvePlugin, askConfidence: false, priorRawScores: [0.2] });
+    fireEvent.click(button("Hint (2 left)")); // the history takes the self-grade's rawScore, not its score
+    type("x");
+    await click("Check");
+    expect(latest()?.history).toEqual({ gradedRawScores: [0.2, 0] });
+
+    await click("Disagree");
+    fireEvent.click(screen.getByRole("radio", { name: "Partly correct" }));
+    await click("Use my grade");
+
+    expect(latest()?.history).toEqual({ gradedRawScores: [0.2, 0.5] });
+  });
+
   it("starts the history empty without prior scores", () => {
     const { resolvePlugin, latest } = spyingPlugin();
     renderCard({ resolvePlugin });

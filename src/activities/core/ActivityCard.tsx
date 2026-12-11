@@ -153,6 +153,8 @@ function PluginCard(props: PluginCardProps) {
       reviewSeeds: graded.reviewSeeds,
     };
     setResult(overridden);
+    // Only the latest attempt can be overridden. A reload reads this rawScore from the saved result.
+    setGradedRawScores((previous) => [...previous.slice(0, -1), rawScore]);
     await props.onOverride?.(attemptNumber, overridden);
   }
 
