@@ -194,9 +194,11 @@ c = case("python-assert")
 verdict("a failing Python assert is reported with its message", c["passed"], c["detail"])
 c = case("python-timeout")
 verdict("a Python run over timeoutMs, counted from when its code starts, is reported as a timeout", c["passed"], c["detail"])
+c = case("python-warm")
+verdict("a second Python run starts in the spare Worker and returns in under 500 ms", c["passed"], c["detail"], c["detail"].split(";")[0])
 
 extra = sorted(set(cases) - {"fetch-example", "fetch-canary", "control", "ipc-from-worker", "forge-probe", "self-nav", "timeout", "fresh-worker",
-                             "python-reuse", "python-offline", "python-assert", "python-timeout"})
+                             "python-reuse", "python-offline", "python-assert", "python-timeout", "python-warm"})
 verdict("the self-test ran only the expected cases", not extra, "unexpected cases: " + repr(extra))
 
 print("LAB-SECURITY: " + ("pass" if fails == 0 else "fail (" + str(fails) + ")"))

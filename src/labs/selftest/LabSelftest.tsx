@@ -18,6 +18,8 @@ interface CaseResult {
 const FRAME_WAIT_MS = 5000;
 const SETTLE_MS = 1500;
 const SELF_NAV_WAIT_MS = 3000;
+const SPARE_BOOT_WAIT_MS = 5000; // Python takes about 2 s to boot
+const WARM_RUN_LIMIT_MS = 500;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -310,6 +312,21 @@ function pythonTimeout(): Promise<CaseResult> {
   });
 }
 
+function pythonWarm(): Promise<CaseResult> {
+  return withLabHost(async (host) => {
+    const first = await runPython(host, "print(1)");
+    await wait(SPARE_BOOT_WAIT_MS); // the sandbox is booting the second run's Worker
+    const started = performance.now();
+    const second = await runPython(host, "print(2)");
+    const elapsed = performance.now() - started;
+    return {
+      case: "python-warm",
+      passed: first.stdout === "1\n" && second.stdout === "2\n" && elapsed < WARM_RUN_LIMIT_MS,
+      detail: `second run took ${elapsed.toFixed(0)} ms (must be under ${String(WARM_RUN_LIMIT_MS)}); run 1: ${summary(first)}; run 2: ${summary(second)}`,
+    };
+  });
+}
+
 async function runAll(canary: string): Promise<CaseResult[]> {
   const cases: (() => Promise<CaseResult>)[] = [
     fetchExample,
@@ -324,6 +341,7 @@ async function runAll(canary: string): Promise<CaseResult[]> {
     () => pythonOffline(canary),
     pythonAssert,
     pythonTimeout,
+    pythonWarm,
   ];
   const results: CaseResult[] = [];
   for (const run of cases) {
