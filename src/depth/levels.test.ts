@@ -10,10 +10,11 @@ const explainer = lessonSchemaForDepth(2).parse(d2);
 const withBlocks = (blocks: Block[]): Lesson => ({ ...explainer, blocks });
 const words = (count: number): Block => ({ kind: "text", markdown: "word ".repeat(count), narrate: false });
 const ofKind = (kind: Block["kind"]) => explainer.blocks.filter((block) => block.kind === kind);
-/** Two activities and one worked example, plus `count` words of text; the other prose is `fixed` words. */
+const diagram: Block = { kind: "diagram", mermaid: "flowchart LR", caption: "not counted" };
+/** Two activities, one worked example and two diagrams, plus `count` words of text; the other prose is 3 words. */
 const explainerOfWords = (count: number) => {
   const fixed: Block = { kind: "worked-example", problem: "p", steps: [{ markdown: "s" }], answer: "a" };
-  return withBlocks([...ofKind("activity"), fixed, words(count - 3)]);
+  return withBlocks([...ofKind("activity"), fixed, diagram, diagram, words(count - 3)]);
 };
 
 describe("DEPTH_LEVELS", () => {
@@ -47,26 +48,40 @@ describe("DEPTH_LEVELS", () => {
   };
 
   it.each([
-    [1, "Quick direct answer", [], [0, 0], [0, 0], [50, 250], [0, 0], 0, [0, 0], false, false],
+    [1, "Quick direct answer", [], [0, 0], [0, 0], [50, 250], [0, 1], [0, 0], 0, [0, 0], false, false],
     [
       2,
       "Explainer",
       ["mcq", "short_answer", "fill_blank", "flashcards"],
       [2, 3],
       [0, 0],
-      [400, 900],
+      [250, 500],
+      [2, 4],
       [1, 1],
       0,
       [0, 0],
       false,
       false,
     ],
-    [3, "Lesson", lessonTypes, [3, 6], [5, 8], [1500, 3000], [1, 3], 1, [0, 1], false, false],
-    [4, "Mini-course", lessonTypes, [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, true],
-    [5, "Thorough course", [...lessonTypes, "project"], [2, 5], [3, 5], [800, 2000], [0, 3], 1, [0, 1], true, true],
+    [3, "Lesson", lessonTypes, [3, 6], [5, 8], [700, 1400], [4, 8], [1, 3], 1, [0, 1], false, false],
+    [4, "Mini-course", lessonTypes, [2, 5], [3, 5], [450, 1000], [3, 6], [0, 3], 1, [0, 1], true, true],
+    [
+      5,
+      "Thorough course",
+      [...lessonTypes, "project"],
+      [2, 5],
+      [3, 5],
+      [450, 1000],
+      [3, 6],
+      [0, 3],
+      1,
+      [0, 1],
+      true,
+      true,
+    ],
   ] as const)(
     "holds the spec's values for depth %i",
-    (depth, name, types, inline, assessment, wordRange, worked, maxVideos, labs, reviewDefault, adaptive) => {
+    (depth, name, types, inline, assessment, wordRange, visuals, worked, maxVideos, labs, reviewDefault, adaptive) => {
       const { structure, ...level } = DEPTH_LEVELS[depth];
       expect(structure).not.toBe("");
       expect(level).toEqual({
@@ -76,6 +91,7 @@ describe("DEPTH_LEVELS", () => {
         inlineActivities: inline,
         assessmentItems: assessment,
         wordRange,
+        visuals,
         workedExamples: worked,
         maxVideos,
         labs,
@@ -135,6 +151,8 @@ describe("checkLesson", () => {
       { kind: "activity", activity: matching },
       block,
       { kind: "assessment", title: "t", activities: [matching], passThreshold: 0.7 },
+      diagram,
+      diagram,
     ]);
 
     expect(checkLesson(lesson, 2).errors.map((issue) => issue.path)).toEqual([
@@ -144,18 +162,18 @@ describe("checkLesson", () => {
     ]);
   });
 
-  it("warns about a 300-word lesson without raising an error", () => {
-    expect(checkLesson(explainerOfWords(300), 2)).toEqual({
+  it("warns about a 200-word lesson without raising an error", () => {
+    expect(checkLesson(explainerOfWords(200), 2)).toEqual({
       errors: [],
-      warnings: [{ path: "/blocks", message: "Depth 2 aims for 400 to 900 words, not 300." }],
+      warnings: [{ path: "/blocks", message: "Depth 2 aims for 250 to 500 words, not 200." }],
     });
   });
 
   it.each([
-    [339, 1],
-    [340, 0],
-    [1035, 0],
-    [1036, 1],
+    [212, 1],
+    [213, 0],
+    [575, 0],
+    [576, 1],
   ])("allows 15%% either side of the word range: %i words", (count, warnings) => {
     expect(checkLesson(explainerOfWords(count), 2).warnings).toHaveLength(warnings);
   });
@@ -171,8 +189,31 @@ describe("checkLesson", () => {
     expect(checkLesson(lesson, 2).warnings[0]?.message).toContain("not 7.");
   });
 
+  it.each([
+    [2, 1, 1],
+    [2, 2, 0],
+    [3, 3, 1],
+    [3, 4, 0],
+  ] as const)("at depth %i, %i visuals give %i errors", (depth, count, errors) => {
+    const image: Block = {
+      kind: "image",
+      request: { query: "q", alt: "a", purpose: "factual", allowGenerated: false },
+    };
+    const visuals = [diagram, image, diagram, diagram].slice(0, count);
+    const lesson = depth === 2 ? explainerOfWords(400) : lessonSchemaForDepth(3).parse(d3);
+    const others = lesson.blocks.filter((block) => !["diagram", "image", "video"].includes(block.kind));
+    const result = checkLesson(withBlocks([...others, ...visuals]), depth);
+    expect(result.errors.filter((issue) => issue.message.includes("visuals"))).toHaveLength(errors);
+  });
+
+  it("names the minimum when there are too few visuals", () => {
+    expect(checkLesson(withBlocks([...ofKind("activity"), words(400)]), 2).errors).toEqual([
+      { path: "/blocks", message: "Depth 2 needs at least 2 visuals (diagram, image or video blocks), not 0." },
+    ]);
+  });
+
   it("warns about the number of worked examples", () => {
-    const lesson = withBlocks([...ofKind("activity"), words(500)]);
+    const lesson = withBlocks([...ofKind("activity"), diagram, diagram, words(400)]);
     expect(checkLesson(lesson, 2).warnings).toEqual([
       { path: "/blocks", message: "Depth 2 aims for 1 worked examples, not 0." },
     ]);
@@ -189,33 +230,34 @@ describe("countWords", () => {
 describe("REMEDIAL_LEVEL", () => {
   const activity = ofKind("activity")[0] as Block;
   const remedial = (activities: number, wordCount: number) =>
-    withBlocks([...Array.from({ length: activities }, () => activity), words(wordCount)]);
+    withBlocks([...Array.from({ length: activities }, () => activity), diagram, diagram, words(wordCount)]);
 
   it("is depth 3 with the remedial limits", () => {
     expect(REMEDIAL_LEVEL).toEqual({
       ...DEPTH_LEVELS[3],
       inlineActivities: [3, 5],
       assessmentItems: [0, 0],
-      wordRange: [600, 1200],
+      wordRange: [350, 700],
+      visuals: [2, 4],
       workedExamples: [0, 1],
       labs: [0, 0],
       maxVideos: 0,
     });
   });
 
-  it("accepts 3 activities and 800 words", () => {
-    expect(checkLesson(remedial(3, 800), 3, REMEDIAL_LEVEL)).toEqual({ errors: [], warnings: [] });
+  it("accepts 3 activities and 500 words", () => {
+    expect(checkLesson(remedial(3, 500), 3, REMEDIAL_LEVEL)).toEqual({ errors: [], warnings: [] });
   });
 
   it("rejects 2 inline activities", () => {
-    expect(checkLesson(remedial(2, 800), 3, REMEDIAL_LEVEL).errors).toEqual([
+    expect(checkLesson(remedial(2, 500), 3, REMEDIAL_LEVEL).errors).toEqual([
       { path: "/blocks", message: "Depth 3 needs 3 to 5 inline activities, not 2." },
     ]);
   });
 
-  it("warns about 1,500 words without an error", () => {
-    const result = checkLesson(remedial(3, 1500), 3, REMEDIAL_LEVEL);
+  it("warns about 1,000 words without an error", () => {
+    const result = checkLesson(remedial(3, 1000), 3, REMEDIAL_LEVEL);
     expect(result.errors).toEqual([]);
-    expect(result.warnings).toEqual([{ path: "/blocks", message: "Depth 3 aims for 600 to 1200 words, not 1500." }]);
+    expect(result.warnings).toEqual([{ path: "/blocks", message: "Depth 3 aims for 350 to 700 words, not 1000." }]);
   });
 });

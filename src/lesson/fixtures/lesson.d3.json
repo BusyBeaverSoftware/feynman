@@ -2,9 +2,18 @@
   "title": "How tides work",
   "summary": "Tides come from the way the pull of the Moon and Sun differs across the Earth. Rotation, alignment and coastline shape decide when high water arrives and how high it gets.",
   "objectives": [
-    { "key": "tidal-force", "text": "Explain why a difference in gravity produces two bulges." },
-    { "key": "tide-timing", "text": "Predict when high tides occur from the motion of the Earth and Moon." },
-    { "key": "local-tides", "text": "Explain why tidal range varies between places." }
+    {
+      "key": "tidal-force",
+      "text": "Explain why a difference in gravity produces two bulges."
+    },
+    {
+      "key": "tide-timing",
+      "text": "Predict when high tides occur from the motion of the Earth and Moon."
+    },
+    {
+      "key": "local-tides",
+      "text": "Explain why tidal range varies between places."
+    }
   ],
   "blocks": [
     {
@@ -47,7 +56,12 @@
             "correct": true,
             "rationale": "The difference in pull stretches the ocean."
           },
-          { "key": "push", "text": "The Moon pushes it away", "correct": false, "rationale": "Gravity only attracts." },
+          {
+            "key": "push",
+            "text": "The Moon pushes it away",
+            "correct": false,
+            "rationale": "Gravity only attracts."
+          },
           {
             "key": "sun",
             "text": "The Sun always sits on that side",
@@ -69,7 +83,9 @@
         {
           "markdown": "The tidal force falls with the cube of distance, so the Sun's distance counts against it by 390 × 390 × 390, which is about 59 million."
         },
-        { "markdown": "Divide the advantage by the penalty: 27 million ÷ 59 million is about 0.46." }
+        {
+          "markdown": "Divide the advantage by the penalty: 27 million ÷ 59 million is about 0.46."
+        }
       ],
       "answer": "The Moon's tide is the larger one. The Sun's is a little under half as strong."
     },
@@ -93,7 +109,11 @@
         "estimatedSeconds": 30,
         "answerKind": "number",
         "accepted": ["50"],
-        "match": { "tolerance": 5, "relative": false, "unit": "min" },
+        "match": {
+          "tolerance": 5,
+          "relative": false,
+          "unit": "min"
+        },
         "maxLength": 10,
         "allowAiEquivalence": false
       }
@@ -117,14 +137,36 @@
         "explanation": "A shared axis reinforces the tides; right angles partly cancel them.",
         "estimatedSeconds": 60,
         "categories": [
-          { "key": "spring", "label": "Spring tide" },
-          { "key": "neap", "label": "Neap tide" }
+          {
+            "key": "spring",
+            "label": "Spring tide"
+          },
+          {
+            "key": "neap",
+            "label": "Neap tide"
+          }
         ],
         "items": [
-          { "key": "new", "text": "New moon", "categoryKey": "spring" },
-          { "key": "first", "text": "First quarter", "categoryKey": "neap" },
-          { "key": "full", "text": "Full moon", "categoryKey": "spring" },
-          { "key": "third", "text": "Third quarter", "categoryKey": "neap" }
+          {
+            "key": "new",
+            "text": "New moon",
+            "categoryKey": "spring"
+          },
+          {
+            "key": "first",
+            "text": "First quarter",
+            "categoryKey": "neap"
+          },
+          {
+            "key": "full",
+            "text": "Full moon",
+            "categoryKey": "spring"
+          },
+          {
+            "key": "third",
+            "text": "Third quarter",
+            "categoryKey": "neap"
+          }
         ]
       }
     },
@@ -138,7 +180,7 @@
     },
     {
       "kind": "text",
-      "markdown": "## Why coastlines matter\n\nIn the open ocean the tidal rise is modest, often under a metre. Some coasts see far more. The Bay of Fundy in eastern Canada can swing by more than fifteen metres, while much of the Mediterranean barely moves. The Moon pulls on both in much the same way, so the difference must come from the water and the land around it.\n\nTwo effects do most of the work. The first is **funnelling**. When a tide enters a bay that grows narrower and shallower, the same volume of moving water is squeezed into less space, so it rises higher. The second is **resonance**. Every body of water has a natural time for a wave to slosh from one end to the other and back. If that time is close to the twelve and a half hours between lunar tides, each new tide arrives in step with the last and adds to it, like a well timed push on a swing. The Bay of Fundy has a natural period close to that figure.\n\nThe Mediterranean shows the opposite case. Its connection to the Atlantic through the Strait of Gibraltar is narrow, so little of the ocean tide gets in, and the sea is too small to build much of its own.\n\nThe same ideas explain why some places have only one high tide a day. A basin can respond strongly to the daily part of the forcing and weakly to the twice daily part. The astronomy sets the rhythms on offer, and the shape of the basin chooses which of them it amplifies. That is why a tide table is built from years of measurements at a particular harbour. The measurements capture how that harbour responds, and the known motions of the Moon and Sun then carry the pattern forward.\n\nWeather adds a final layer that no astronomical table can include. Strong onshore winds push water against the coast, and low air pressure lets the surface rise a little. The combined effect is called a storm surge. A surge arriving at low water may pass almost unnoticed, while the same surge on top of a large spring tide can flood streets that normally stay dry.",
+      "markdown": "## Why coastlines matter\n\nIn the open ocean the tidal rise is modest, often under a metre. Some coasts see far more. The Bay of Fundy in eastern Canada can swing by more than fifteen metres, while much of the Mediterranean barely moves. The Moon pulls on both in much the same way, so the difference must come from the water and the land around it.\n\nTwo effects do most of the work. The first is **funnelling**. When a tide enters a bay that grows narrower and shallower, the same volume of moving water is squeezed into less space, so it rises higher. The second is **resonance**. Every body of water has a natural time for a wave to slosh from one end to the other and back. If that time is close to the twelve and a half hours between lunar tides, each new tide arrives in step with the last and adds to it, like a well timed push on a swing. The Bay of Fundy has a natural period close to that figure.\n\nThe Mediterranean shows the opposite case. Its connection to the Atlantic through the Strait of Gibraltar is narrow, so little of the ocean tide gets in, and the sea is too small to build much of its own.\n\nThe same ideas explain why some places have only one high tide a day. A basin can respond strongly to the daily part of the forcing and weakly to the twice daily part. The astronomy sets the rhythms on offer, and the shape of the basin chooses which of them it amplifies. That is why a tide table is built from years of measurements at a particular harbour. The measurements capture how that harbour responds, and the known motions of the Moon and Sun then carry the pattern forward.",
       "narrate": true
     },
     {
@@ -160,14 +202,32 @@
         "explanation": "Shape, timing and weather each act differently on the water.",
         "estimatedSeconds": 60,
         "left": [
-          { "key": "funnel", "text": "Funnelling" },
-          { "key": "resonance", "text": "Resonance" },
-          { "key": "surge", "text": "Storm surge" }
+          {
+            "key": "funnel",
+            "text": "Funnelling"
+          },
+          {
+            "key": "resonance",
+            "text": "Resonance"
+          },
+          {
+            "key": "surge",
+            "text": "Storm surge"
+          }
         ],
         "right": [
-          { "key": "timing", "text": "A natural period close to that of the forcing" },
-          { "key": "weather", "text": "Wind and low air pressure" },
-          { "key": "narrow", "text": "A bay that narrows and shallows" }
+          {
+            "key": "timing",
+            "text": "A natural period close to that of the forcing"
+          },
+          {
+            "key": "weather",
+            "text": "Wind and low air pressure"
+          },
+          {
+            "key": "narrow",
+            "text": "A bay that narrows and shallows"
+          }
         ],
         "pairs": [
           ["funnel", "narrow"],
@@ -175,6 +235,16 @@
           ["surge", "weather"]
         ]
       }
+    },
+    {
+      "kind": "diagram",
+      "mermaid": "flowchart LR\n  N[New Moon] --> FQ[First quarter]\n  FQ --> F[Full Moon]\n  F --> LQ[Last quarter]\n  LQ --> N\n  N -.->|spring tide| ST((Large range))\n  FQ -.->|neap tide| NT((Small range))",
+      "caption": "Spring tides at new and full Moon, neap tides at the quarters."
+    },
+    {
+      "kind": "diagram",
+      "mermaid": "flowchart TB\n  T[High tide] --> P[Plus storm surge]\n  P --> W[Water level above normal]\n  W --> F{Above the sea wall?}\n  F -->|yes| X[Flooding]\n  F -->|no| O[No flooding]",
+      "caption": "A surge matters most when it arrives on a high spring tide."
     },
     {
       "kind": "assessment",
@@ -193,10 +263,22 @@
           "explanation": "Distance changes the pull, and the changing pull stretches the Earth's water.",
           "estimatedSeconds": 60,
           "items": [
-            { "key": "weakens", "text": "Gravity weakens with distance" },
-            { "key": "differs", "text": "The Moon's pull differs across the Earth" },
-            { "key": "stretch", "text": "The difference stretches the ocean along the Earth-Moon line" },
-            { "key": "bulges", "text": "A bulge forms on the near side and on the far side" }
+            {
+              "key": "weakens",
+              "text": "Gravity weakens with distance"
+            },
+            {
+              "key": "differs",
+              "text": "The Moon's pull differs across the Earth"
+            },
+            {
+              "key": "stretch",
+              "text": "The difference stretches the ocean along the Earth-Moon line"
+            },
+            {
+              "key": "bulges",
+              "text": "A bulge forms on the near side and on the far side"
+            }
           ],
           "monospace": false
         },
@@ -212,7 +294,13 @@
           "explanation": "The tidal force is a difference in gravity, so it falls off faster than gravity.",
           "estimatedSeconds": 30,
           "template": "The tidal force falls with the {{power}} of distance.",
-          "blanks": [{ "key": "power", "accepted": ["cube"], "caseSensitive": false }]
+          "blanks": [
+            {
+              "key": "power",
+              "accepted": ["cube"],
+              "caseSensitive": false
+            }
+          ]
         },
         {
           "type": "flashcards",
@@ -226,9 +314,21 @@
           "explanation": "These terms describe how tides vary in time and place.",
           "estimatedSeconds": 90,
           "cards": [
-            { "key": "spring", "front": "Spring tide", "back": "The larger swing near new and full moon." },
-            { "key": "neap", "front": "Neap tide", "back": "The smaller swing near the quarter moons." },
-            { "key": "surge", "front": "Storm surge", "back": "A weather-driven rise in sea level." }
+            {
+              "key": "spring",
+              "front": "Spring tide",
+              "back": "The larger swing near new and full moon."
+            },
+            {
+              "key": "neap",
+              "front": "Neap tide",
+              "back": "The smaller swing near the quarter moons."
+            },
+            {
+              "key": "surge",
+              "front": "Storm surge",
+              "back": "A weather-driven rise in sea level."
+            }
           ]
         },
         {
@@ -244,7 +344,10 @@
           "estimatedSeconds": 30,
           "answerKind": "text",
           "accepted": ["funnelling", "funneling"],
-          "match": { "caseSensitive": false, "ignorePunctuation": true },
+          "match": {
+            "caseSensitive": false,
+            "ignorePunctuation": true
+          },
           "maxLength": 40,
           "allowAiEquivalence": true
         },

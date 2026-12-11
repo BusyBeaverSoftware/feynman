@@ -11,6 +11,8 @@ export interface DepthLevelSpec {
   inlineActivities: [number, number];
   assessmentItems: [number, number];
   wordRange: [number, number];
+  /** Diagram, image and video blocks: the lesson shows more than it tells. */
+  visuals: [number, number];
   workedExamples: [number, number];
   maxVideos: number;
   labs: [number, number];
@@ -54,11 +56,12 @@ const noPlan = {
 const miniCourse: DepthLevelSpec = {
   depth: 4,
   name: "Mini-course",
-  structure: "1 module of 3–6 lessons, each 800–2,000 words",
+  structure: "1 module of 3–6 lessons, each 450–1,000 words and 3–6 visuals",
   allowedActivityTypes: LESSON_TYPES,
   inlineActivities: [2, 5],
   assessmentItems: [3, 5],
-  wordRange: [800, 2000],
+  wordRange: [450, 1000],
+  visuals: [3, 6],
   workedExamples: [0, 3], // PLACEHOLDER: the spec gives no count (DECISIONS.md, #59)
   maxVideos: 1,
   labs: [0, 1],
@@ -80,6 +83,7 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
     inlineActivities: [0, 0],
     assessmentItems: [0, 0],
     wordRange: [50, 250],
+    visuals: [0, 1],
     workedExamples: [0, 0],
     maxVideos: 0,
     labs: [0, 0],
@@ -90,11 +94,12 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
   2: {
     depth: 2,
     name: "Explainer",
-    structure: "One page, 400–900 words, one worked example",
+    structure: "One page, 250–500 words, 2–4 visuals, one worked example",
     allowedActivityTypes: EXPLAINER_TYPES,
     inlineActivities: [2, 3],
     assessmentItems: [0, 0],
-    wordRange: [400, 900],
+    wordRange: [250, 500],
+    visuals: [2, 4],
     workedExamples: [1, 1],
     maxVideos: 0,
     labs: [0, 0],
@@ -105,11 +110,12 @@ export const DEPTH_LEVELS: Record<DepthLevel, DepthLevelSpec> = {
   3: {
     depth: 3,
     name: "Lesson",
-    structure: "One lesson, 3–6 sections, 1,500–3,000 words, 1–3 worked examples",
+    structure: "One lesson, 3–6 sections, 700–1,400 words, 4–8 visuals, 1–3 worked examples",
     allowedActivityTypes: LESSON_TYPES,
     inlineActivities: [3, 6],
     assessmentItems: [5, 8],
-    wordRange: [1500, 3000],
+    wordRange: [700, 1400],
+    visuals: [4, 8],
     workedExamples: [1, 3],
     maxVideos: 1,
     labs: [0, 1],
@@ -140,13 +146,17 @@ export const REMEDIAL_LEVEL: DepthLevelSpec = {
   ...DEPTH_LEVELS[3],
   inlineActivities: [3, 5],
   assessmentItems: [0, 0],
-  wordRange: [600, 1200],
+  wordRange: [350, 700],
+  visuals: [2, 4],
   workedExamples: [0, 1],
   labs: [0, 0],
   maxVideos: 0,
 };
 
 const WORD_TOLERANCE = 0.15;
+
+/** The block kinds that count as visuals. */
+const VISUAL_KINDS: ReadonlySet<string> = new Set(["diagram", "image", "video"]);
 
 export function countWords(text: string): number {
   return text.match(/\S+/g)?.length ?? 0;
@@ -192,7 +202,9 @@ export function checkLesson(
   let assessed = 0;
   let videos = 0;
   let workedExamples = 0;
+  let visuals = 0;
   for (const block of lesson.blocks) {
+    if (VISUAL_KINDS.has(block.kind)) visuals += 1;
     if (block.kind === "activity") inline += 1;
     if (block.kind === "assessment") assessed += block.activities.length;
     if (block.kind === "video") videos += 1;
@@ -207,6 +219,14 @@ export function checkLesson(
   if (outside(assessed, level.assessmentItems)) {
     errors.push(
       at(`Depth ${String(depth)} needs ${range(level.assessmentItems)} assessment items, not ${String(assessed)}.`),
+    );
+  }
+  // Too few visuals is an error, so the repair call adds them; too many is fine.
+  if (visuals < level.visuals[0]) {
+    errors.push(
+      at(
+        `Depth ${String(depth)} needs at least ${String(level.visuals[0])} visuals (diagram, image or video blocks), not ${String(visuals)}.`,
+      ),
     );
   }
   if (videos > level.maxVideos) {

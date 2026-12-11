@@ -31,6 +31,7 @@ pub(crate) struct Level {
     inline_activities: [u32; 2],
     assessment_items: [u32; 2],
     pub(crate) word_range: [u32; 2],
+    visuals: [u32; 2],
     worked_examples: [u32; 2],
     max_videos: u32,
     pub(crate) modules: [u32; 2],
@@ -183,6 +184,7 @@ fn fill_lesson(template: &str, depth: u8) -> String {
         .replace("{{depth}}", &depth.to_string())
         .replace("{{depth_name}}", &level.name)
         .replace("{{word_range}}", &range(level.word_range))
+        .replace("{{visuals}}", &range(level.visuals))
         .replace("{{inline_activities}}", &range(level.inline_activities))
         .replace("{{assessment_items}}", &range(level.assessment_items))
         .replace("{{worked_examples}}", &range(level.worked_examples))
@@ -245,7 +247,8 @@ mod tests {
         let two = lesson_system(2);
         for line in [
             "depth-2 lesson: Explainer.",
-            "worked examples): 400 to 900.",
+            "worked examples): 250 to 500.",
+            "(blocks of kind \"diagram\", \"image\" or \"video\"): 2 to 4.",
             "(blocks of kind \"activity\"): 2 to 3.",
             "inside \"assessment\" blocks): none.",
             "Worked examples: exactly 1.",
@@ -257,7 +260,8 @@ mod tests {
         let three = lesson_system(3);
         for line in [
             "depth-3 lesson: Lesson.",
-            "worked examples): 1500 to 3000.",
+            "worked examples): 700 to 1400.",
+            "(blocks of kind \"diagram\", \"image\" or \"video\"): 4 to 8.",
             "(blocks of kind \"activity\"): 3 to 6.",
             "inside \"assessment\" blocks): 5 to 8.",
             "Worked examples: 1 to 3.",
@@ -273,7 +277,8 @@ mod tests {
 
         assert_eq!(prompt.as_bytes(), remedial_system().as_bytes());
         for line in [
-            "600 to 1200.",
+            "350 to 700.",
+            "(blocks of kind \"diagram\" or \"image\"): 2 to 4.",
             "(blocks of kind \"activity\"): 3 to 5.",
             "Assessment blocks: none.",
             "\n### mcq\n",
@@ -337,7 +342,8 @@ mod tests {
             let prompt = course_lesson_system(depth);
             for line in [
                 &format!("depth-{depth} course"),
-                "worked examples): 800 to 2000.",
+                "worked examples): 450 to 1000.",
+                "(blocks of kind \"diagram\", \"image\" or \"video\"): 3 to 6.",
                 "(blocks of kind \"activity\"): 2 to 5.",
                 "inside \"assessment\" blocks): 3 to 5.",
                 "Reuse their keys from the plan exactly",
