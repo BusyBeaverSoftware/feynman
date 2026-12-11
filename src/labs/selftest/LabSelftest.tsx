@@ -239,6 +239,22 @@ function freshWorker(): Promise<CaseResult> {
   });
 }
 
+function sqlSelect(): Promise<CaseResult> {
+  const setup = "CREATE TABLE t (id INTEGER, name TEXT); INSERT INTO t VALUES (1, 'Ada'), (2, 'Grace');";
+  return withLabHost(async (host) => {
+    const run = (sql: string) => host.run({ runtime: "sql", files: { "main.sql": sql }, entry: "main.sql", setup });
+    const select = await run("SELECT id, name FROM t ORDER BY id");
+    const emptied = await run("DELETE FROM t; SELECT count(*) AS n FROM t");
+    const reseeded = await run("SELECT count(*) AS n FROM t");
+    return {
+      case: "sql-select",
+      passed:
+        select.stdout === "id|name\n1|Ada\n2|Grace\n" && emptied.stdout === "n\n0\n" && reseeded.stdout === "n\n2\n",
+      detail: `run 1: ${summary(select)}; run 2: ${summary(emptied)}; run 3: ${summary(reseeded)}`,
+    };
+  });
+}
+
 /** Must be the first Python case: the files are fetched once per app session. */
 async function pythonReuse(): Promise<CaseResult> {
   const fetched: string[] = [];
@@ -320,6 +336,7 @@ async function runAll(canary: string): Promise<CaseResult[]> {
     () => selfNav(canary),
     timeout,
     freshWorker,
+    sqlSelect,
     pythonReuse,
     () => pythonOffline(canary),
     pythonAssert,

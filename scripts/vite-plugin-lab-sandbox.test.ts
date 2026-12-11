@@ -54,7 +54,7 @@ describe("the sandbox sources", () => {
   });
 
   it("are joined in order, with boot.js last, into the inline script", () => {
-    const names = ["javascript-worker.js", "python-worker.js", "simulation-worker.js", "boot.js"];
+    const names = ["javascript-worker.js", "python-worker.js", "simulation-worker.js", "sql-worker.js", "boot.js"];
     expect(SANDBOX_SCRIPTS).toEqual(names);
     expect(boot).toBe(names.map(read).join("\n"));
   });
