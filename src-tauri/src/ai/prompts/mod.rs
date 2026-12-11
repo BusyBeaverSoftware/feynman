@@ -47,7 +47,15 @@ struct Activity {
     kind: String,
     schema_version: i64,
     generation_guide: String,
+    /// The type's fields as a structured-output JSON Schema, stated in the lesson prompts.
+    content_schema: serde_json::Value,
 }
+
+/// Opens the activity types of a lesson prompt. The lesson request schema has each activity as a
+/// string (`schemas/lesson.request.json`), so the fields are stated here instead.
+const ENCODED_ACTIVITIES: &str =
+    "Write every activity (the `activity` of an activity block, and each item of an assessment's \
+`activities`) as a string that holds the activity's JSON object, with exactly the fields of its type below.";
 
 fn manifest() -> Manifest {
     serde_json::from_str(MANIFEST).expect("the generated manifest has the expected shape")
@@ -162,8 +170,14 @@ fn fill_lesson(template: &str, depth: u8) -> String {
         .activities
         .iter()
         .filter(|activity| level.allowed_activity_types.contains(&activity.kind))
-        .map(|activity| format!("### {}\n\n{}", activity.kind, activity.generation_guide))
+        .map(|activity| {
+            format!(
+                "### {}\n\n{}\n\nFields, as JSON Schema:\n\n```json\n{}\n```",
+                activity.kind, activity.generation_guide, activity.content_schema
+            )
+        })
         .collect();
+    let types = format!("{ENCODED_ACTIVITIES}\n\n{}", types.join("\n\n"));
 
     template
         .replace("{{depth}}", &depth.to_string())
@@ -174,7 +188,7 @@ fn fill_lesson(template: &str, depth: u8) -> String {
         .replace("{{worked_examples}}", &range(level.worked_examples))
         .replace("{{max_videos}}", &videos)
         // Last: the guides contain `{{…}}` of their own, which must stay as written.
-        .replace("{{activity_types}}", &types.join("\n\n"))
+        .replace("{{activity_types}}", &types)
 }
 
 #[cfg(test)]
@@ -209,6 +223,9 @@ mod tests {
                 if allowed.contains(&activity.kind) {
                     positions.push(prompt.find(&heading).expect("an allowed type is listed"));
                     assert!(prompt.contains(&activity.generation_guide), "{}", activity.kind);
+                    // The request schema has activities as strings, so the fields are stated here.
+                    let fields = format!("```json\n{}\n```", activity.content_schema);
+                    assert!(prompt.contains(&fields), "{} fields", activity.kind);
                 } else {
                     assert!(!prompt.contains(&heading), "depth {depth} lists {}", activity.kind);
                     assert!(!prompt.contains(&activity.generation_guide), "{}", activity.kind);
@@ -216,6 +233,10 @@ mod tests {
             }
             assert_eq!(positions.len(), allowed.len());
             assert!(positions.is_sorted());
+            assert!(
+                prompt.contains(ENCODED_ACTIVITIES),
+                "depth {depth} says how to encode activities"
+            );
         }
     }
 

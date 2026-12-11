@@ -20,7 +20,10 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# preserve_order: the structured-output grammar takes properties in the order sent, so a schema must keep
+# its generated order (a block's `kind` first). Sorted keys put `activity` before `kind` and made activity,
+# diagram and worked-example blocks unreachable once a block opened with `kind`.
+serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 thiserror = "2"

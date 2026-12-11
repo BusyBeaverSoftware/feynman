@@ -773,11 +773,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_planner_model_from_the_settings_and_the_depths_schema_are_used() {
-        for (depth, lesson, schema) in [
-            (2, D2, include_str!("../../../schemas/lesson.d2.json")),
-            (3, D3, include_str!("../../../schemas/lesson.d3.json")),
-        ] {
+    async fn the_planner_model_from_the_settings_and_the_request_schema_are_used() {
+        let schema = include_str!("../../../schemas/lesson.request.json");
+        for (depth, lesson) in [(2, D2), (3, D3)] {
             let db = memory_db();
             settings::update(&db.conn().expect("lock"), "models.planner", &json!("my-planner")).expect("stored");
             let client = RecordedClient::new([answer(&fixture(lesson))]);

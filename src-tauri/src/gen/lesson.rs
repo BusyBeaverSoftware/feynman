@@ -14,6 +14,9 @@ const SCHEMA_D2: &str = include_str!("../../../schemas/lesson.d2.json");
 const SCHEMA_D3: &str = include_str!("../../../schemas/lesson.d3.json");
 const SCHEMA_D4: &str = include_str!("../../../schemas/lesson.d4.json");
 const SCHEMA_D5: &str = include_str!("../../../schemas/lesson.d5.json");
+/// What the request asks for, at every depth: the lesson with each activity as a JSON string. The
+/// full union of activity types is too large a grammar for the API, so it is only checked here.
+const REQUEST_SCHEMA: &str = include_str!("../../../schemas/lesson.request.json");
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum LessonOutcome {
@@ -109,6 +112,11 @@ pub(super) fn response_json(response: &MessageResult) -> Result<Value, Issue> {
     serde_json::from_str(&response.text).map_err(|error| unusable(format!("not valid JSON: {error}")))
 }
 
+/// The schema every lesson request is sent with.
+fn request_schema() -> Value {
+    serde_json::from_str(REQUEST_SCHEMA).expect("the generated schema is JSON")
+}
+
 /// A checked response. `lesson` is absent when the text cannot be used at all.
 struct Checked {
     lesson: Option<Value>,
@@ -175,7 +183,8 @@ impl Checker<'_> {
 
     async fn response(&self, response: &MessageResult) -> Result<Checked, GenError> {
         match response_json(response) {
-            Ok(lesson) => {
+            Ok(mut lesson) => {
+                decode_activities(&mut lesson);
                 let check = self.lesson(&lesson).await?;
                 Ok(Checked {
                     lesson: Some(lesson),
@@ -189,6 +198,33 @@ impl Checker<'_> {
                     warnings: Vec::new(),
                 },
             }),
+        }
+    }
+}
+
+/// Turns each activity the request schema had as a JSON string back into its object, in place. A
+/// string that is not a JSON object is left as it is, so the schema check reports it at its path and
+/// the repair or the drop of invalid blocks deals with it like any other invalid activity.
+fn decode_activities(lesson: &mut Value) {
+    let decode = |slot: &mut Value| {
+        if let Some(text) = slot.as_str() {
+            if let Ok(object @ Value::Object(_)) = serde_json::from_str::<Value>(text) {
+                *slot = object;
+            }
+        }
+    };
+    // `get_mut`, never `[]`: indexing a value that is not an object panics, and the answer is any JSON.
+    let blocks = lesson.get_mut("blocks").and_then(Value::as_array_mut);
+    for block in blocks.into_iter().flatten() {
+        match block.get("kind").and_then(Value::as_str) {
+            Some("activity") => block.get_mut("activity").into_iter().for_each(decode),
+            Some("assessment") => block
+                .get_mut("activities")
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+                .for_each(decode),
+            _ => {}
         }
     }
 }
@@ -262,8 +298,8 @@ pub async fn generate_lesson(
         5 => SCHEMA_D5,
         _ => return Err(GenError::Validator(format!("no lesson schema for depth {depth}"))),
     };
-    let (schema, checks) = Schema::load(text);
-    request.schema = Some(schema);
+    let (_, checks) = Schema::load(text);
+    request.schema = Some(request_schema());
     let checker = Checker {
         schema: checks,
         validator,
@@ -566,6 +602,113 @@ mod tests {
         assert!(log.iter().any(|entry| entry.message == "dropped an invalid block"));
     }
 
+    /// `lesson` as the API answers it: every activity encoded as a JSON string.
+    fn encoded(lesson: &Value) -> Value {
+        let mut lesson = lesson.clone();
+        for block in lesson["blocks"].as_array_mut().expect("blocks") {
+            if block["kind"] == "activity" {
+                block["activity"] = json!(block["activity"].to_string());
+            } else if block["kind"] == "assessment" {
+                for activity in block["activities"].as_array_mut().expect("activities") {
+                    *activity = json!(activity.to_string());
+                }
+            }
+        }
+        lesson
+    }
+
+    #[test]
+    fn the_request_schema_has_activities_as_strings_and_fits_the_api() {
+        let schema = request_schema();
+        let blocks = &schema["properties"]["blocks"]["items"]["anyOf"];
+        let by_kind = |kind: &str| {
+            blocks
+                .as_array()
+                .expect("block kinds")
+                .iter()
+                .find(|block| block["properties"]["kind"]["const"] == kind)
+                .cloned()
+                .expect("the kind")
+        };
+        assert_eq!(by_kind("activity")["properties"]["activity"]["type"], "string");
+        assert_eq!(
+            by_kind("assessment")["properties"]["activities"]["items"]["type"],
+            "string"
+        );
+        // The API rejected a lesson schema of 5,418 compact bytes as "The compiled grammar is too
+        // large" and accepted this one at about 3,200 (2026-12-10). Growing past 4,000 needs a live check.
+        assert!(schema.to_string().len() < 4_000, "{} bytes", schema.to_string().len());
+    }
+
+    #[test]
+    fn the_request_body_keeps_every_block_kind_first() {
+        // The API's grammar takes properties in the order sent. With sorted keys, `activity`,
+        // `caption` and `answer` came before `kind`, and a block that opened with `kind` could never
+        // become an activity, a diagram or a worked example (live run, 2026-12-10).
+        let request = AiRequest {
+            role: Role::Planner,
+            model: MODEL.to_owned(),
+            effort: Effort::High,
+            system: lesson_system(2),
+            user: QUERY.to_owned(),
+            images: vec![],
+            schema: Some(request_schema()),
+        };
+        let body = crate::ai::client::build_body(&request);
+        let blocks = &body["output_config"]["format"]["schema"]["properties"]["blocks"]["items"]["anyOf"];
+        for block in blocks.as_array().expect("block kinds") {
+            let first = block["properties"].as_object().expect("properties").keys().next();
+            assert_eq!(first.map(String::as_str), Some("kind"), "{block}");
+        }
+        let sent = body.to_string();
+        assert!(
+            sent.find(r#"{"kind":{"type":"string","const":"activity"}"#).is_some(),
+            "{sent}"
+        );
+    }
+
+    #[tokio::test]
+    async fn activities_encoded_as_strings_are_decoded_before_the_checks() {
+        for (depth, text) in [(2, D2), (3, D3)] {
+            let client = RecordedClient::new([answer(&encoded(&fixture(text)))]);
+            let validator = StubValidator::new([passing()]);
+
+            let (lesson, _, log) = expect_ready(generate(&client, &validator, depth).await.expect("generated"));
+
+            assert_eq!(lesson, fixture(text), "depth {depth}");
+            assert!(log.is_empty(), "{log:?}");
+            assert_eq!(client.requests().len(), 1, "no repair");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_activity_string_that_is_not_json_is_repaired() {
+        let mut broken = encoded(&fixture(D2));
+        broken["blocks"][ACTIVITY]["activity"] = json!("{\"type\": \"mcq\", ");
+        let client = RecordedClient::new([answer(&broken), answer(&encoded(&fixture(D2)))]);
+        let validator = StubValidator::new([passing()]);
+
+        let (lesson, _, log) = expect_ready(generate(&client, &validator, 2).await.expect("generated"));
+
+        assert_eq!(lesson, fixture(D2));
+        assert_eq!(client.requests().len(), 2, "one repair");
+        assert!(log.iter().any(|entry| entry.message.contains("repair")), "{log:?}");
+    }
+
+    #[test]
+    fn decoding_leaves_answers_that_are_not_lessons_alone() {
+        for mut value in [
+            json!("text"),
+            json!([1, 2]),
+            json!({"blocks": "none"}),
+            json!({"blocks": [{"kind": "activity"}]}),
+        ] {
+            let before = value.clone();
+            decode_activities(&mut value);
+            assert_eq!(value, before);
+        }
+    }
+
     #[tokio::test]
     async fn a_valid_lesson_is_returned_after_one_planner_request() {
         let client = RecordedClient::new([answer(&fixture(D2))]);
@@ -594,7 +737,7 @@ mod tests {
                 system: lesson_system(2),
                 user: QUERY.to_owned(),
                 images: vec![],
-                schema: Some(fixture(SCHEMA_D2)),
+                schema: Some(request_schema()),
             }]
         );
         assert_eq!(
@@ -605,7 +748,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn depth_three_uses_its_own_schema_and_prompt() {
+    async fn depth_three_uses_its_own_prompt_and_the_request_schema() {
         let client = RecordedClient::new([answer(&fixture(D3))]);
         let validator = StubValidator::new([passing()]);
 
@@ -614,7 +757,7 @@ mod tests {
         expect_ready(outcome);
         let requests = client.requests();
         assert_eq!(requests.len(), 1);
-        assert_eq!(requests[0].schema, Some(fixture(SCHEMA_D3)));
+        assert_eq!(requests[0].schema, Some(request_schema()));
         assert_eq!(requests[0].system, lesson_system(3));
     }
 
@@ -630,8 +773,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_course_lesson_is_a_writer_request_with_its_depths_schema() {
-        for (depth, text, schema) in [(4, D4, SCHEMA_D4), (5, D5, SCHEMA_D5)] {
+    async fn a_course_lesson_is_a_writer_request_with_the_request_schema() {
+        for (depth, text) in [(4, D4), (5, D5)] {
             let client = RecordedClient::new([answer(&fixture(text))]);
             let validator = StubValidator::new([passing()]);
             let request = AiRequest {
@@ -660,7 +803,7 @@ mod tests {
                 client.requests(),
                 [AiRequest {
                     images: vec![],
-                    schema: Some(fixture(schema)),
+                    schema: Some(request_schema()),
                     ..request
                 }]
             );
@@ -740,7 +883,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_remedial_lesson_uses_the_depth_three_schema_and_shows_the_validator_its_profile() {
+    async fn a_remedial_lesson_is_checked_against_depth_three_and_shows_the_validator_its_profile() {
         let client = RecordedClient::new([answer(&fixture(D3))]);
         let validator = StubValidator::new([passing()]);
 
@@ -757,7 +900,7 @@ mod tests {
 
         assert_eq!(expect_ready(outcome).0, fixture(D3));
         let sent = client.requests();
-        assert_eq!(sent[0].schema, Some(fixture(SCHEMA_D3)));
+        assert_eq!(sent[0].schema, Some(request_schema()));
         assert_eq!(sent[0].system, crate::ai::prompts::remedial_system());
         assert_eq!(
             *validator.seen.lock().expect("lock"),
