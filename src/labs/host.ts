@@ -11,6 +11,11 @@ export const DEFAULT_TEST_TIMEOUT_MS = 10000;
  * frame. Chosen to stay inside #33's "reported within 500 ms of the limit".
  */
 export const KILL_GRACE_MS = 250;
+/**
+ * How long a runtime may take to start in its Worker, which `timeoutMs` does not count. boot.js enforces it; a test
+ * keeps its copy of the number equal to this one.
+ */
+export const RUNTIME_START_ALLOWANCE_MS: Partial<Record<LabRuntime, number>> = { python: 15000 };
 
 /** The real implementation is `createIframeSandbox` in ./iframe. */
 export interface SandboxFrame {
@@ -118,11 +123,14 @@ export function createLabRuntimeHost(
         resolve(result);
       });
       // Started before `ready` is awaited, so a sandbox that never boots times out too.
-      const timer = setTimeout(() => {
-        stop();
-        discardFrame();
-        resolve(expired(performance.now() - startedAt));
-      }, timeoutMs + KILL_GRACE_MS);
+      const timer = setTimeout(
+        () => {
+          stop();
+          discardFrame();
+          resolve(expired(performance.now() - startedAt));
+        },
+        timeoutMs + (RUNTIME_START_ALLOWANCE_MS[load.runtime] ?? 0) + KILL_GRACE_MS,
+      );
       function stop(): void {
         settled = true;
         stopActive = null;

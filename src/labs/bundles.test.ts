@@ -47,6 +47,26 @@ describe("loadRuntimeBundle", () => {
     expect(urls()).toEqual([...fileUrls, ...fileUrls]);
   });
 
+  it("fetches Python's files only when Python is first loaded, and reuses them", async () => {
+    vi.resetModules();
+    const { loadRuntimeBundle } = await import("./bundles");
+    await loadRuntimeBundle("javascript");
+    expect(fetchStub).not.toHaveBeenCalled();
+
+    const first = await loadRuntimeBundle("python");
+    await expect(loadRuntimeBundle("python")).resolves.toBe(first);
+    expect(urls()).toEqual(
+      [
+        "pyodide.asm.wasm",
+        "python_stdlib.zip",
+        "pyodide.asm.mjs",
+        "pyodide.mjs",
+        "pyodide-lock.json",
+        "lab_runner.py",
+      ].map((name) => `/runtimes/pyodide/${name}`),
+    );
+  });
+
   it("returns undefined and fetches nothing for a runtime with no entry", async () => {
     const loadRuntimeBundle = await load();
 
