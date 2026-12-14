@@ -255,6 +255,8 @@ mod tests {
             "600 to 1200.",
             "(blocks of kind \"activity\"): 3 to 5.",
             "Assessment blocks: none.",
+            "Worked examples: at most 1.",
+            "Labs (code_lab and simulation_lab activities): none.",
             "\n### mcq\n",
         ] {
             assert!(prompt.contains(line), "{line}");
