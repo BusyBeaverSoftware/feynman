@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCourse, getLesson, listLessons, touchCourseOpened } from "../ipc/db";
 import { onProgress, onQuickText, startGeneration, type GenerationProgress, type QuickText } from "../ipc/gen";
 import type { Course, Lesson } from "../ipc/types";
+import { DiagramBlock } from "../lesson/DiagramBlock";
 import { QuickAnswer } from "./QuickAnswer";
 
 // GENERATABLE_DEPTHS is data and an automock would empty it, so the mock holds this one array.
@@ -90,6 +91,18 @@ const progress = (phase: GenerationProgress["phase"], message = ""): GenerationP
 });
 
 describe("QuickAnswer", () => {
+  // The first diagram loads Mermaid and its lazy chunks from cold, which under load can outlast a test's timeout.
+  beforeAll(async () => {
+    const { unmount } = render(<DiagramBlock mermaid={"graph TD\n  A --> B"} caption="" />);
+    await waitFor(
+      () => {
+        expect(screen.queryByText("Drawing diagram…")).not.toBeInTheDocument();
+      },
+      { timeout: 180_000 },
+    );
+    unmount();
+  }, 180_000);
+
   beforeEach(() => {
     vi.resetAllMocks();
     generatable.splice(0, generatable.length, 1, 2, 3);
