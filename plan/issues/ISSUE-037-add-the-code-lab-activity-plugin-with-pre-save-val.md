@@ -6,7 +6,7 @@ depends_on: [ISSUE-035, ISSUE-036, ISSUE-034, ISSUE-006]
 estimate: L
 labels: [hands-on-labs, feature, activities, labs]
 spec_ordinal: 39
-status: todo
+status: done
 github: "#37"
 ---
 

@@ -11,7 +11,7 @@ const STYLE_RUBRIC = [
 ];
 
 /** The lab's files with the learner's version of each editable one. Anything else in the response is ignored. */
-function submittedFiles(content: CodeLabContent, response: CodeLabResponse): CodeLabContent["files"] {
+export function submittedFiles(content: CodeLabContent, response: CodeLabResponse): CodeLabContent["files"] {
   return content.files.map((file) => {
     const edit = file.editable && Object.hasOwn(response.files, file.path) ? response.files[file.path] : undefined;
     return edit === undefined ? file : { ...file, content: edit };
