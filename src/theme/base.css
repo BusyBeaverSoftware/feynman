@@ -270,6 +270,108 @@ legend {
   height: auto;
 }
 
+/* ---- Charts (src/lesson/ChartBlock.tsx) ---- */
+
+.chart {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-title {
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+}
+
+.chart-axis {
+  fill: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.chart-label {
+  fill: var(--color-text);
+  font-size: 12px;
+}
+
+.chart-grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.chart-baseline {
+  stroke: var(--color-control-border);
+  stroke-width: 1;
+}
+
+.chart-crosshair {
+  stroke: var(--color-control-border);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-small);
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chart-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+}
+
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 8px));
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.chart-source {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.chart table {
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+}
+
+.chart th,
+.chart td {
+  border: 1px solid var(--color-border);
+  padding: var(--space-1) var(--space-2);
+  text-align: right;
+}
+
 /* A fixed height, so that the lesson does not jump when the image arrives. */
 .image-placeholder {
   display: flex;

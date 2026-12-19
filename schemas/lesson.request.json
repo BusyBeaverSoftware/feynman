@@ -173,6 +173,24 @@
             "properties": {
               "kind": {
                 "type": "string",
+                "const": "chart"
+              },
+              "chart": {
+                "type": "string",
+                "description": "The chart: a JSON object with the chart fields listed in the instructions, encoded as a string."
+              },
+              "caption": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "chart", "caption"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
                 "const": "activity"
               },
               "activity": {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ActivityContentBase, DepthLevel } from "../activities/core/types";
 import { ACTIVITY_PLUGINS } from "../activities/registry";
 import { countWords, DEPTH_LEVELS } from "../depth/levels";
+import { chartSchema } from "./chart";
 
 const MAX_SUMMARY_WORDS = 100;
 const MAX_PLAN_SUMMARY_WORDS = 80;
@@ -47,11 +48,14 @@ function activitySchema(depth: DepthLevel): z.ZodType<ActivityContentBase<string
  * depth 2, so the request schema leaves activities open and the app checks them after decoding (DECISIONS.md:
  * "Activities are sent as JSON strings").
  */
+export const ENCODED_CHART_DESCRIPTION =
+  "The chart: a JSON object with the chart fields listed in the instructions, encoded as a string.";
+
 export const ENCODED_ACTIVITY_DESCRIPTION =
   "One activity: a JSON object of one of the listed activity types, with exactly that type's fields, encoded as a string.";
 
-/** The blocks a lesson may have; `activity` is the schema of one activity. */
-function blockSchema<A extends z.ZodTypeAny>(activity: A) {
+/** The blocks a lesson may have; `activity` is the schema of one activity, `chart` of a chart's data. */
+function blockSchema<A extends z.ZodTypeAny, C extends z.ZodTypeAny>(activity: A, chart: C) {
   return z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("text"), markdown: z.string(), narrate: z.boolean() }),
     z.object({ kind: z.literal("diagram"), mermaid: z.string(), caption: z.string() }),
@@ -68,6 +72,7 @@ function blockSchema<A extends z.ZodTypeAny>(activity: A) {
       steps: z.array(z.object({ markdown: z.string() })),
       answer: z.string(),
     }),
+    z.object({ kind: z.literal("chart"), chart, caption: z.string() }),
     z.object({ kind: z.literal("activity"), activity }),
     z.object({
       kind: z.literal("assessment"),
@@ -83,7 +88,7 @@ export function lessonSchemaForDepth(depth: DepthLevel) {
     title: z.string(),
     summary: summarySchema(MAX_SUMMARY_WORDS),
     objectives: z.array(objectiveSchema),
-    blocks: z.array(blockSchema(activitySchema(depth))),
+    blocks: z.array(blockSchema(activitySchema(depth), chartSchema)),
   });
 }
 
@@ -96,7 +101,9 @@ export function lessonRequestSchema() {
     title: z.string(),
     summary: summarySchema(MAX_SUMMARY_WORDS),
     objectives: z.array(objectiveSchema),
-    blocks: z.array(blockSchema(z.string().describe(ENCODED_ACTIVITY_DESCRIPTION))),
+    blocks: z.array(
+      blockSchema(z.string().describe(ENCODED_ACTIVITY_DESCRIPTION), z.string().describe(ENCODED_CHART_DESCRIPTION)),
+    ),
   });
 }
 

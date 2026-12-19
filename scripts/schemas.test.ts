@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fixturePlugin } from "../src/activities/core/testFixturePlugin";
 import { ACTIVITY_PLUGINS, definePlugin } from "../src/activities/registry";
 import { DEPTH_LEVELS } from "../src/depth/levels";
+import { chartSchema } from "../src/lesson/chart";
 import {
   generateSchemas,
   listGeneratedSchemas,
@@ -118,6 +119,7 @@ describe("checked-in schemas", () => {
         generationGuide: plugin.generationGuide,
         contentSchema: zodToStructuredOutputSchema(plugin.contentSchema),
       })),
+      visualSchemas: { chart: zodToStructuredOutputSchema(chartSchema) },
     });
   });
 
@@ -137,6 +139,7 @@ describe("checked-in schemas", () => {
     const block = (kind: string) => blocks.find((node) => node.properties?.kind?.const === kind)?.properties;
     expect(block("activity")?.activity?.type).toBe("string");
     expect(block("assessment")?.activities?.items?.type).toBe("string");
+    expect(block("chart")?.chart?.type).toBe("string");
   });
 });
 
