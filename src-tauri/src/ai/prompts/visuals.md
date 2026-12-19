@@ -1,4 +1,4 @@
-Besides diagrams, images and videos, a lesson can show charts and drawings:
+Besides diagrams, images and videos, a lesson can show charts, drawings and animations:
 
 ### chart
 
@@ -25,3 +25,13 @@ A drawing you write as SVG, for what a learner should see and a mermaid diagram 
 - Colours: fill with #257de0, #f47230, #00b894 and #f2a600, or lighter tints of them; outline in #1f2328 at stroke-width 2.
 - A clear teaching drawing, not art: a few large, labelled parts.
 - `alt` says what the drawing shows, for someone who cannot see it, in one or two sentences. The `caption` says what to notice.
+
+### animation
+
+A short sequence of drawings that shows a process happening: something moving, growing, flowing, splitting or changing state (a piston stroke, blood through the heart, a wave, cell division, the steps of an algorithm on data). Use one whenever the idea is about change or motion rather than a fixed shape; the learner steps through it or presses Play.
+
+- `steps` has 2 to 8 steps. Each step's `svg` follows every rule for illustrations above, with the same viewBox in every step, and shows one stage of the process; the stages differ visibly, keeping what does not change in the same place.
+- Make it move. In every step, animate what changes in that stage with `<animate>`, `<animateTransform>` or `<animateMotion>`: from where it was at the end of the previous step to where it is in this one (the piston sliding down, the valve swinging open, blood flowing along a path, a value counting up). For the first step, animate it into its starting state. Write the shape at its final position and animate from the earlier one; use `dur` of 1 to 2.5 seconds, `fill="freeze"`, and never `repeatCount="indefinite"`.
+- Each step's `narration` says, in one sentence, what is happening at that stage.
+- All the steps' SVG together is at most 60,000 characters.
+- `alt` says what the animation shows overall, and the `caption` what to notice.
