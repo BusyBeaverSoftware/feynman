@@ -64,7 +64,10 @@ describe("validateLesson", () => {
 
   it("appends the depth checks", () => {
     const { errors, warnings } = validateLesson(tooMany, 2);
-    expect(errors).toEqual([{ path: "/blocks", message: "Depth 2 needs 2 to 3 inline activities, not 5." }]);
+    expect(errors).toEqual([
+      { path: "/blocks", message: "Depth 2 needs 2 to 3 inline activities, not 5." },
+      { path: "/blocks", message: "Depth 2 needs at least 2 visuals (diagram, image or video blocks), not 0." },
+    ]);
     expect(warnings).toHaveLength(2); // too few words and no worked example
   });
 

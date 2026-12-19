@@ -2,8 +2,14 @@
   "title": "Why screens mix red, green and blue",
   "summary": "Screens make colour by adding light. Red, green and blue emitters are driven at different strengths, and the eye combines them into one perceived colour.",
   "objectives": [
-    { "key": "additive-colour", "text": "Explain how adding light from three emitters produces other colours." },
-    { "key": "predict-mix", "text": "Predict the colour seen when emitters are combined." }
+    {
+      "key": "additive-colour",
+      "text": "Explain how adding light from three emitters produces other colours."
+    },
+    {
+      "key": "predict-mix",
+      "text": "Predict the colour seen when emitters are combined."
+    }
   ],
   "blocks": [
     {
@@ -40,10 +46,30 @@
         "explanation": "Light mixes additively, from red, green and blue.",
         "estimatedSeconds": 45,
         "options": [
-          { "key": "red", "text": "Red", "correct": true, "rationale": "Screens emit red light directly." },
-          { "key": "green", "text": "Green", "correct": true, "rationale": "Green is one of the additive primaries." },
-          { "key": "blue", "text": "Blue", "correct": true, "rationale": "Blue completes the additive set." },
-          { "key": "yellow", "text": "Yellow", "correct": false, "rationale": "Yellow is a mix of red and green." }
+          {
+            "key": "red",
+            "text": "Red",
+            "correct": true,
+            "rationale": "Screens emit red light directly."
+          },
+          {
+            "key": "green",
+            "text": "Green",
+            "correct": true,
+            "rationale": "Green is one of the additive primaries."
+          },
+          {
+            "key": "blue",
+            "text": "Blue",
+            "correct": true,
+            "rationale": "Blue completes the additive set."
+          },
+          {
+            "key": "yellow",
+            "text": "Yellow",
+            "correct": false,
+            "rationale": "Yellow is a mix of red and green."
+          }
         ],
         "multipleCorrect": true,
         "shuffle": true
@@ -53,11 +79,15 @@
       "kind": "worked-example",
       "problem": "A pixel has its red and blue subpixels at full strength and its green subpixel off. What colour do you see?",
       "steps": [
-        { "markdown": "List what is emitting: red light and blue light. Green contributes nothing." },
+        {
+          "markdown": "List what is emitting: red light and blue light. Green contributes nothing."
+        },
         {
           "markdown": "Ask which cones respond: the long and short wavelength cones are stimulated strongly, the medium ones much less."
         },
-        { "markdown": "No single wavelength produces that pattern, so the brain supplies its own colour for it." }
+        {
+          "markdown": "No single wavelength produces that pattern, so the brain supplies its own colour for it."
+        }
       ],
       "answer": "Magenta."
     },
@@ -75,13 +105,24 @@
         "explanation": "Red and green light together stimulate the eye much as yellow light does.",
         "estimatedSeconds": 30,
         "template": "Red light plus green light looks {{mix}}.",
-        "blanks": [{ "key": "mix", "accepted": ["yellow"], "caseSensitive": false }]
+        "blanks": [
+          {
+            "key": "mix",
+            "accepted": ["yellow"],
+            "caseSensitive": false
+          }
+        ]
       }
     },
     {
       "kind": "text",
       "markdown": "Paint behaves the other way round, which is a common source of confusion. A pigment does not make light. It absorbs part of the light that falls on it and reflects the rest. Adding a second pigment removes even more, so mixtures get darker. That is **subtractive** mixing, and its primaries are cyan, magenta and yellow. Printers use those three inks, usually with black added, while screens use red, green and blue emitters.",
       "narrate": true
+    },
+    {
+      "kind": "diagram",
+      "mermaid": "flowchart LR\n  S[Sunlight: all colours] --> A[Air molecules]\n  A -->|scattered most| B[Blue light fills the sky]\n  A -->|passes through| R[Red and orange reach the eye at sunset]",
+      "caption": "Short wavelengths scatter more than long ones."
     }
   ]
 }
