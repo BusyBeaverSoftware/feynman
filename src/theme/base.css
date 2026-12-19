@@ -270,6 +270,22 @@ legend {
   height: auto;
 }
 
+/* ---- Drawn illustrations and animations ---- */
+
+.paper {
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+
+.paper img {
+  display: block;
+  width: 100%;
+  max-height: 28rem;
+  object-fit: contain;
+}
+
 /* ---- Charts (src/lesson/ChartBlock.tsx) ---- */
 
 .chart {

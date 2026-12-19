@@ -191,6 +191,27 @@
             "properties": {
               "kind": {
                 "type": "string",
+                "const": "illustration"
+              },
+              "svg": {
+                "type": "string",
+                "description": "One self-contained SVG document, following the rules for drawn illustrations in the instructions."
+              },
+              "alt": {
+                "type": "string"
+              },
+              "caption": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "svg", "alt", "caption"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
                 "const": "activity"
               },
               "activity": {

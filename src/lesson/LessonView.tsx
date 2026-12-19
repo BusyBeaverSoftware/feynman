@@ -5,6 +5,7 @@ import { useShortcut } from "../keyboard/useShortcut";
 import { AssessmentBlock, type RenderActivity } from "./AssessmentBlock";
 import { CalloutBlock } from "./CalloutBlock";
 import { ChartBlock } from "./ChartBlock";
+import { IllustrationBlock } from "./IllustrationBlock";
 import { DiagramBlock } from "./DiagramBlock";
 import { ImageBlock } from "./ImageBlock";
 import type { Block, Lesson } from "./schema";
@@ -58,6 +59,8 @@ function renderBlock(
       return <DiagramBlock mermaid={block.mermaid} caption={block.caption} />;
     case "chart":
       return <ChartBlock chart={block.chart} caption={block.caption} />;
+    case "illustration":
+      return <IllustrationBlock svg={block.svg} alt={block.alt} caption={block.caption} />;
     case "image":
       return <ImageBlock block={block} media={media.get(index)} onRetry={onRetryMedia} />;
     case "video":
