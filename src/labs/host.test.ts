@@ -5,8 +5,8 @@ import { FakeSandbox, stubLabHost } from "./testing";
 
 const runRequest: LabRunRequest = { runtime: "javascript", files: { "main.js": "code" }, entry: "main.js" };
 const testRequest: LabTestRequest = {
-  runtime: "python",
-  files: { "main.py": "code" },
+  runtime: "javascript",
+  files: { "main.js": "code" },
   setup: "setup",
   tests: [
     { testId: "a", kind: "stdout", expectedStdout: "1" },
@@ -232,7 +232,7 @@ describe("test()", () => {
     await flush();
     await boot(frame());
     expect(frame().posted).toEqual([
-      { t: "load", runtime: "python", files: { "main.py": "code" }, setup: "setup" },
+      { t: "load", runtime: "javascript", files: { "main.js": "code" }, setup: "setup" },
       { t: "test", runId: "run-1", tests: testRequest.tests, timeoutMs: 10000 },
     ]);
 
@@ -467,7 +467,7 @@ describe("runtime bundles", () => {
     const killed = host.run({ ...pythonRun, timeoutMs: 100 });
     await flush();
     await boot(frame());
-    await vi.advanceTimersByTimeAsync(350);
+    await vi.advanceTimersByTimeAsync(15350);
     await killed;
 
     const next = host.run(pythonRun);
@@ -477,6 +477,21 @@ describe("runtime bundles", () => {
     expect(types(frame(1))).toEqual(["runtime", "load", "run"]);
     frame(1).emit(done("run-2"));
     await next;
+  });
+
+  it("gives Python its start-up allowance on top of timeoutMs before destroying the frame", async () => {
+    const { host, frame } = setup(onlyPython);
+    const settled = vi.fn();
+    const result = host.run({ ...pythonRun, timeoutMs: 1000 });
+    void result.then(settled);
+    await flush();
+    await boot(frame());
+
+    await vi.advanceTimersByTimeAsync(1000 + 15000 + 249);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toHaveBeenCalledWith(expect.objectContaining({ timedOut: true }));
+    expect(frame().destroyed).toBe(true);
   });
 
   it("posts nothing extra for a runtime without a bundle", async () => {
@@ -552,7 +567,7 @@ describe("runtime bundles", () => {
   it("fails every test when the bundle does not load", async () => {
     const { host, frames } = setup(offline);
 
-    await expect(host.test(testRequest)).resolves.toEqual({
+    await expect(host.test({ ...testRequest, runtime: "python" })).resolves.toEqual({
       results: [
         { testId: "a", passed: false, message: loadError },
         { testId: "b", passed: false, message: loadError },

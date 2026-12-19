@@ -57,7 +57,8 @@
         "ordering",
         "teach_back",
         "free_response",
-        "simulation_lab"
+        "simulation_lab",
+        "code_lab"
       ],
       "inlineActivities": [3, 6],
       "assessmentItems": [5, 8],
@@ -87,7 +88,8 @@
         "ordering",
         "teach_back",
         "free_response",
-        "simulation_lab"
+        "simulation_lab",
+        "code_lab"
       ],
       "inlineActivities": [2, 5],
       "assessmentItems": [3, 5],
@@ -118,6 +120,7 @@
         "teach_back",
         "free_response",
         "simulation_lab",
+        "code_lab",
         "project"
       ],
       "inlineActivities": [2, 5],
@@ -205,6 +208,13 @@
       "schemaVersion": 1,
       "minDepth": 3,
       "generationGuide": "Use simulation_lab when the learner should discover how a dynamic system behaves by changing its parameters.\n- moduleSource: plain JavaScript (no import or export) defining function init(params), function step(state, params, dt) and function draw(ctx, state, w, h). init and step return a state object, never null or a primitive. Use no network, DOM, timers, self, postMessage or globalThis.\n- draw repaints the whole canvas (w 640, h 400) with 2D context calls only.\n- params: 1 to 6 sliders. key is a JavaScript name; min < max, step > 0, initial within range.\n- dt: seconds of model time per tick, 0.001 to 1; the app runs 30 ticks per second. Keep the model stable over the whole slider range.\n- tasks: 1 to 5, weights summing to 1. check is one JavaScript expression over (state, params, t), t in seconds, e.g. \"state.y < 0.01 && t > 2\". It runs after every tick and must never throw. A task should need the learner to change a slider.\n- observationPrompt (optional): ask what the learner saw and why.\n- points 5 to 50. Explain in intro what the picture shows."
+    },
+    {
+      "type": "code_lab",
+      "displayName": "Code lab",
+      "schemaVersion": 1,
+      "minDepth": 3,
+      "generationGuide": "Use code_lab only when the query is about programming. At most one lab (code_lab or simulation_lab) per lesson.\n- Starter files run but are incomplete: they fail a test. referenceSolution (editable files only) passes every test. explanation must not contain the full solution.\n- tests: 2 to 10, visible and hidden ones, weights summing to 1. stdout compares expectedStdout (deterministic output); assert runs code. points 5 to 50.\n- javascript, typescript: files are scripts in one scope, no import or export. Tests join them in path order, so name them in dependency order. stdin is a global string. assert code throws to fail.\n- python: standard library only. assert tests run the entry under its module name (main for main.py), so an if __name__ == \"__main__\": block does not run, then run code in that namespace.\n- sql: sqlSetup creates and seeds the tables. Output per result set: a header and one line per row, joined by | (a|b), an empty line between sets. assert passes when the first column of the first row of code's last result set is not NULL, 0 or ''. stdout tests must not rely on output from a failing statement."
     },
     {
       "type": "project",

@@ -430,6 +430,7 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - A remedial lesson is read with the depth-3 schema in every course (`readLesson` picks it from `lesson.kind`), so a remedial lesson can only hold depth-3 activity types (no `project` in a depth-5 course). The depth-3 and depth-4 schemas are the same; only depth 5 differs.
 - Its limits are `REMEDIAL_LEVEL` (depth 3 with 3–5 inline activities, no assessment, 600–1,200 words, 0–1 worked examples, no lab, no video), passed to `checkLesson` as an optional `level`. The webview applies it when the `gen://validate` payload has `profile: "remedial"`; without `profile` the depth's limits apply. Messages still say "Depth 3 needs …".
 - Depth 4 now has `adaptive: true`, matching the spec's "depth 4–5" and depth 5's row. Only #150 reads it. spec.md's depth table row 4 and DEC-49 say so.
+- The remedial prompt states the lab and worked-example limits in its own words (#185), because the activity guides it includes are depth 3's and allow one lab.
 
 ## #37 code lab
 
@@ -445,3 +446,20 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **PLACEHOLDER: the style rubric's two criteria are worth 1 point each.** The grader call needs a rubric, but only its `overallFeedback` is used.
 - **The 1..5 files and 2..10 tests are checked in `validateCodeLab`, not the Zod schema**, because the structured-output allow-list only takes `minItems` 0 or 1.
 - **No .deb rebuild or version bump.** The plugin is not registered, so nothing a user sees changed.
+
+### #164 code_lab View (2026-12-10)
+
+- **The reference solution is shown once an attempt has `rawScore` ≥ 0.999, or after 3 graded attempts** (spec: "never shown until after a passing attempt or 3 failed attempts"). `rawScore`, not `score`, so the hint penalty cannot hide it after a passing answer. A retaken card starts with no history, so it is hidden again.
+- **No .deb rebuild or version bump.** The View cannot be reached until #37 registers the plugin.
+
+### #37 registration and depth limits (2026-12-11)
+
+- **PLACEHOLDER: the webview has 120 s to answer `gen://validate`** (was 30 s, #6). The spec gives no figure. A Python lab's pre-save check is two test batches of up to 10 s each, plus up to 15 s start-up for each, and a lesson holds at most one lab.
+- **`checkLesson` enforces `labs`**, counting `code_lab` and `simulation_lab` activities, inline and in assessments. Like the other count errors it is reported at `/blocks`, so it gets the repair call and, if still over, the lesson is kept and the error logged.
+- **The code-lab guide also states the one-lab limit**, because no prompt template does, and without it the model would only learn of it from the repair call.
+
+## #160 Pyodide Python runtime (2026-12-10)
+
+- **Lab timeouts exclude runtime start-up** (DEC-51; the issue calls it DEC-50, which #156 had already taken).
+- Every Python run boots a fresh Worker; booting one ahead of time is part 3 of #36.
+- `make lab-security` waits 180 s for the self-test's report instead of 60 s, because each Python case boots Pyodide.
