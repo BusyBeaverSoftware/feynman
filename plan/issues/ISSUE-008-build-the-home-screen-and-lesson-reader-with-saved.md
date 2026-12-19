@@ -6,7 +6,7 @@ depends_on: [ISSUE-002, ISSUE-004, ISSUE-006]
 estimate: M
 labels: [ask-and-learn-slice, feature, ui]
 spec_ordinal: 9
-status: todo
+status: done
 github: "#8"
 ---
 
