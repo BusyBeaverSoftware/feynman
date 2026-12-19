@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { GradeResult } from "../activities/core/types";
+import { mcqPlugin } from "../activities/mcq";
 import {
   getCourse,
   getDraft,
@@ -959,6 +960,30 @@ describe("Course assessment", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Submit assessment" }));
     expect(screen.getByRole("status")).toHaveTextContent("Score:");
+  });
+
+  it("gives a card the rawScores of its saved attempts in order, and none once retaken", async () => {
+    const scored = (rawScore: number): GradeResult => ({ ...grade, rawScore, score: rawScore / 2, outcome: "partial" });
+    vi.mocked(listAttempts).mockImplementation((id) =>
+      Promise.resolve(
+        id === MCQ_ID
+          ? [attempt(1, ["red"], scored(0.2)), attempt(2, ["blue"], scored(0.9)), attempt(3, ["red"], scored(0.5))]
+          : [{ ...attempt(1, [], right), activityId: FILL_ID, responseJson: { values: { mix: "yellow" } } }],
+      ),
+    );
+    const view = vi.spyOn(mcqPlugin, "View");
+    onTestFinished(() => {
+      view.mockRestore();
+    });
+    const history = () => view.mock.lastCall?.[0].history;
+    renderReader();
+    await heading();
+
+    expect(history()).toEqual({ gradedRawScores: [0.2, 0.9, 0.5] });
+
+    fireEvent.click(screen.getByRole("button", { name: "Retake" }));
+
+    expect(history()).toEqual({ gradedRawScores: [] });
   });
 
   it("does not count an answer that could not be saved towards the take", async () => {

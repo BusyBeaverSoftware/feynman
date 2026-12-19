@@ -18,7 +18,7 @@ test = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "=2.13.0", features = [] }
 serde = { version = "1", features = ["derive"] }
 # preserve_order: the structured-output grammar takes properties in the order sent, so a schema must keep
 # its generated order (a block's `kind` first). Sorted keys put `activity` before `kind` and made activity,

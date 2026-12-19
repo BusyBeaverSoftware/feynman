@@ -39,6 +39,7 @@ const LESSON_TYPES = [
   "teach_back",
   "free_response",
   "simulation_lab",
+  "code_lab",
 ];
 /** Only depth 5 has a project: the capstone, placed in the course's last lesson. */
 const THOROUGH_TYPES = [...LESSON_TYPES, "project"];
@@ -154,6 +155,8 @@ export const REMEDIAL_LEVEL: DepthLevelSpec = {
 };
 
 const WORD_TOLERANCE = 0.15;
+/** The activity types that count towards a level's `labs`. */
+const LAB_TYPES = ["code_lab", "simulation_lab"];
 
 /** The block kinds that count as visuals. */
 const VISUAL_KINDS: ReadonlySet<string> = new Set(["diagram", "image", "video", "chart"]);
@@ -232,7 +235,12 @@ export function checkLesson(
   if (videos > level.maxVideos) {
     errors.push(at(`Depth ${String(depth)} allows ${String(level.maxVideos)} videos, not ${String(videos)}.`));
   }
-  for (const { activity, path } of listActivities(lesson)) {
+  const activities = listActivities(lesson);
+  const labs = activities.filter(({ activity }) => LAB_TYPES.includes(activity.type)).length;
+  if (outside(labs, level.labs)) {
+    errors.push(at(`Depth ${String(depth)} needs ${range(level.labs)} labs, not ${String(labs)}.`));
+  }
+  for (const { activity, path } of activities) {
     if (!level.allowedActivityTypes.includes(activity.type)) {
       errors.push({
         path: `${path}/type`,
