@@ -1,0 +1,217 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "(constraints: pattern ^[a-z0-9-]{1,40}$)"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["key", "text"],
+        "additionalProperties": false
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "text"
+              },
+              "markdown": {
+                "type": "string"
+              },
+              "narrate": {
+                "type": "boolean"
+              }
+            },
+            "required": ["kind", "markdown", "narrate"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "diagram"
+              },
+              "mermaid": {
+                "type": "string"
+              },
+              "caption": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "mermaid", "caption"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "image"
+              },
+              "request": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "alt": {
+                    "type": "string"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": ["illustrative", "factual"]
+                  },
+                  "allowGenerated": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["query", "alt", "purpose", "allowGenerated"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "request"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "video"
+              },
+              "request": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "maxMinutes": {
+                    "type": "number"
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                },
+                "required": ["query", "maxMinutes", "why"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "request"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "callout"
+              },
+              "tone": {
+                "type": "string",
+                "enum": ["key-idea", "warning", "analogy", "misconception"]
+              },
+              "markdown": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "tone", "markdown"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "worked-example"
+              },
+              "problem": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "markdown": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["markdown"],
+                  "additionalProperties": false
+                }
+              },
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "problem", "steps", "answer"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "activity"
+              },
+              "activity": {
+                "type": "string",
+                "description": "One activity: a JSON object of one of the listed activity types, with exactly that type's fields, encoded as a string."
+              }
+            },
+            "required": ["kind", "activity"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "assessment"
+              },
+              "title": {
+                "type": "string"
+              },
+              "activities": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "One activity: a JSON object of one of the listed activity types, with exactly that type's fields, encoded as a string."
+                }
+              },
+              "passThreshold": {
+                "type": "number",
+                "description": "(constraints: minimum 0.5, maximum 0.9)"
+              }
+            },
+            "required": ["kind", "title", "activities", "passThreshold"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": ["title", "summary", "objectives", "blocks"],
+  "additionalProperties": false
+}

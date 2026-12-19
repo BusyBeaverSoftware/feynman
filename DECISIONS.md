@@ -463,3 +463,11 @@ The first two are the user's decisions on #28; the rest were taken while buildin
 - **Lab timeouts exclude runtime start-up** (DEC-51; the issue calls it DEC-50, which #156 had already taken).
 - Every Python run boots a fresh Worker; booting one ahead of time is part 3 of #36.
 - `make lab-security` waits 180 s for the self-test's report instead of 60 s, because each Python case boots Pyodide.
+
+## Lesson schemas the API accepts (2026-12-10)
+
+- **Activities are sent as JSON strings.** Every lesson schema (depths 2 to 5) was rejected live with HTTP 400 "The compiled grammar is too large" on Haiku, Sonnet and Opus 5.5; probes showed the union of activity types alone is enough to trip it, while each activity schema alone passes. The user chose this option (a looser request schema, checked locally) over generating each activity in a second call.
+- **A flattened activity object was ruled out**: the API refuses more than a few dozen optional properties ("too many optional parameters"), and `additionalProperties` must be `false`, so an open object is refused too.
+- **`serde_json` keeps key order.** Found in the live check of this fix: sorted keys put `activity`, `caption` and `answer` before `kind`, so no lesson could contain an activity, diagram or worked example.
+- **The size guard is 4,000 compact bytes** (`the_request_schema_has_activities_as_strings_and_fits_the_api`): accepted at about 3,200, rejected at 5,418. It is a tripwire, not the API's real limit.
+

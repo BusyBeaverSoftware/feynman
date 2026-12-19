@@ -41,8 +41,17 @@ function activitySchema(depth: DepthLevel): z.ZodType<ActivityContentBase<string
   return second ? z.union([first, second, ...rest]) : first;
 }
 
-function blockSchema(depth: DepthLevel) {
-  const activity = activitySchema(depth);
+/**
+ * What the API is asked for in place of an activity: the activity's JSON, encoded as a string. The union of every
+ * activity type compiles to a grammar the API rejects as too large ("The compiled grammar is too large"), even at
+ * depth 2, so the request schema leaves activities open and the app checks them after decoding (DECISIONS.md:
+ * "Activities are sent as JSON strings").
+ */
+export const ENCODED_ACTIVITY_DESCRIPTION =
+  "One activity: a JSON object of one of the listed activity types, with exactly that type's fields, encoded as a string.";
+
+/** The blocks a lesson may have; `activity` is the schema of one activity. */
+function blockSchema<A extends z.ZodTypeAny>(activity: A) {
   return z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("text"), markdown: z.string(), narrate: z.boolean() }),
     z.object({ kind: z.literal("diagram"), mermaid: z.string(), caption: z.string() }),
@@ -74,7 +83,20 @@ export function lessonSchemaForDepth(depth: DepthLevel) {
     title: z.string(),
     summary: summarySchema(MAX_SUMMARY_WORDS),
     objectives: z.array(objectiveSchema),
-    blocks: z.array(blockSchema(depth)),
+    blocks: z.array(blockSchema(activitySchema(depth))),
+  });
+}
+
+/**
+ * The lesson schema sent to the API, the same at every depth: `lessonSchemaForDepth` with every activity encoded as a
+ * string. The answer is decoded (gen/lesson.rs), then checked against the depth's full schema and by Zod.
+ */
+export function lessonRequestSchema() {
+  return z.object({
+    title: z.string(),
+    summary: summarySchema(MAX_SUMMARY_WORDS),
+    objectives: z.array(objectiveSchema),
+    blocks: z.array(blockSchema(z.string().describe(ENCODED_ACTIVITY_DESCRIPTION))),
   });
 }
 
@@ -113,5 +135,5 @@ export type CoursePlan = z.infer<ReturnType<typeof coursePlanSchemaForDepth>> & 
 export type Objective = z.infer<typeof objectiveSchema>;
 export type ImageRequest = z.infer<typeof imageRequestSchema>;
 export type VideoRequest = z.infer<typeof videoRequestSchema>;
-export type Block = z.infer<ReturnType<typeof blockSchema>>;
+export type Block = z.infer<ReturnType<typeof lessonSchemaForDepth>>["blocks"][number];
 export type Lesson = z.infer<ReturnType<typeof lessonSchemaForDepth>>;

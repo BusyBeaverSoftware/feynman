@@ -9,7 +9,7 @@ import { aiGradeResponseSchema } from "../src/activities/core/aiGrade";
 import { ACTIVITY_PLUGINS, type AnyActivityPlugin } from "../src/activities/registry";
 import { DEPTH_LEVELS } from "../src/depth/levels";
 import { imagePickResponseSchema } from "../src/lesson/media";
-import { coursePlanSchemaForDepth, lessonSchemaForDepth } from "../src/lesson/schema";
+import { coursePlanSchemaForDepth, lessonRequestSchema, lessonSchemaForDepth } from "../src/lesson/schema";
 import { isAllowedKeyword, isRecord } from "./schema-allowlist";
 
 /** Constraints that are moved into `description`. Zod still enforces them in the validate_lesson round trip. */
@@ -72,12 +72,14 @@ export function zodToStructuredOutputSchema(schema: z.ZodType<unknown>): unknown
 function generationManifest(plugins: readonly AnyActivityPlugin[]) {
   return {
     depthLevels: DEPTH_LEVELS,
-    activities: plugins.map(({ type, displayName, schemaVersion, minDepth, generationGuide }) => ({
+    activities: plugins.map(({ type, displayName, schemaVersion, minDepth, generationGuide, contentSchema }) => ({
       type,
       displayName,
       schemaVersion,
       minDepth,
       generationGuide,
+      // The lesson prompts state each type's fields: the lesson request schema leaves activities open.
+      contentSchema: zodToStructuredOutputSchema(contentSchema),
     })),
   };
 }
@@ -98,6 +100,7 @@ export async function generateSchemas(
     ["lesson.d3.json", zodToStructuredOutputSchema(lessonSchemaForDepth(3))],
     ["lesson.d4.json", zodToStructuredOutputSchema(lessonSchemaForDepth(4))],
     ["lesson.d5.json", zodToStructuredOutputSchema(lessonSchemaForDepth(5))],
+    ["lesson.request.json", zodToStructuredOutputSchema(lessonRequestSchema())],
     ["course-plan.d4.json", zodToStructuredOutputSchema(coursePlanSchemaForDepth(4))],
     ["course-plan.d5.json", zodToStructuredOutputSchema(coursePlanSchemaForDepth(5))],
     ["ai-grade-response.json", zodToStructuredOutputSchema(aiGradeResponseSchema)],
