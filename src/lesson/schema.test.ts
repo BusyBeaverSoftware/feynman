@@ -81,7 +81,7 @@ describe("coursePlanSchemaForDepth", () => {
   });
 
   it("rejects an activity type the depth does not allow", () => {
-    const lesson = { title: "t", objectiveKeys: [], plannedActivityTypes: ["code_lab"], estimatedMinutes: 5 };
+    const lesson = { title: "t", objectiveKeys: [], plannedActivityTypes: ["project"], estimatedMinutes: 5 };
     expect(acceptsPlan({ ...plan4, modules: [{ title: "m", lessons: [lesson] }] }, 4)).toBe(false);
   });
 

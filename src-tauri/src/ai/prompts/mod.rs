@@ -295,6 +295,8 @@ mod tests {
             "(blocks of kind \"diagram\", \"illustration\", \"chart\" or \"image\"): 2 to 4.",
             "(blocks of kind \"activity\"): 3 to 5.",
             "Assessment blocks: none.",
+            "Worked examples: at most 1.",
+            "Labs (code_lab and simulation_lab activities): none.",
             "\n### mcq\n",
         ] {
             assert!(prompt.contains(line), "{line}");
@@ -319,7 +321,7 @@ mod tests {
     #[test]
     fn the_plan_prompt_states_the_depth_and_its_bounds_in_words() {
         let types = "Planned activity types: only mcq, short_answer, flashcards, fill_blank, categorize, matching, \
-                     ordering, teach_back, free_response, simulation_lab.";
+                     ordering, teach_back, free_response, simulation_lab, code_lab.";
         let four = plan_system(4);
         for line in [
             "depth-4 course: Mini-course.",
@@ -343,7 +345,7 @@ mod tests {
             "This course ends with a capstone project.",
             "Do not list project in any lesson's plannedActivityTypes: the app places the project in the final lesson.",
             "Planned activity types: only mcq, short_answer, flashcards, fill_blank, categorize, matching, \
-             ordering, teach_back, free_response, simulation_lab, project.",
+             ordering, teach_back, free_response, simulation_lab, code_lab, project.",
         ] {
             assert!(five.contains(line), "{line}");
         }
